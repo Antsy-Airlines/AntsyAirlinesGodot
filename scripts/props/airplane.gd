@@ -17,7 +17,7 @@ func _ready() -> void:
 	for s in find_children("*", "CollisionShape3D", true, false):
 		if s.shape is ConcavePolygonShape3D:
 			s.shape.backface_collision = true
-	# TEMPORARY (testing): throwing the shift handle starts the propellers and retracts the gear
+	# throwing the shift handle starts the propellers (and the takeoff, see takeoff.gd)
 	shift_handle.toggled.connect(_on_shift_handle_toggled)
 
 
@@ -59,11 +59,19 @@ func set_all_doors_open(open: bool) -> void:
 			door.set_open(open)
 
 
+func set_controls_locked(locked: bool) -> void:
+	## This function locks (or unlocks) every door and the shift handle, so E does nothing on them (runs on every computer)
+	# locked: true to lock
+	shift_handle.locked = locked
+	for door in doors_root.get_children():
+		if door is PlaneDoor:
+			door.locked = locked
+
+
 func _on_shift_handle_toggled(on: bool) -> void:
-	## This function reacts to the shift handle being thrown (TEMPORARY, for testing the plane's states)
+	## This function starts or stops the propellers with the shift handle (the takeoff also listens to it)
 	# on: true when the handle was pushed forward
 	# Guard case for clients: the server sets the states and they sync to everyone
 	if not multiplayer.is_server():
 		return
 	set_propellers_spinning(on)
-	set_gear_down(not on)

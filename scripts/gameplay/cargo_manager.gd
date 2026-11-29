@@ -245,6 +245,13 @@ func _apply_state(states: Array) -> void:
 	_emit_count()
 
 
+func drop_all() -> void:
+	## This function puts down every crate someone carries or holds, right where it is (server only)
+	for crate in _crates.get_children():
+		if crate.holder_id != 0:
+			_put_down(crate)
+
+
 func _on_player_left(id: int) -> void:
 	## This function drops the crate of a player who left, right where it is
 	# id: the player who left
