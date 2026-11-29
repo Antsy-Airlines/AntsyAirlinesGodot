@@ -83,13 +83,6 @@ size = Vector3(4.023, 0.3, 8.3)
 [sub_resource type="BoxShape3D" id="BoxShape3D_ramp"]
 size = Vector3(4.023, 0.3, 8.3)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hold"]
-albedo_color = Color(0.98, 0.58, 0.16, 1)
-
-[sub_resource type="PlaneMesh" id="PlaneMesh_hold"]
-material = SubResource("StandardMaterial3D_hold")
-size = Vector2(6, 5)
-
 [node name="Airport" type="Node3D" unique_id=1285325373]
 script = ExtResource("1_airport")
 
@@ -444,22 +437,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -91.4, 0.42, -13.6)
 [node name="HeavyCrate2" parent="Cargo/Crates" unique_id=1652263748 instance=ExtResource("40_heavy")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -91.4, 0.42, -11.2)
 
-[node name="HoldZone" type="Node3D" parent="Cargo" unique_id=450855675]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -63.392452, 0.02, -43.318787)
-
-[node name="Pad" type="MeshInstance3D" parent="Cargo/HoldZone" unique_id=1761680039]
-mesh = SubResource("PlaneMesh_hold")
-
-[node name="Sign" type="Label3D" parent="Cargo/HoldZone" unique_id=1021705855]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
-pixel_size = 0.01
-billboard = 1
-modulate = Color(0.98, 0.66, 0.22, 1)
-text = "CARGO HOLD"
-font_size = 96
-outline_size = 14
-
 [node name="CargoHud" parent="Cargo" unique_id=1770116718 instance=ExtResource("39_cargo_hud")]
 
 [node name="Plane" parent="." unique_id=1166477692 instance=ExtResource("40_h800k")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -40.00808, 3.3974717, -43.837536)
+
+[node name="InsideZone" type="Marker3D" parent="Plane" unique_id=450855675]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.315, -0.59, -1.4)

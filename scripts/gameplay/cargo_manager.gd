@@ -1,24 +1,23 @@
 extends Interactable
-## Cargo loading: players press E to pick up a crate, carry it out to the plane and drop it on the cargo hold pad.
+## Cargo loading: players press E to pick up a crate, carry it into the plane and put it down anywhere inside.
+## A crate counts as loaded while it sits inside the plane; picking it back up takes it out of the count.
 ## Heavy crates need two players: each presses E on it, then they carry it together, slower.
 ## The server decides who holds what and what counts as loaded. Every computer just shows the result.
 ## E presses and the prompt come through each player's Interactor, like every other Interactable.
 
-signal cargo_changed(loaded: int, total: int) # everyone: how many crates are in the hold
+signal cargo_changed(loaded: int, total: int) # everyone: how many crates are inside the plane
 
 # Declaring Default/Const variables
 const PICK_RANGE := 2.5 # metres a player can reach a crate from
 const DROP_AHEAD := 1.3 # metres in front of the player a crate is put down
-const HOLD_COLS := 3 # crates per row in the hold
-const HOLD_GAP := 1.5 # metres between crates in the hold (room for heavy ones)
 const HEAVY_BREAK := 3.5 # metres two carriers can drift apart before a heavy crate falls
 const HEAVY_SPEED := 0.6 # walk speed while carrying a heavy crate (1 = normal)
 
-@export var hold_size: Vector2 = Vector2(6, 5) # width (x) and depth (z) of the hold pad, in metres
+@export var inside_size: Vector3 = Vector3(4.8, 2.5, 28.8) # width (x), height (y) and length (z) of the cabin, in metres
 
 # Getting References for everyone in the scene
 @onready var _crates: Node3D = $Crates # every crate in this level
-@onready var _hold: Node3D = $HoldZone # middle of the cargo hold pad next to the plane
+@onready var _inside: Node3D = $"../Plane/InsideZone" # middle of the cabin floor, moves with the plane
 
 
 # Called when the node enters the scene tree for the first time.
@@ -86,9 +85,9 @@ func _hint_for(me: Node3D) -> String:
 	if held != null and not held.is_lifted():
 		return "Waiting for a second player (E to let go)"
 
-	# carrying: E drops it (or loads it if it is over the pad)
+	# carrying: E drops it (or loads it if it is inside the plane)
 	if held != null:
-		return "Press E to load the crate" if _in_hold(_spot_for(held, me)) else "Press E to drop the crate"
+		return "Press E to load the crate" if _in_plane(_spot_for(held, me)) else "Press E to drop the crate"
 
 	# Guard case for no crate in reach
 	var crate = _nearest_free(me.global_position, id)
@@ -136,19 +135,21 @@ func interact(id: int) -> void:
 
 
 func _drop(crate: Node3D, player: Node3D) -> void:
-	## This function puts a carried crate down: in the hold if it is over the pad, else on the ground
+	## This function puts a carried crate down on the floor (it counts as loaded if that is inside the plane)
 	# crate: the crate being carried
 	# player: who pressed E
 	var spot = _spot_for(crate, player)
 
-	# on the pad it counts as loaded and goes in the next free spot in the hold
-	if _in_hold(spot):
-		_set_loaded.rpc(crate.name, _loaded_count())
-		return
-
 	# heavy crates go straight down where they are; light ones in front of the player
 	var yaw = crate.global_rotation.y if crate.heavy else player.rotation.y
-	_set_placed.rpc(crate.name, Transform3D(Basis(Vector3.UP, yaw), _ground_at(spot, crate)))
+	_place_at(crate, Transform3D(Basis(Vector3.UP, yaw), _ground_at(spot, crate)))
+
+
+func _place_at(crate: Node3D, spot: Transform3D) -> void:
+	## This function tells everyone where a crate was put down and if that is inside the plane (server only)
+	# crate: the crate being put down
+	# spot: where it sits (origin is the crate's bottom)
+	_set_placed.rpc(crate.name, spot, _in_plane(spot.origin))
 
 
 func _spot_for(crate: Node3D, player: Node3D) -> Vector3:
@@ -202,36 +203,25 @@ func _set_holders(crate_name: String, id: int, help_id: int) -> void:
 	# crate_name: which crate
 	# id: who picked it up (or grabbed the first side of a heavy one), 0 to let go
 	# help_id: second player on a heavy crate (0 = nobody)
-	_crates.get_node(crate_name).set_holders(id, help_id)
+	var crate = _crates.get_node(crate_name)
+	crate.set_holders(id, help_id)
+
+	# a crate lifted out of the plane stops counting as loaded
+	if crate.loaded and crate.is_lifted():
+		crate.loaded = false
+		_emit_count()
 
 
 @rpc("authority", "call_local", "reliable")
-func _set_placed(crate_name: String, spot: Transform3D) -> void:
-	## This function runs on everyone when a crate is put down on the ground
+func _set_placed(crate_name: String, spot: Transform3D, in_plane: bool) -> void:
+	## This function runs on everyone when a crate is put down
 	# crate_name: which crate
 	# spot: where it now sits
-	_crates.get_node(crate_name).place(spot)
-
-
-@rpc("authority", "call_local", "reliable")
-func _set_loaded(crate_name: String, slot: int) -> void:
-	## This function runs on everyone when a crate is put in the hold
-	# crate_name: which crate
-	# slot: its place in the hold (0 for the first crate loaded)
+	# in_plane: true if that is inside the plane (the server checked)
 	var crate = _crates.get_node(crate_name)
-	crate.loaded = true
-	crate.place(_hold_slot(slot))
+	crate.place(spot)
+	crate.loaded = in_plane
 	_emit_count()
-
-
-func _hold_slot(slot: int) -> Transform3D:
-	## This function gives the spot for the nth crate in the hold, in neat rows
-	# slot: 0 for the first crate loaded
-	var col = slot % HOLD_COLS
-	var row = slot / HOLD_COLS
-	var rows = ceili(_crates.get_child_count() / float(HOLD_COLS)) # rows needed for every crate, so the grid stays centred
-	var off_vec = Vector3((col - (HOLD_COLS - 1) / 2.0) * HOLD_GAP, 0, (row - (rows - 1) / 2.0) * HOLD_GAP)
-	return _hold.global_transform * Transform3D(Basis(), off_vec)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -283,20 +273,16 @@ func _check_heavy() -> void:
 func _put_down(crate: Node3D) -> void:
 	## This function drops a crate straight down onto the floor where it is
 	# crate: the crate to drop
-	_set_placed.rpc(crate.name, Transform3D(Basis(Vector3.UP, crate.global_rotation.y), _ground_at(crate.global_position, crate)))
+	_place_at(crate, Transform3D(Basis(Vector3.UP, crate.global_rotation.y), _ground_at(crate.global_position, crate)))
 
 
 func _nearest_free(pos: Vector3, id: int) -> Node3D:
-	## This function finds the closest crate in reach a player can take, that isn't loaded (or null)
+	## This function finds the closest crate in reach a player can take, loaded ones too (or null)
 	# pos: where the player stands
 	# id: the player (a heavy crate they already hold doesn't count)
 	var best = null
 	var best_dist = PICK_RANGE
 	for crate in _crates.get_children():
-		# skipping crates already in the plane
-		if crate.loaded:
-			continue
-
 		# skipping taken crates, except a heavy one that still has a free side
 		var open_side = crate.heavy and crate.helper_id == 0 and crate.holder_id != id
 		if crate.holder_id != 0 and not open_side:
@@ -325,15 +311,20 @@ func _held_by(id: int) -> Node3D:
 	return null
 
 
-func _in_hold(spot: Vector3) -> bool:
-	## This function says if a spot is on the cargo hold pad
+func _in_plane(spot: Vector3) -> bool:
+	## This function says if a spot is inside the plane's cabin (not on the ground under it)
 	# spot: where a crate would land
-	var local = _hold.to_local(spot)
-	return absf(local.x) <= hold_size.x / 2.0 and absf(local.z) <= hold_size.y / 2.0
+	var local = _inside.to_local(spot)
+
+	# checking the sides and ends of the cabin
+	var in_box = absf(local.x) <= inside_size.x / 2.0 and absf(local.z) <= inside_size.z / 2.0
+
+	# checking the height: from just under the cabin floor up to the ceiling
+	return in_box and local.y >= -0.5 and local.y <= inside_size.y
 
 
 func _loaded_count() -> int:
-	## This function counts the crates already in the hold
+	## This function counts the crates sitting inside the plane
 	var count = 0
 	for crate in _crates.get_children():
 		if crate.loaded:

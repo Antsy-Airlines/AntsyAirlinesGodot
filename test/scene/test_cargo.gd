@@ -8,7 +8,7 @@ const ManagerScript := preload("res://scripts/gameplay/cargo_manager.gd") # the 
 
 # Declaring Default/Const variables
 const FACE_OUT := 90.0 # yaw that faces +x
-const PAD_STAND := 1.5 # metres left of the pad middle to stand, facing +x so drops land on the pad
+const INSIDE_STAND := 1.5 # metres behind the cabin middle to stand, facing +x (towards the cockpit) so drops land inside
 
 # Declaring tracking variables
 var _world # fresh airport for each test
@@ -29,15 +29,20 @@ func after_test() -> void:
 	await await_idle_frame()
 
 
-func _pad() -> Vector3:
-	## This function gives the middle of the hold pad, read from the level so moving the pad doesn't break tests
-	var middle = _cargo.get_node("HoldZone").global_position
-	return Vector3(middle.x, 0.05, middle.z)
+func _zone() -> Node3D:
+	## This function gives the marker in the middle of the cabin floor
+	return _world.airport.get_node("Plane/InsideZone")
 
 
-func _pad_left() -> Vector3:
-	## This function gives a spot just left of the pad middle (stand there facing +x to drop onto the pad)
-	return _pad() + Vector3(-PAD_STAND, 0, 0)
+func _inside(along: float = 0.0) -> Vector3:
+	## This function gives a spot on the cabin floor, read from the level so moving the plane does not break tests
+	# along: metres from the middle towards the cockpit (negative goes back towards the cargo door)
+	return _zone().to_global(Vector3(0, 0.05, along))
+
+
+func _inside_back() -> Vector3:
+	## This function gives a spot just behind the cabin middle (stand there facing +x to drop inside)
+	return _inside() + Vector3(-INSIDE_STAND, 0, 0)
 
 
 func _next_to(crate_name: String, side: float = -1.0) -> Vector3:
@@ -99,36 +104,54 @@ func test_pick_up_and_drop_a_crate() -> void:
 	assert_int(crate.collision_layer).is_equal(1)
 
 
-func test_load_a_crate_on_the_pad() -> void:
+func test_load_a_crate_inside_the_plane() -> void:
 	var me = _world.add_player(1, _next_to("Crate1"), FACE_OUT)
 	_cargo.interact(1)
 
-	_world.place(me, _pad_left(), FACE_OUT)
+	_world.place(me, _inside_back(), FACE_OUT)
 	await await_millis(50)
 	assert_str(_prompt()).is_equal("Press E to load the crate")
 	_cargo.interact(1)
 
+	# it stays where it was put down, on the cabin floor
 	var crate = _world.crate("Crate1")
 	assert_bool(crate.loaded).is_true()
 	assert_int(crate.holder_id).is_equal(0)
-	assert_bool(_cargo._in_hold(crate.global_position)).is_true()
+	assert_bool(_cargo._in_plane(crate.global_position)).is_true()
+	assert_float(crate.global_position.y).is_equal_approx(_zone().global_position.y, 0.05)
 	assert_array(_counts).contains(["1/8"])
 
 
-func test_a_loaded_crate_cannot_be_picked_up_again() -> void:
+func test_a_loaded_crate_can_be_taken_out_again() -> void:
 	var me = _world.add_player(1, _next_to("Crate1"), FACE_OUT)
 	_cargo.interact(1)
-	_world.place(me, _pad_left(), FACE_OUT)
+	_world.place(me, _inside_back(), FACE_OUT)
 	_cargo.interact(1)
+	assert_str(_counts.back()).is_equal("1/8")
 
-	# standing right on top of it and pressing E again
+	# picking it back up takes it out of the count
 	var crate = _world.crate("Crate1")
 	_world.place(me, crate.global_position + Vector3(-1, 0.05, 0), FACE_OUT)
 	await await_millis(50)
-	assert_str(_prompt()).is_empty()
+	assert_str(_prompt()).is_equal("Press E to pick up")
 	_cargo.interact(1)
-	assert_int(crate.holder_id).is_equal(0)
-	assert_bool(crate.loaded).is_true()
+	assert_int(crate.holder_id).is_equal(1)
+	assert_bool(crate.loaded).is_false()
+	assert_str(_counts.back()).is_equal("0/8")
+
+	# putting it down back in the terminal keeps it unloaded
+	_world.place(me, _next_to("Crate2", 1.0) + Vector3(0, 0, -3), FACE_OUT)
+	await await_millis(50)
+	assert_str(_prompt()).is_equal("Press E to drop the crate")
+	_cargo.interact(1)
+	assert_bool(crate.loaded).is_false()
+
+
+func test_the_ground_under_the_plane_is_not_inside() -> void:
+	# the apron right under the cabin and right behind the cargo door
+	var mid = _zone().global_position
+	assert_bool(_cargo._in_plane(Vector3(mid.x, 0.0, mid.z))).is_false()
+	assert_bool(_cargo._in_plane(_world.airport.get_node("Plane/Doors/CargoDoor/OutsideReach").global_position)).is_false()
 
 
 func test_dropping_at_a_wall_keeps_the_crate_inside() -> void:
@@ -228,15 +251,15 @@ func test_two_players_lift_carry_and_load_a_heavy_crate() -> void:
 	assert_int(crate.helper_id).is_equal(2)
 	assert_float(me.speed_mul).is_equal(ManagerScript.HEAVY_SPEED)
 
-	# both walk to the pad, one on each side of its middle
-	_world.place(me, _pad() + Vector3(-1.2, 0, 0))
-	_world.place(two, _pad() + Vector3(1.2, 0, 0))
+	# both walk into the plane, one on each side of the cabin middle
+	_world.place(me, _inside() + Vector3(-1.2, 0, 0))
+	_world.place(two, _inside() + Vector3(1.2, 0, 0))
 	await await_millis(50)
 	assert_str(_prompt()).is_equal("Press E to load the crate")
 	_cargo.interact(2)
 
 	assert_bool(crate.loaded).is_true()
-	assert_bool(_cargo._in_hold(crate.global_position)).is_true()
+	assert_bool(_cargo._in_plane(crate.global_position)).is_true()
 	await await_millis(50)
 	assert_float(me.speed_mul).is_equal(1.0)
 
@@ -311,46 +334,40 @@ func test_heavy_crate_put_down_does_not_trap_its_carriers() -> void:
 
 # ---------------- the hold ----------------
 
-func test_every_crate_fits_on_the_pad() -> void:
-	# loading all 8, one after another
-	var me = _world.add_player(1, _pad_left(), FACE_OUT)
-	var two = _world.add_player(2, _pad_left(), FACE_OUT)
+func test_every_crate_can_be_loaded() -> void:
+	# loading all 8 along the aisle, each one 2.5 m further towards the cockpit
+	var me = _world.add_player(1, _inside_back(), FACE_OUT)
+	var two = _world.add_player(2, _inside_back(), FACE_OUT)
+	var along = -12.0
 	for crate in _world.airport.get_node("Cargo/Crates").get_children():
 		if crate.heavy:
 			crate.set_holders(1, 2)
-			_world.place(me, _pad() + Vector3(-1.2, 0, 0))
-			_world.place(two, _pad() + Vector3(1.2, 0, 0))
+			_world.place(me, _inside(along) + Vector3(-1.2, 0, 0))
+			_world.place(two, _inside(along) + Vector3(1.2, 0, 0))
 			await await_millis(50)
 		else:
 			crate.set_holders(1)
-			_world.place(me, _pad_left(), FACE_OUT)
+			_world.place(me, _inside(along) + Vector3(-INSIDE_STAND, 0, 0), FACE_OUT)
 		_cargo.interact(1)
 		assert_bool(crate.loaded).override_failure_message("%s did not load" % crate.name).is_true()
+		along += 2.5
 	assert_str(_counts.back()).is_equal("8/8")
 
-	# every crate on the pad, and no two crates overlapping
-	var crates = _world.airport.get_node("Cargo/Crates").get_children()
-	var half_pad = _cargo.hold_size / 2.0
-	for a in crates:
-		var local = _cargo.get_node("HoldZone").to_local(a.global_position)
-		var half = 0.6 if a.heavy else 0.4
-		assert_float(absf(local.x) + half).is_less_equal(half_pad.x)
-		assert_float(absf(local.z) + half).is_less_equal(half_pad.y)
-		for b in crates:
-			if a == b:
-				continue
-			var dif = a.global_position - b.global_position
-			var need = (0.6 if a.heavy else 0.4) + (0.6 if b.heavy else 0.4)
-			assert_bool(absf(dif.x) < need and absf(dif.z) < need).override_failure_message("%s overlaps %s" % [a.name, b.name]).is_false()
 
+func test_inside_edges() -> void:
+	var zone = _zone()
+	var half = _cargo.inside_size / 2.0
+	var top = _cargo.inside_size.y
 
-func test_hold_edges() -> void:
-	var hold = _cargo.get_node("HoldZone")
-	var half = _cargo.hold_size / 2.0
-	assert_bool(_cargo._in_hold(hold.global_position)).is_true()
-	assert_bool(_cargo._in_hold(hold.to_global(Vector3(half.x - 0.05, 0, half.y - 0.05)))).is_true()
-	assert_bool(_cargo._in_hold(hold.to_global(Vector3(half.x + 0.05, 0, 0)))).is_false()
-	assert_bool(_cargo._in_hold(hold.to_global(Vector3(0, 0, -half.y - 0.05)))).is_false()
+	# the middle and just inside each edge count
+	assert_bool(_cargo._in_plane(zone.global_position)).is_true()
+	assert_bool(_cargo._in_plane(zone.to_global(Vector3(half.x - 0.05, top - 0.05, half.z - 0.05)))).is_true()
+
+	# just past the sides, the ends, the ceiling and the floor do not
+	assert_bool(_cargo._in_plane(zone.to_global(Vector3(half.x + 0.05, 0, 0)))).is_false()
+	assert_bool(_cargo._in_plane(zone.to_global(Vector3(0, 0, -half.z - 0.05)))).is_false()
+	assert_bool(_cargo._in_plane(zone.to_global(Vector3(0, top + 0.05, 0)))).is_false()
+	assert_bool(_cargo._in_plane(zone.to_global(Vector3(0, -0.55, 0)))).is_false()
 
 
 func test_hud_shows_the_count_and_the_hint() -> void:

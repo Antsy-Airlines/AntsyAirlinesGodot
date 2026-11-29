@@ -79,7 +79,7 @@ func test_loading_counts_on_every_computer() -> void:
 	await _start_game()
 	await _do("a", "near Crate1 -1")
 	await _press("a", "a", func(s): return _crate(s, "Crate1").holder == _a_id)
-	await _do("a", "pad")
+	await _do("a", "inside")
 
 	var b = await _press("a", "b", func(s): return s.loaded == 1)
 	assert_int(int(b.loaded)).is_equal(1)
@@ -170,7 +170,7 @@ func test_a_late_joiner_sees_every_crate_as_it_is() -> void:
 	# a loads Crate1
 	await _do("a", "near Crate1 -1")
 	await _press("a", "a", func(s): return _crate(s, "Crate1").holder == _a_id)
-	await _do("a", "pad")
+	await _do("a", "inside")
 	await _press("a", "a", func(s): return s.loaded == 1)
 
 	# then a and b hold HeavyCrate1 up in the air
