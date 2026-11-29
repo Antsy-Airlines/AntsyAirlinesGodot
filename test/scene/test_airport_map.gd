@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The airport map: spawn points, crates and the hold pad are where players can use them, and walls are solid.
+## The airport map: spawn points, crates and the inside of the plane are where players can use them, and walls are solid.
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
@@ -84,11 +84,12 @@ func test_crates_start_on_the_ground_and_free() -> void:
 		assert_bool(crate.is_lifted() or crate.loaded).is_false()
 
 
-func test_hold_pad_is_outside_on_the_ground() -> void:
-	var hold = _world.cargo().get_node("HoldZone")
-	var hit = _ray_down(hold.global_position + Vector3.UP * 0.5)
+func test_inside_zone_is_on_the_plane_floor() -> void:
+	var zone = _world.airport.get_node("Plane/InsideZone")
+	var hit = _ray_down(zone.global_position + Vector3.UP * 0.5)
 	assert_dict(hit).is_not_empty()
-	assert_float(hit.position.y).is_equal_approx(0.0, 0.05) # apron level, not inside the terminal
+	assert_float(hit.position.y).is_equal_approx(zone.global_position.y, 0.05) # cabin floor, not the apron under it
+	assert_float(hit.position.y).is_greater(2.0)
 
 
 func test_terminal_walls_block_from_both_sides() -> void:

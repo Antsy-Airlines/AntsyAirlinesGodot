@@ -13,7 +13,7 @@ const SOLID_LAYER := 1 # physics layer the crate is on while it sits on the grou
 # Declaring tracking variables
 var holder_id: int = 0 # peer carrying it, or the first to grab a heavy crate (0 = nobody)
 var helper_id: int = 0 # heavy crates: the second player carrying it (0 = nobody)
-var loaded: bool = false # true once it is in the plane's hold
+var loaded: bool = false # true while it sits inside the plane
 var settling: bool = false # just put down on top of a player: stays see-through until they step off
 
 
