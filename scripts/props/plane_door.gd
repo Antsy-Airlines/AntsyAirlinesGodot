@@ -29,6 +29,7 @@ signal toggled(open: bool) # emitted on every computer when the server opens or 
 
 # Declaring tracking variables
 var is_open: bool = false # what the server last said
+var locked: bool = false # true while E does nothing on it (set on every computer, e.g. by the takeoff)
 var _amount: float = 0.0 # 0 = closed, 1 = open (the swing plays this)
 var _door_closed: Quaternion # door rotation when closed
 var _handle_closed: Quaternion # handle rotation when closed
@@ -54,6 +55,9 @@ func _ready() -> void:
 func get_prompt(_player: Node3D) -> String:
 	## This function says what pressing E would do (see Interactable)
 	# _player: the player asking
+	# Guard case for a locked door: no hint, so E skips it
+	if locked:
+		return ""
 	return close_prompt if is_open else open_prompt
 
 
@@ -73,6 +77,9 @@ func get_distance(player: Node3D) -> float:
 func interact(_id: int) -> void:
 	## This function opens a closed door or closes an open one (server only)
 	# _id: the player who pressed E
+	# Guard case for a locked door
+	if locked:
+		return
 	set_open(not is_open)
 
 

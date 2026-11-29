@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Plane states without a network: the landing gear retracting and coming back, the propellers spinning up and
-## stopping, opening doors through the setters, and the cockpit shift handle (which, for now, starts the
-## propellers and retracts the gear).
+## stopping, opening doors through the setters, and the cockpit shift handle (which starts the propellers;
+## in the airport it also starts the takeoff).
 ## Also their sounds: the gear on both moves, the engines starting into a loop and stopping, and a late joiner hearing running engines.
 
 # Getting References for the helpers
@@ -139,12 +139,12 @@ func test_shift_handle_tilts_forward_and_keeps_its_scale() -> void:
 	assert_vector(_lever_tip()).is_equal_approx(tip_back, Vector3.ONE * 0.001)
 
 
-func test_shift_handle_starts_propellers_and_retracts_gear() -> void:
-	# TEMPORARY hook: the handle drives the plane's states while there is no flight code yet
+func test_shift_handle_starts_and_stops_the_propellers() -> void:
+	# the gear stays down: the takeoff puts it up after liftoff (see test_takeoff.gd)
 	var handle = _plane.shift_handle
 	handle.interact(1)
 	assert_bool(_plane.propellers.is_spinning).is_true()
-	assert_bool(_plane.landing_gear.is_down).is_false()
+	assert_bool(_plane.landing_gear.is_down).is_true()
 
 	handle.interact(1)
 	assert_bool(_plane.propellers.is_spinning).is_false()

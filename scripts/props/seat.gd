@@ -68,6 +68,14 @@ func exit_transform() -> Transform3D:
 	return global_transform.translated_local(exit_point)
 
 
+func stand_up() -> void:
+	## This function gets whoever sits here up, e.g. when the takeoff moves everyone (server only)
+	# Guard case for clients, or a free seat
+	if not multiplayer.is_server() or occupant == 0:
+		return
+	_set_occupant.rpc(0)
+
+
 func request_stand() -> void:
 	## This function asks the server to let our player get up (called by the seated player's own computer)
 	_request_stand.rpc_id(1)
