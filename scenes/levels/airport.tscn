@@ -40,6 +40,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/cargo_hud.tscn" id="39_cargo_hud"]
 [ext_resource type="PackedScene" uid="uid://br5bfnmxhpnco" path="res://scenes/Plane.tscn" id="40_h800k"]
 [ext_resource type="PackedScene" path="res://scenes/props/heavy_crate.tscn" id="40_heavy"]
+[ext_resource type="Script" path="res://scripts/gameplay/takeoff.gd" id="41_takeoff"]
+[ext_resource type="PackedScene" path="res://scenes/levels/flight_loop.tscn" id="42_flight_loop"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -444,3 +446,33 @@ transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -40.
 
 [node name="InsideZone" type="Marker3D" parent="Plane" unique_id=450855675]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.315, -0.59, -1.4)
+
+[node name="CockpitSpots" type="Node3D" parent="Plane" unique_id=1166477740]
+
+[node name="Spot1" type="Marker3D" parent="Plane/CockpitSpots" unique_id=1166477741]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.3, -0.55, 10.6)
+
+[node name="Spot2" type="Marker3D" parent="Plane/CockpitSpots" unique_id=1166477742]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, -0.55, 10.6)
+
+[node name="Spot3" type="Marker3D" parent="Plane/CockpitSpots" unique_id=1166477743]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.3, -0.55, 11.4)
+
+[node name="Spot4" type="Marker3D" parent="Plane/CockpitSpots" unique_id=1166477744]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, -0.55, 11.4)
+
+[node name="RunwayStart" type="Marker3D" parent="." unique_id=1166477750]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 130, 3.4275, 250)
+
+[node name="FlightLoop" parent="." unique_id=1166477751 node_paths=PackedStringArray("world_env") instance=ExtResource("42_flight_loop")]
+world_env = NodePath("../WorldEnvironment")
+
+[node name="Takeoff" type="Node" parent="." unique_id=1166477752 node_paths=PackedStringArray("plane", "cargo", "runway_start", "cockpit_spots", "flight_loop", "airport_parts", "sun")]
+script = ExtResource("41_takeoff")
+plane = NodePath("../Plane")
+cargo = NodePath("../Cargo")
+runway_start = NodePath("../RunwayStart")
+cockpit_spots = NodePath("../Plane/CockpitSpots")
+flight_loop = NodePath("../FlightLoop")
+airport_parts = [NodePath("../Ground"), NodePath("../Buildings"), NodePath("../Runways"), NodePath("../Planes"), NodePath("../Vehicles"), NodePath("../Terminal1Inside"), NodePath("../Terminal1Entrance"), NodePath("../Terminal2Inside"), NodePath("../SpawnPoints")]
+sun = NodePath("../Sun")
