@@ -2,15 +2,76 @@
 
 [ext_resource type="PackedScene" uid="uid://b60dwjhjojefd" path="res://assets/terrain/mountain3D.glb" id="1_terrain"]
 [ext_resource type="PackedScene" uid="uid://ex5h8kq02cut" path="res://assets/airplane_mvp.glb" id="2_plane"]
+[ext_resource type="Shader" uid="uid://oskf7pniqi1w" path="res://assets/terrain/water.gdshader" id="3_water"]
+[ext_resource type="Shader" uid="uid://d2gk7apch7nke" path="res://assets/terrain/clouds.gdshader" id="4_clouds"]
+[ext_resource type="Script" uid="uid://crtywxms46k34" path="res://scripts/levels/island_spawner.gd" id="5_islands"]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_x8fvi"]
-albedo_color = Color(0.41568628, 0.78431374, 0.8862745, 1)
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_water"]
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_water"]
+noise = SubResource("FastNoiseLite_water")
+seamless = true
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_ripples"]
+seed = 3
+frequency = 0.03
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_ripples"]
+noise = SubResource("FastNoiseLite_ripples")
+seamless = true
+as_normal_map = true
+bump_strength = 4.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_water"]
+render_priority = 0
+shader = ExtResource("3_water")
+shader_parameter/noise_tex = SubResource("NoiseTexture2D_water")
+shader_parameter/normal_tex = SubResource("NoiseTexture2D_ripples")
+shader_parameter/deep_color = Color(0.04, 0.24, 0.42, 1)
+shader_parameter/shallow_color = Color(0.07, 0.4, 0.48, 1)
+shader_parameter/scroll_velocity = Vector2(0, 20)
+shader_parameter/tile_size = 700.0
+shader_parameter/horizon_blend = 0.4
+shader_parameter/wave_speed = 0.03
+shader_parameter/wave_distortion = 0.04
+shader_parameter/ripple_scale = 3.0
+shader_parameter/ripple_strength = 0.35
+shader_parameter/foam_threshold = 0.8
+shader_parameter/foam_amount = 0.12
+shader_parameter/foam_color = Color(0.9, 0.97, 1, 1)
+shader_parameter/sparkle_threshold = 0.9
+shader_parameter/sparkle_intensity = 0.4
+shader_parameter/roughness_value = 0.15
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_7m8sx"]
-material = SubResource("StandardMaterial3D_x8fvi")
-size = Vector2(5000, 5000)
+material = SubResource("ShaderMaterial_water")
+size = Vector2(24000, 24000)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_clouds"]
+seed = 7
+frequency = 0.006
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_clouds"]
+noise = SubResource("FastNoiseLite_clouds")
+seamless = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_clouds"]
+render_priority = 1
+shader = ExtResource("4_clouds")
+shader_parameter/noise_tex = SubResource("NoiseTexture2D_clouds")
+shader_parameter/tint = Color(1, 1, 1, 0.45)
+shader_parameter/scroll_velocity = Vector2(0, 8)
+shader_parameter/tile_size = 600.0
+shader_parameter/coverage = 0.68
+shader_parameter/softness = 0.15
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_clouds"]
+material = SubResource("ShaderMaterial_clouds")
+size = Vector2(2000, 2000)
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+ground_bottom_color = Color(0.66, 0.7, 0.76, 1)
+ground_horizon_color = Color(0.66, 0.7, 0.76, 1)
 
 [sub_resource type="Sky" id="Sky_sky"]
 sky_material = SubResource("ProceduralSkyMaterial_sky")
@@ -20,6 +81,13 @@ background_mode = 2
 sky = SubResource("Sky_sky")
 ambient_light_source = 3
 tonemap_mode = 2
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.66, 0.7, 0.76, 1)
+fog_density = 1.0
+fog_sky_affect = 0.0
+fog_depth_begin = 7000.0
+fog_depth_end = 10000.0
 
 [node name="Flight" type="Node3D" unique_id=999486094]
 
@@ -28,13 +96,27 @@ transform = Transform3D(10, 0, 0, 0, 10, 0, 0, 0, 10, 0, -400, 0)
 
 [node name="mountain3D" parent="Terrain" unique_id=460853534 instance=ExtResource("1_terrain")]
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Terrain/mountain3D/mountain3D/c5b6dfd6357a45e5930225963a7c2e5f_fbx/Object_2/RootNode" parent_id_path=PackedInt32Array(460853534, 1601352080) index="35" unique_id=1893861741]
+[node name="Water" type="MeshInstance3D" parent="." unique_id=1893861741]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -400, 0)
 mesh = SubResource("PlaneMesh_7m8sx")
+
+[node name="Clouds" type="MeshInstance3D" parent="." unique_id=1730416582]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -200, 0)
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_clouds")
+
+[node name="IslandSpawner" type="Node3D" parent="." unique_id=1288305719 node_paths=PackedStringArray("water", "terrain", "clouds")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -400, 0)
+script = ExtResource("5_islands")
+water = NodePath("../Water")
+terrain = NodePath("../Terrain")
+clouds = NodePath("../Clouds")
 
 [node name="Plane" parent="." unique_id=1346064466 instance=ExtResource("2_plane")]
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=1388440405]
 transform = Transform3D(1, 0, 0, 0, 0.939693, 0.34202, 0, -0.34202, 0.939693, 0, 30, 70)
+far = 13000.0
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1558150286]
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 50, 0)
