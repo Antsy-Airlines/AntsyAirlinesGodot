@@ -276,6 +276,8 @@ func test_clouds_close_in_and_the_engines_go_quiet() -> void:
 	assert_float(loop.cloud_cover()).is_equal(0.0)
 	assert_object(sky.environment).is_not_same(old_env)
 	assert_bool(old_env.fog_enabled).is_false()
+	assert_object(sky.environment.sky).is_same(loop.flight_sky)
+	assert_float(sky.environment.fog_sky_affect).is_equal(0.0)
 	assert_float(engine.volume_db).is_equal_approx(loud, 0.01)
 
 	# after the delay and the fade: only clouds outside, and the engines barely heard

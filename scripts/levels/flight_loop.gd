@@ -1,7 +1,7 @@
 extends Node3D
 ## The scenery outside the plane in flight: Kushagra's mountain terrain (from flight.tscn), copied into rows
 ## of tiles under and beside the plane that slide backwards once and are removed behind it, so no new islands keep appearing.
-## After a while clouds close in until only white shows outside the windows.
+## After a while clouds close in over the terrain; the sky above stays visible.
 ## The plane holds still while flying (so players can walk around inside it); only this scenery moves.
 ## Place this node where the plane is, facing the way it flies (+z). Every computer slides it by itself.
 
@@ -17,10 +17,11 @@ const TERRAIN_SCENE := preload("res://assets/terrain/mountain3D.glb") # Kushagra
 
 # controls for the clouds (PLACEHOLDER: white fog until real clouds are made)
 @export var world_env: WorldEnvironment # the sky, fogged over for the clouds
+@export var flight_sky: Sky # the sky in flight (same as flight.tscn), its ground matching the cloud color
 @export var cloud_delay: float = 120.0 # seconds of flying before the clouds close in
 @export var cloud_fade_time: float = 20.0 # seconds the clouds take to cover everything
 @export var cloud_density: float = 0.012 # fog thickness once covered (hides the terrain, the cabin stays clear)
-@export var cloud_color: Color = Color(0.92, 0.94, 0.97) # cloud white
+@export var cloud_color: Color = Color(0.66, 0.7, 0.76) # cloud color, same as flight.tscn's fog and sky ground
 @export var quiet_db: float = -30.0 # how much quieter the engines get once the clouds cover everything (barely heard)
 
 # Declaring tracking variables
@@ -91,7 +92,9 @@ func start(at: Transform3D) -> void:
 	_env.fog_enabled = true
 	_env.fog_density = 0.0
 	_env.fog_light_color = cloud_color
-	_env.fog_sky_affect = 1.0 # the sky turns white too
+	_env.fog_sky_affect = 0.0 # the sky stays visible above the clouds
+	if flight_sky != null:
+		_env.sky = flight_sky
 	world_env.environment = _env
 
 

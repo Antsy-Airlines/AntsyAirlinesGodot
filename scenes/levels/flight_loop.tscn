@@ -9,8 +9,16 @@ albedo_color = Color(0.41568628, 0.78431374, 0.8862745, 1)
 material = SubResource("StandardMaterial3D_water")
 size = Vector2(8000, 8000)
 
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+ground_bottom_color = Color(0.66, 0.7, 0.76, 1)
+ground_horizon_color = Color(0.66, 0.7, 0.76, 1)
+
+[sub_resource type="Sky" id="Sky_flight"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
 [node name="FlightLoop" type="Node3D"]
 script = ExtResource("1_loop")
+flight_sky = SubResource("Sky_flight")
 
 [node name="Water" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -400, 0)
