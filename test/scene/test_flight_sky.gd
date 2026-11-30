@@ -4,19 +4,17 @@ extends GdUnitTestSuite
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
-const FLIGHT_SKY_SCENE := preload("res://scenes/flight/flight_sky.tscn") # added to the airport like lobby.gd does
 
 # Declaring tracking variables
 var _world # fresh airport for each test
 var _takeoff # its takeoff
-var _flight_sky # the flight sky node under the airport
+var _flight_sky # the airport's flight sky node
 
 
 func before_test() -> void:
 	_world = TestWorld.new()
 	_takeoff = _world.airport.get_node("Takeoff")
-	_flight_sky = FLIGHT_SKY_SCENE.instantiate()
-	_world.airport.add_child(_flight_sky)
+	_flight_sky = _world.airport.get_node("FlightSky")
 	await await_millis(50)
 
 

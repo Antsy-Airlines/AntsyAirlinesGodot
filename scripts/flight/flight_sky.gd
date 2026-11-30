@@ -2,6 +2,7 @@ extends Node
 
 # Proper sky outside the plane windows in flight. The existing flight loop fogs the sky white for its
 # placeholder clouds; once the plane is flying this puts the flight.tscn sky back and keeps the fog off it.
+# Part of airport.tscn. Harmless on a headless server: it only edits environment settings nothing renders there.
 
 @export var flight_sky: Sky
 @export var fog_color := Color(0.66, 0.7, 0.76)

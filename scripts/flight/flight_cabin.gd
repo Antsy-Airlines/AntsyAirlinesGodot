@@ -2,6 +2,7 @@ extends Node
 
 # Quiet pressurized cabin in flight. Once the plane is flying the engine sound is paused,
 # and it plays on again if the plane leaves the flying phase (landing comes later).
+# Part of airport.tscn. Harmless on a headless server: the engine sound players never play there.
 
 @onready var airport: Node3D = get_parent()
 @onready var takeoff: Node = airport.get_node("Takeoff")

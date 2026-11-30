@@ -42,6 +42,8 @@
 [ext_resource type="PackedScene" path="res://scenes/props/heavy_crate.tscn" id="40_heavy"]
 [ext_resource type="Script" path="res://scripts/gameplay/takeoff.gd" id="41_takeoff"]
 [ext_resource type="PackedScene" path="res://scenes/levels/flight_loop.tscn" id="42_flight_loop"]
+[ext_resource type="PackedScene" path="res://scenes/flight/flight_sky.tscn" id="43_flight_sky"]
+[ext_resource type="PackedScene" path="res://scenes/flight/flight_cabin.tscn" id="44_flight_cabin"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -476,3 +478,7 @@ cockpit_spots = NodePath("../Plane/CockpitSpots")
 flight_loop = NodePath("../FlightLoop")
 airport_parts = [NodePath("../Ground"), NodePath("../Buildings"), NodePath("../Runways"), NodePath("../Planes"), NodePath("../Vehicles"), NodePath("../Terminal1Inside"), NodePath("../Terminal1Entrance"), NodePath("../Terminal2Inside"), NodePath("../SpawnPoints")]
 sun = NodePath("../Sun")
+
+[node name="FlightSky" parent="." unique_id=1166477753 instance=ExtResource("43_flight_sky")]
+
+[node name="FlightCabin" parent="." unique_id=1166477754 instance=ExtResource("44_flight_cabin")]
