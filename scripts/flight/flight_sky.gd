@@ -1,11 +1,11 @@
 extends Node
 
 # Proper sky outside the plane windows in flight. The existing flight loop fogs the sky white for its
-# placeholder clouds; once the plane is flying this puts the flight.tscn sky back and keeps the fog off it.
+# placeholder clouds; once the plane is flying this puts in a clear blue sky and keeps the fog off it.
 # Part of airport.tscn. Harmless on a headless server: it only edits environment settings nothing renders there.
 
 @export var flight_sky: Sky
-@export var fog_color := Color(0.66, 0.7, 0.76)
+@export var fog_color := Color(0.6, 0.75, 0.92)
 
 @onready var airport: Node3D = get_parent()
 @onready var takeoff: Node = airport.get_node("Takeoff")
@@ -25,4 +25,4 @@ func _on_takeoff_phase_changed(phase: int) -> void:
 	var environment := world_environment.environment
 	environment.sky = flight_sky
 	environment.fog_sky_affect = 0.0
-	environment.fog_light_color = fog_color # matches the sky's ground, so the horizon has no seam
+	environment.fog_light_color = fog_color # matches the sky's horizon, so distant haze blends into it
