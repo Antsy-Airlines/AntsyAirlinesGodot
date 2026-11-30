@@ -1,0 +1,79 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cutscenes/cutscene_preview.gd" id="1_preview"]
+[ext_resource type="PackedScene" path="res://scenes/levels/airport.tscn" id="2_airport"]
+[ext_resource type="PackedScene" path="res://scenes/cutscenes/cutscene_director.tscn" id="3_director"]
+
+[node name="CutscenePreview" type="Node3D"]
+script = ExtResource("1_preview")
+
+[node name="Airport" parent="." instance=ExtResource("2_airport")]
+
+[node name="CutsceneDirector" parent="." instance=ExtResource("3_director")]
+
+[node name="HelpLayer" type="CanvasLayer" parent="."]
+layer = 110
+
+[node name="Help" type="Label" parent="HelpLayer"]
+offset_left = 35.0
+offset_top = 100.0
+offset_right = 950.0
+offset_bottom = 166.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 19
+text = "1: Cargo intro     2: Real takeoff motion     3: Descend + land     4: Crash + game over"
+
+[node name="FlashLayer" type="CanvasLayer" parent="."]
+layer = 115
+
+[node name="Flash" type="ColorRect" parent="FlashLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.85, 0.55, 0)
+
+[node name="GameOverLayer" type="CanvasLayer" parent="."]
+layer = 130
+visible = false
+
+[node name="DarkScreen" type="ColorRect" parent="GameOverLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.055, 0.012, 0.015, 1)
+
+[node name="GameOverTitle" type="Label" parent="GameOverLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.22, 0.18, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 4
+theme_override_font_sizes/font_size = 58
+text = "GAME OVER\n\nAIRCRAFT LOST"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ReplayHint" type="Label" parent="GameOverLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 185.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.92, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 20
+text = "Press 1, 2, 3 or 4 to replay a cutscene"
+horizontal_alignment = 1
+vertical_alignment = 1
