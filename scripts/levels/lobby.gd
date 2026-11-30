@@ -44,6 +44,8 @@ func _load_airport() -> void:
 	if DisplayServer.get_name() != "headless":
 		var cutscene_runtime = load("res://scenes/cutscenes/cutscene_runtime.tscn").instantiate()
 		_airport.add_child(cutscene_runtime)
+		var flight_sky = load("res://scenes/flight/flight_sky.tscn").instantiate()
+		_airport.add_child(flight_sky)
 
 
 func _on_child_entered(node: Node) -> void:
