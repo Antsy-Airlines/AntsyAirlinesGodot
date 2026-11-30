@@ -237,17 +237,14 @@ func test_flying_hides_the_airport_and_starts_the_loop() -> void:
 	assert_float(loop.tile_spots()[0]).is_less(before[0])
 
 
-func test_loop_tiles_wrap_around() -> void:
+func test_loop_tiles_pass_once_and_do_not_come_back() -> void:
 	var loop = _takeoff.flight_loop
-	loop.speed = 3000.0 # fast, so tiles wrap many times
+	loop.speed = 10000.0 # fast, so every tile passes behind the plane
 	loop.start(_plane.global_transform)
 	await await_millis(500)
 
-	# every tile stays within the row: from just behind the plane to the far end in front
-	var length = loop.tile_length
-	for spot in loop.tile_spots():
-		assert_float(spot).is_greater_equal(-length * 1.5 - 1.0)
-		assert_float(spot).is_less_equal(length * (loop.tile_count - 1.5) + 1.0)
+	# no islands keep coming: every tile went past once and was removed
+	assert_array(loop.tile_spots()).is_empty()
 
 
 func test_terrain_is_under_and_beside_the_plane() -> void:

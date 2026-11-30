@@ -1,6 +1,6 @@
 extends Node3D
 ## The scenery outside the plane in flight: Kushagra's mountain terrain (from flight.tscn), copied into rows
-## of tiles under and beside the plane that slide backwards and wrap around to the front, so the flight never runs out.
+## of tiles under and beside the plane that slide backwards once and are removed behind it, so no new islands keep appearing.
 ## After a while clouds close in until only white shows outside the windows.
 ## The plane holds still while flying (so players can walk around inside it); only this scenery moves.
 ## Place this node where the plane is, facing the way it flies (+z). Every computer slides it by itself.
@@ -28,7 +28,7 @@ var running: bool = false # true while the scenery slides
 var time_flying: float = 0.0 # seconds since the flight started (the takeoff sets it for late joiners)
 var quiet_sounds: Array = [] # sound players that fade with the clouds (the takeoff gives it the engines)
 var _loud_db: Array = [] # each quiet sound's volume before the clouds
-var _tiles: Array[Node3D] = [] # the terrain copies, in no fixed order once they wrap
+var _tiles: Array[Node3D] = [] # the terrain copies still ahead of or beside the plane
 var _env: Environment # our own copy of the sky settings, so the clouds never leak into the next game
 
 
@@ -62,13 +62,14 @@ func _process(delta: float) -> void:
 	for i in quiet_sounds.size():
 		quiet_sounds[i].volume_db = _loud_db[i] + quiet_db * cloud_cover()
 
-	for tile in _tiles:
+	for tile in _tiles.duplicate():
 		# sliding back past the plane
 		tile.position.z -= speed * delta
 
-		# a tile that went too far behind jumps to the front of the row
+		# a tile that went too far behind is removed, not sent back to the front
 		if tile.position.z < -tile_length * 1.5:
-			tile.position.z += tile_length * tile_count
+			_tiles.erase(tile)
+			tile.queue_free()
 
 
 func start(at: Transform3D) -> void:
