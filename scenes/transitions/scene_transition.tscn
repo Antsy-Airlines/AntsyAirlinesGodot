@@ -5,8 +5,8 @@
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_clouds"]
 seed = 7
-frequency = 0.006
-fractal_octaves = 3
+frequency = 0.004
+fractal_octaves = 5
 
 [sub_resource type="NoiseTexture2D" id="NoiseTexture2D_clouds"]
 width = 1024
@@ -34,3 +34,11 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 color = Color(0, 0, 0, 1)
+
+[node name="Clouds" type="Control" parent="FadeLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
