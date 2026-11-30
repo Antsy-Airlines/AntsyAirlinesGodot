@@ -232,32 +232,39 @@ func test_flying_hides_the_airport_and_starts_the_loop() -> void:
 	assert_bool(loop.visible).is_true()
 	assert_bool(loop.running).is_true()
 	assert_vector(loop.global_position).is_equal_approx(_plane.global_position, Vector3.ONE * 0.01)
-	var before = loop.tile_spots()
+	var before = loop.island_spots()
 	await await_millis(100)
-	assert_float(loop.tile_spots()[0]).is_less(before[0])
+	assert_float(loop.island_spots()[0]).is_less(before[0])
 
 
 func test_loop_tiles_pass_once_and_do_not_come_back() -> void:
 	var loop = _takeoff.flight_loop
-	loop.speed = 10000.0 # fast, so every tile passes behind the plane
+	loop.speed = 20000.0 # fast, so every tile passes behind the plane
 	loop.start(_plane.global_transform)
 	await await_millis(500)
 
 	# no islands keep coming: every tile went past once and was removed
-	assert_array(loop.tile_spots()).is_empty()
+	assert_array(loop.island_spots()).is_empty()
 
 
-func test_terrain_is_under_and_beside_the_plane() -> void:
+func test_islands_come_one_at_a_time_through_the_haze() -> void:
 	var loop = _takeoff.flight_loop
-	var sides = {}
-	for tile in loop.get_children().filter(func(c): return c.name != "Water"):
-		sides[snappedf(tile.position.x, 1.0)] = true
+	var islands = loop.get_children().filter(func(c): return c.name != "Water")
+	assert_int(islands.size()).is_equal(loop.island_count)
+	for island in islands:
+		assert_float(absf(island.position.x)).is_equal(loop.island_side) # beside the plane, never in front
 
-	# one row left, one under and one right of the plane
-	assert_int(sides.size()).is_equal(loop.row_count)
-	assert_bool(sides.has(0.0)).is_true()
-	assert_bool(sides.has(-loop.tile_length)).is_true()
-	assert_bool(sides.has(loop.tile_length)).is_true()
+	# sliding them past 50 m at a time: never more than one island ahead of or beside the plane closer than the haze's end
+	var radius = 290.0 # half an island at 10x scale
+	var travelled = 0.0
+	while travelled < loop.first_island + loop.island_count * loop.island_gap:
+		var showing = 0
+		for island in islands:
+			var spot = island.position - Vector3(0, 0, travelled)
+			if spot.z > -radius and spot.length() - radius < loop.haze_end:
+				showing += 1
+		assert_int(showing).is_less_equal(1)
+		travelled += 50.0
 
 
 func test_clouds_close_in_and_the_engines_go_quiet() -> void:
@@ -272,16 +279,20 @@ func test_clouds_close_in_and_the_engines_go_quiet() -> void:
 	_takeoff.time_in = _total() - 0.01
 	await await_millis(100)
 
-	# clear at first, with our own copy of the sky so the next game starts clear
+	# only haze toward the horizon at first, with our own copy of the sky so the next game starts clear
 	assert_float(loop.cloud_cover()).is_equal(0.0)
 	assert_object(sky.environment).is_not_same(old_env)
-	assert_bool(old_env.fog_enabled).is_false()
+	assert_int(sky.environment.fog_mode).is_equal(Environment.FOG_MODE_DEPTH)
+	assert_float(sky.environment.fog_depth_begin).is_equal(loop.haze_begin)
+	assert_float(sky.environment.fog_depth_end).is_equal(loop.haze_end)
+	assert_float(old_env.fog_depth_end).is_not_equal(loop.haze_end)
 	assert_float(engine.volume_db).is_equal_approx(loud, 0.01)
 
 	# after the delay and the fade: only clouds outside, and the engines barely heard
 	await await_millis(600)
 	assert_float(loop.cloud_cover()).is_equal(1.0)
 	assert_bool(sky.environment.fog_enabled).is_true()
-	assert_float(sky.environment.fog_density).is_equal_approx(loop.cloud_density, 0.0001)
+	assert_float(sky.environment.fog_depth_begin).is_equal(0.0)
+	assert_float(sky.environment.fog_depth_end).is_equal_approx(loop.cloud_end, 0.0001)
 	for player in _plane.propellers.audio_players:
 		assert_float(player.volume_db).is_equal_approx(loud + loop.quiet_db, 0.01)
