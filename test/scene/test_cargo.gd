@@ -104,6 +104,30 @@ func test_pick_up_and_drop_a_crate() -> void:
 	assert_int(crate.collision_layer).is_equal(1)
 
 
+func test_shift_runs_only_with_free_hands() -> void:
+	var open_grass = Vector3(300, 0.05, 300) # far from every building
+	var me = _world.add_player(1, _next_to("Crate1"), FACE_OUT)
+	await await_millis(50)
+	_world.place(me, open_grass)
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await await_millis(100)
+	var running = Vector2(me.velocity.x, me.velocity.z).length()
+
+	# with a crate in hand, Shift does nothing
+	_world.place(me, _next_to("Crate1"), FACE_OUT)
+	await await_millis(50)
+	_cargo.interact(1)
+	_world.place(me, open_grass)
+	await await_millis(100)
+	var carrying = Vector2(me.velocity.x, me.velocity.z).length()
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+
+	assert_float(running).is_equal_approx(me.SPEED * me.sprint_multiplier, 0.01)
+	assert_float(carrying).is_equal_approx(me.SPEED, 0.01)
+
+
 func test_load_a_crate_inside_the_plane() -> void:
 	var me = _world.add_player(1, _next_to("Crate1"), FACE_OUT)
 	_cargo.interact(1)

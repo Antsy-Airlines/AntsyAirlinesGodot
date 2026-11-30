@@ -9,6 +9,7 @@ const STEP_PROBE_DISTANCE = 0.05 # how far past a ledge's edge the surface check
 
 ## Tallest ledge the player walks up (or down) without jumping or falling. Keep floor_snap_length similar.
 @export var max_step_height: float = 0.35
+@export_range(1.0, 3.0, 0.1) var sprint_multiplier := 1.8 # walk speed scale while Shift is held with free hands
 
 # State variables
 @export var on_floor: bool
@@ -19,6 +20,7 @@ const STEP_PROBE_DISTANCE = 0.05 # how far past a ledge's edge the surface check
 var seat: Seat = null # the seat this player sits in (null when standing), set on every computer by the seat
 var username: String = "" # name from the title screen, set by the spawner before the player is added
 var speed_mul: float = 1.0 # walk speed scale, lowered by the cargo manager while carrying something heavy
+var hands_free := true # false while carrying or holding a crate (set by the cargo manager), which blocks sprinting
 
 
 @onready var char_mesh = $CharacterMesh
@@ -87,9 +89,11 @@ func _physics_process(delta: float) -> void:
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 	direction = -1 * direction # multiply by negative 1 because rig is flipped backwards
+	# Shift runs, but only with free hands
+	var sprint := sprint_multiplier if hands_free and Input.is_action_pressed("sprint") else 1.0
 	if direction:
-		velocity.x = direction.x * SPEED * speed_mul
-		velocity.z = direction.z * SPEED * speed_mul
+		velocity.x = direction.x * SPEED * speed_mul * sprint
+		velocity.z = direction.z * SPEED * speed_mul * sprint
 	else:
 		velocity.x = move_toward(velocity.x, 0, SPEED)
 		velocity.z = move_toward(velocity.z, 0, SPEED)

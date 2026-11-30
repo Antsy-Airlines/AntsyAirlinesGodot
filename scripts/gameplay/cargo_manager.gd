@@ -49,6 +49,7 @@ func _process(_delta: float) -> void:
 	# slowing our own player down while they carry a heavy crate
 	var held = _held_by(me.name.to_int())
 	me.speed_mul = HEAVY_SPEED if held != null and held.heavy and held.is_lifted() else 1.0
+	me.hands_free = held == null # no sprinting with a crate in hand
 
 
 func get_prompt(player: Node3D) -> String:
