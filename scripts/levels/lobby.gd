@@ -41,6 +41,10 @@ func _load_airport() -> void:
 
 	_place_my_player()
 
+	if DisplayServer.get_name() != "headless":
+		var cutscene_runtime = load("res://scenes/cutscenes/cutscene_runtime.tscn").instantiate()
+		_airport.add_child(cutscene_runtime)
+
 
 func _on_child_entered(node: Node) -> void:
 	## This function places our player if it just spawned and the airport is already here
