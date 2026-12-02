@@ -42,6 +42,7 @@
 [ext_resource type="PackedScene" path="res://scenes/props/heavy_crate.tscn" id="40_heavy"]
 [ext_resource type="Script" path="res://scripts/gameplay/takeoff.gd" id="41_takeoff"]
 [ext_resource type="PackedScene" path="res://scenes/levels/flight_loop.tscn" id="42_flight_loop"]
+[ext_resource type="Script" path="res://scripts/gameplay/boarding.gd" id="43_boarding"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -460,6 +461,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.3, -0.55, 11.4)
 
 [node name="Spot4" type="Marker3D" parent="Plane/CockpitSpots" unique_id=1166477744]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, -0.55, 11.4)
+
+[node name="Passengers" type="Node3D" parent="Plane" unique_id=1166477760 node_paths=PackedStringArray("seats", "takeoff")]
+script = ExtResource("43_boarding")
+seats = NodePath("../Seats")
+takeoff = NodePath("../../Takeoff")
 
 [node name="RunwayStart" type="Marker3D" parent="." unique_id=1166477750]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 130, 3.4275, 250)

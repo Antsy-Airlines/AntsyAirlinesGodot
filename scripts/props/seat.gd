@@ -12,6 +12,7 @@ extends Interactable
 
 # Declaring tracking variables
 var occupant: int = 0 # peer id of whoever sits here (0 = free)
+var passenger: Node3D = null # the NPC passenger this seat belongs to (null = none); players can't take it, set by boarding.gd
 var _pending_occupant: int = 0 # a late joiner's occupant whose player hadn't spawned yet
 
 
@@ -46,8 +47,8 @@ func _process(_delta: float) -> void:
 func get_prompt(player: Node3D) -> String:
 	## This function says what pressing E would do: sit, if the seat is free and the player is standing (see Interactable)
 	# player: the player asking
-	# Guard case for a taken seat, or a player who is already seated (they get up with Jump instead)
-	if occupant != 0 or player == null or player.get("seat") != null:
+	# Guard case for a taken seat (by a player or a passenger), or a player who is already seated (they get up with Jump instead)
+	if occupant != 0 or passenger != null or player == null or player.get("seat") != null:
 		return ""
 	return sit_prompt
 
