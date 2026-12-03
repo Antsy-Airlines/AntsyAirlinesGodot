@@ -1,0 +1,140 @@
+extends GdUnitTestSuite
+## Passenger Rating in the real airport without a network: starting at 5, losing 0.5 for a missed food or water
+## request, winning a little back for serving one (more when fast), staying between 0 and 5, and the bar that
+## shows it from the takeoff on, changes colour and flashes red on a drop.
+
+# Getting References for the helpers
+const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
+const RatingScript := preload("res://scripts/gameplay/passenger_rating.gd") # the rating rules
+const HudScript := preload("res://scripts/ui/rating_hud.gd") # the bar colours
+
+# Declaring Default/Const variables
+const AISLE_X := -1.315 # plane space: the middle of the aisle
+const FLOOR_Y := -0.55 # plane space: just above the cabin floor
+
+# Declaring tracking variables
+var _world # fresh airport for each test
+var _plane # its plane
+var _service # the food service
+var _rating # the passenger rating
+var _hud # its bar
+var _takeoff # the takeoff
+
+
+func before_test() -> void:
+	_world = TestWorld.new()
+	_plane = _world.airport.get_node("Plane")
+	_service = _plane.get_node("FoodService")
+	_rating = _world.airport.get_node("PassengerRating")
+	_hud = _rating.get_node("RatingHud")
+	_takeoff = _world.airport.get_node("Takeoff")
+	await await_millis(50)
+	_plane.get_node("Passengers").seat_everyone()
+
+
+func after_test() -> void:
+	_world.close()
+	await await_idle_frame()
+
+
+func _first_seat() -> String:
+	## This function gives the seat of the first passenger
+	return _plane.get_node("Passengers").passengers[0].seat.name
+
+
+func _serve(seat_name: String, item: String) -> void:
+	## This function has player 1 take an item from the counter and hand it to the passenger in a seat
+	# seat_name: who asked
+	# item: what they asked for
+	var me = _world.add_player(1, _service.get_node("%sCounter" % item.capitalize()).global_transform * Vector3(0, 0.05, 0.6))
+	_service.use_counter(1, item)
+	var seat = _plane.get_node("Passengers").seats.get_node(seat_name)
+	_world.place(me, _plane.to_global(Vector3(AISLE_X, FLOOR_Y, seat.position.z)))
+	await await_millis(50)
+	_service.interact(1)
+
+
+# ---------------- the rules ----------------
+
+func test_starts_at_five() -> void:
+	assert_float(_rating.rating).is_equal(5.0)
+	assert_str(_hud.get_node("%RatingLabel").text).is_equal("Passenger Rating 5.0 / 5")
+
+
+func test_how_much_each_request_moves_it() -> void:
+	assert_float(RatingScript.change_for(false, 0.0, 35.0)).is_equal(-0.5)
+	assert_float(RatingScript.change_for(true, 30.0, 35.0)).is_equal(0.2)
+	assert_float(RatingScript.change_for(true, 17.5, 35.0)).is_equal(0.2)
+	assert_float(RatingScript.change_for(true, 10.0, 35.0)).is_equal(0.1)
+
+
+func test_stays_between_zero_and_five() -> void:
+	_rating.change(1.0)
+	assert_float(_rating.rating).is_equal(5.0)
+	_rating.change(-12.0)
+	assert_float(_rating.rating).is_equal(0.0)
+	_rating.change(0.3)
+	assert_float(_rating.rating).is_equal_approx(0.3, 0.001)
+
+
+# ---------------- requests move it ----------------
+
+func test_a_missed_request_costs_half_a_star() -> void:
+	var seat_name = _service.open_request(_first_seat(), "food")
+	_service.requests[seat_name].time_left = 0.05
+	await await_millis(200)
+	assert_float(_rating.rating).is_equal_approx(4.5, 0.001)
+	assert_str(_hud.get_node("%RatingLabel").text).is_equal("Passenger Rating 4.5 / 5")
+	assert_float(_hud.get_node("%RatingBar").value).is_equal_approx(4.5, 0.001)
+
+
+func test_serving_fast_wins_more_back() -> void:
+	_rating.change(-2.0)
+	var seat_name = _service.open_request(_first_seat(), "water")
+	await _serve(seat_name, "water")
+	assert_float(_rating.rating).is_equal_approx(3.2, 0.001)
+
+
+func test_serving_slowly_wins_a_little_back() -> void:
+	_rating.change(-2.0)
+	var seat_name = _service.open_request(_first_seat(), "food")
+	_service.requests[seat_name].time_left = 5.0
+	await _serve(seat_name, "food")
+	assert_float(_rating.rating).is_equal_approx(3.1, 0.001)
+
+
+func test_a_late_joiner_gets_the_rating_without_a_flash() -> void:
+	_rating._apply_state(2.5)
+	assert_float(_rating.rating).is_equal(2.5)
+	assert_str(_hud.get_node("%RatingLabel").text).is_equal("Passenger Rating 2.5 / 5")
+	assert_bool(_hud.get_node("%RatingPanel").modulate.is_equal_approx(Color(1, 1, 1))).is_true()
+
+
+# ---------------- the bar ----------------
+
+func test_bar_shows_from_the_takeoff_on() -> void:
+	var panel = _hud.get_node("%RatingPanel")
+	assert_bool(panel.visible).is_false()
+	_takeoff.phase = _takeoff.Phase.TAKEOFF
+	_takeoff.phase_changed.emit(_takeoff.Phase.TAKEOFF)
+	assert_bool(panel.visible).is_true()
+
+
+func test_bar_goes_green_to_yellow_to_red() -> void:
+	assert_bool(HudScript.bar_color(5.0).is_equal_approx(HudScript.GOOD_COLOR)).is_true()
+	assert_bool(HudScript.bar_color(2.5).is_equal_approx(HudScript.OK_COLOR)).is_true()
+	assert_bool(HudScript.bar_color(0.0).is_equal_approx(HudScript.BAD_COLOR)).is_true()
+	_rating.change(-4.0)
+	assert_bool(_hud._fill.bg_color.is_equal_approx(HudScript.bar_color(1.0))).is_true()
+
+
+func test_bar_flashes_red_on_a_drop_only() -> void:
+	var panel = _hud.get_node("%RatingPanel")
+	_rating.change(-0.5)
+	assert_bool(panel.modulate.is_equal_approx(HudScript.FLASH_COLOR)).is_true()
+
+	# going back up does not flash, and the flash fades out
+	await await_millis(1000)
+	assert_bool(panel.modulate.is_equal_approx(Color(1, 1, 1))).is_true()
+	_rating.change(0.2)
+	assert_bool(panel.modulate.is_equal_approx(Color(1, 1, 1))).is_true()

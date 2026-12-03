@@ -1,5 +1,5 @@
 extends "res://test/helpers/net_suite.gd"
-## Food and water over the network: bot players take items from the galley counters by the cockpit.
+## Food and water over the network: bot players take items from the galley counters by the cockpit (with Q).
 ## The server decides who holds what, and every computer must show the same hands.
 ## (Requests only open while flying, so their rules are tested offline in test_food_service.gd.)
 
@@ -30,13 +30,13 @@ func _to_counter(item: String) -> void:
 
 
 func _press(watcher: String, check: Callable) -> Dictionary:
-	## This function has bot a press E until the watcher sees what it should do, and returns its last state
+	## This function has bot a press Q until the watcher sees what it should do, and returns its last state
 	# watcher: which bot to watch for the result
 	# check: func(state) -> bool, true once the press did its job
 	var s = {}
 	for attempt in PRESS_TRIES:
 		await _wait_for("a", func(st): return st.prompt != "", 3.0)
-		await _send("a", "press")
+		await _send("a", "pressq")
 		s = await _wait_for(watcher, check, PRESS_WAIT)
 		if not s.is_empty() and check.call(s):
 			return s
@@ -55,8 +55,8 @@ func test_taking_food_shows_on_every_computer() -> void:
 
 	var b = await _press("b", func(s): return _holds(s) == "food")
 	assert_str(_holds(b)).is_equal("food")
-	var a = await _wait_for("a", func(s): return s.prompt == "Press E to put the food back")
-	assert_str(a.prompt).is_equal("Press E to put the food back")
+	var a = await _wait_for("a", func(s): return s.prompt.contains("Press Q to put the food back"))
+	assert_str(a.prompt).contains("Press Q to put the food back")
 
 
 func test_putting_it_back_shows_on_every_computer() -> void:

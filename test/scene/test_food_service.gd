@@ -89,12 +89,12 @@ func test_galley_counters_are_by_the_cockpit_facing_the_cabin() -> void:
 func test_take_and_put_back_food() -> void:
 	var me = _at_counter("food")
 	var counter = _counter("food")
-	assert_str(counter.get_prompt(me)).is_equal("Press E to take food")
+	assert_str(counter.get_prompt(me)).is_equal("Press Q to take food")
 
 	counter.interact(1)
 	assert_str(_service.held.get(1, "")).is_equal("food")
 	assert_str(me.held_item).is_equal("food")
-	assert_str(counter.get_prompt(me)).is_equal("Press E to put the food back")
+	assert_str(counter.get_prompt(me)).is_equal("Press Q to put the food back")
 
 	# the item shows in front of the player
 	await await_millis(50)
@@ -108,10 +108,42 @@ func test_take_and_put_back_food() -> void:
 	assert_bool(_service._shown.has(1)).is_false()
 
 
-func test_our_interactor_offers_the_counter() -> void:
-	var me = _at_counter("water")
+func test_by_the_front_door_e_is_the_door_and_q_is_the_counter() -> void:
+	for item in ["food", "water"]:
+		var me = _at_counter(item)
+		await await_millis(100)
+		var hands = me.get_node("Interactor")
+		var door = _plane.get_node("Doors/FrontDoor%s" % ("L" if item == "food" else "R"))
+		assert_object(hands.target).is_same(door)
+		assert_object(hands.pick_target).is_same(_counter(item))
+		assert_str(hands.prompt).is_equal("%s\nPress Q to take %s" % [door.get_prompt(me), item])
+		me.free()
+
+
+func test_pressing_q_takes_food_and_e_opens_the_door() -> void:
+	var me = _at_counter("food")
 	await await_millis(100)
-	assert_str(me.get_node("Interactor").prompt).is_equal("Press E to take water")
+	var door = _plane.get_node("Doors/FrontDoorL")
+
+	_press("pick_up")
+	await await_millis(50)
+	assert_str(_service.held.get(1, "")).is_equal("food")
+	assert_bool(door.is_open).is_false()
+
+	_press("interact")
+	await await_millis(50)
+	assert_bool(door.is_open).is_true()
+	assert_str(_service.held.get(1, "")).is_equal("food")
+
+
+func _press(action: String) -> void:
+	## This function presses and lets go of a key through the normal input path
+	# action: "interact" for E, "pick_up" for Q
+	for down in [true, false]:
+		var ev = InputEventAction.new()
+		ev.action = action
+		ev.pressed = down
+		Input.parse_input_event(ev)
 
 
 func test_one_item_at_a_time() -> void:

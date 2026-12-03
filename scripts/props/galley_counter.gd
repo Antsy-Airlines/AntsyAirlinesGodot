@@ -1,7 +1,8 @@
 class_name GalleyCounter
 extends Interactable
-## One galley counter at the front of the cabin, against the cockpit wall: E takes food or water from it, or puts it back.
-## The food service (this node's parent) decides who holds what; the counter only shows itself and passes E on.
+## One galley counter at the front of the cabin, against the cockpit wall: Q takes food or water from it, or puts it back
+## (Q, not E, since E opens the front door right beside it).
+## The food service (this node's parent) decides who holds what; the counter only shows itself and passes Q on.
 ## The counter's front is at its origin, facing +z; the cabinet goes back from there to the wall.
 
 # Declaring Default/Const variables
@@ -25,6 +26,7 @@ const SHOWN_GAP := 0.34 # metres between the items on top
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	interact_range = COUNTER_RANGE
+	use_action = &"pick_up" # Q
 	_sign.text = item.to_upper()
 
 	# lining up a few items on top
@@ -35,14 +37,14 @@ func _ready() -> void:
 
 
 func get_prompt(player: Node3D) -> String:
-	## This function says what pressing E would do here: take the item or put it back (see Interactable)
+	## This function says what pressing Q would do here: take the item or put it back (see Interactable)
 	# player: the player asking
 	return _service.counter_prompt(player, item)
 
 
 func interact(id: int) -> void:
 	## This function takes the item or puts it back (server only, see Interactable)
-	# id: the player who pressed E
+	# id: the player who pressed Q
 	_service.use_counter(id, item)
 
 
