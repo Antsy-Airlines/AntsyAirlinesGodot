@@ -181,7 +181,8 @@ func line_for(p: Passenger) -> String:
 
 func _someone_talks() -> void:
 	## This function has one random passenger who is on the plane and quiet say something (server only)
-	var ready_to_talk = passengers.filter(func(p): return p.visible and not p.is_talking())
+	# someone waiting for food or water keeps quiet, so the speech bubble doesn't cover their thought cloud
+	var ready_to_talk = passengers.filter(func(p): return p.visible and not p.is_talking() and not p.has_request())
 	# Guard case for nobody on board yet, or everyone already talking
 	if ready_to_talk.is_empty():
 		return

@@ -47,6 +47,8 @@
 [ext_resource type="Material" path="res://assets/terrain/ocean_water.tres" id="45_ocean_water"]
 [ext_resource type="PackedScene" path="res://scenes/flight/flight_transition.tscn" id="46_flight_transition"]
 [ext_resource type="Script" path="res://scripts/gameplay/boarding.gd" id="47_boarding"]
+[ext_resource type="Script" path="res://scripts/gameplay/food_service.gd" id="48_food_service"]
+[ext_resource type="PackedScene" path="res://scenes/props/galley_counter.tscn" id="49_galley_counter"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -486,6 +488,20 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, -0.55, 11.4)
 script = ExtResource("47_boarding")
 seats = NodePath("../Seats")
 takeoff = NodePath("../../Takeoff")
+
+[node name="FoodService" type="Node3D" parent="Plane" unique_id=1166477770 node_paths=PackedStringArray("passengers", "takeoff", "cargo")]
+script = ExtResource("48_food_service")
+passengers = NodePath("../Passengers")
+takeoff = NodePath("../../Takeoff")
+cargo = NodePath("../../Cargo")
+
+[node name="FoodCounter" parent="Plane/FoodService" unique_id=1166477771 instance=ExtResource("49_galley_counter")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.42, -0.594, 9.1)
+item = "food"
+
+[node name="WaterCounter" parent="Plane/FoodService" unique_id=1166477772 instance=ExtResource("49_galley_counter")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -3.03, -0.594, 9.1)
+item = "water"
 
 [node name="RunwayStart" type="Marker3D" parent="." unique_id=1166477750]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 130, 3.4275, 250)

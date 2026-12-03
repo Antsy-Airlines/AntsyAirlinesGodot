@@ -90,6 +90,10 @@ func _hint_for(me: Node3D) -> String:
 	if held != null:
 		return "Press E to load the crate" if _in_plane(_spot_for(held, me)) else "Press E to drop the crate"
 
+	# Guard case for hands full with food or water
+	if me.get("held_item"):
+		return ""
+
 	# Guard case for no crate in reach
 	var crate = _nearest_free(me.global_position, id)
 	if crate == null:
@@ -308,6 +312,12 @@ func _floor_distance(a: Vector3, b: Vector3) -> float:
 	# a: one point
 	# b: the other point
 	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func holds_crate(id: int) -> bool:
+	## This function says if a player carries a crate or holds one side of a heavy one
+	# id: the player
+	return _held_by(id) != null
 
 
 func _held_by(id: int) -> Node3D:

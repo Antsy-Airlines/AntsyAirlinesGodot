@@ -20,8 +20,21 @@ const BUBBLE_FADE := 0.5 # seconds of that the bubble spends fading out
 const BUBBLE_HEIGHT := 2.05 # metres above the feet for the bottom of the bubble while standing
 const SEATED_BUBBLE_HEIGHT := 1.4 # metres above the seated origin, low enough to stay under the overhead bins
 
+# controls for the food and water thought cloud
+const CLOUD_ICONS := {
+	"food": preload("res://assets/challenges/food.png"),
+	"water": preload("res://assets/challenges/water.png"),
+}
+const CLOUD_CALM := Color(1, 1, 1) # plenty of time left
+const CLOUD_HURRY := Color(1.0, 0.72, 0.3) # orange at half time
+const CLOUD_LATE := Color(1.0, 0.35, 0.3) # red when time is almost up
+
 # Getting References for everyone in the scene
 @onready var bubble: Label3D = $Bubble # the speech bubble over the head
+@onready var request: Node3D = $Request # thought cloud for food or water, with a countdown beside it
+@onready var _cloud: Sprite3D = $Request/Cloud # the cloud itself (changes colour as time runs out)
+@onready var _icon: Sprite3D = $Request/Icon # food or water picture inside the cloud
+@onready var _time_label: Label3D = $Request/Time # seconds left
 
 # Declaring tracking variables
 var seat: Seat = null # the seat this passenger walks to
@@ -38,6 +51,7 @@ var _bubble_tween: Tween # the bubble's fade, if one is playing
 func _ready() -> void:
 	_borrow_body()
 	bubble.visible = false
+	request.visible = false
 	visible = false
 
 
@@ -153,6 +167,34 @@ func say(text: String) -> void:
 func is_talking() -> bool:
 	## This function says if the speech bubble is up
 	return bubble.visible
+
+
+func show_request(item: String, time_left: float, time_limit: float) -> void:
+	## This function shows the thought cloud with what they want and how long they will still wait
+	# item: "food" or "water"
+	# time_left: seconds before they give up
+	# time_limit: seconds they wait in total
+	request.visible = true
+	_icon.texture = CLOUD_ICONS.get(item)
+	_time_label.text = "%ds" % ceili(time_left)
+
+	# white while there is time, orange at half time, red near the end
+	var left = clampf(time_left / maxf(time_limit, 0.01), 0.0, 1.0)
+	var color = CLOUD_LATE.lerp(CLOUD_HURRY, left * 2.0)
+	if left > 0.5:
+		color = CLOUD_HURRY.lerp(CLOUD_CALM, (left - 0.5) * 2.0)
+	_cloud.modulate = color
+	_time_label.modulate = color
+
+
+func clear_request() -> void:
+	## This function hides the thought cloud (they got what they wanted, or gave up)
+	request.visible = false
+
+
+func has_request() -> bool:
+	## This function says if they are waiting for food or water
+	return request.visible
 
 
 func _leg_yaw(leg: int) -> float:
