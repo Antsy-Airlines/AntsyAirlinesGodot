@@ -1,0 +1,44 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/transitions/scene_transition.gd" id="1_transition"]
+[ext_resource type="Shader" path="res://scenes/transitions/transition_clouds.gdshader" id="2_clouds"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_clouds"]
+seed = 7
+frequency = 0.004
+fractal_octaves = 5
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_clouds"]
+width = 1024
+height = 1024
+noise = SubResource("FastNoiseLite_clouds")
+seamless = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_clouds"]
+shader = ExtResource("2_clouds")
+shader_parameter/noise_tex = SubResource("NoiseTexture2D_clouds")
+shader_parameter/fade = 0.0
+
+[node name="SceneTransition" type="Node"]
+script = ExtResource("1_transition")
+
+[node name="FadeLayer" type="CanvasLayer" parent="."]
+layer = 110
+
+[node name="Blackout" type="ColorRect" parent="FadeLayer"]
+material = SubResource("ShaderMaterial_clouds")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Clouds" type="Control" parent="FadeLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

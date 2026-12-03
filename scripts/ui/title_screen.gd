@@ -100,7 +100,7 @@ func _on_lobby_found(code: String, port: int) -> void:
 	# port: the room's port
 	print("[client] front desk sent us to lobby %s on port %d" % [code, port])
 	HighLevelNetworkHandler.room_port = port
-	get_tree().change_scene_to_file(LOBBY_SCENE)
+	SceneTransition.change_scene(LOBBY_SCENE)
 
 
 func _on_lobby_failed(reason: String) -> void:

@@ -42,11 +42,15 @@
 [ext_resource type="PackedScene" path="res://scenes/props/heavy_crate.tscn" id="40_heavy"]
 [ext_resource type="Script" path="res://scripts/gameplay/takeoff.gd" id="41_takeoff"]
 [ext_resource type="PackedScene" path="res://scenes/levels/flight_loop.tscn" id="42_flight_loop"]
+[ext_resource type="PackedScene" path="res://scenes/flight/flight_sky.tscn" id="43_flight_sky"]
+[ext_resource type="PackedScene" path="res://scenes/flight/flight_cabin.tscn" id="44_flight_cabin"]
+[ext_resource type="Material" path="res://assets/terrain/ocean_water.tres" id="45_ocean_water"]
+[ext_resource type="PackedScene" path="res://scenes/flight/flight_transition.tscn" id="46_flight_transition"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
 sky_horizon_color = Color(0.72, 0.8, 0.9, 1)
-ground_bottom_color = Color(0.3, 0.33, 0.3, 1)
+ground_bottom_color = Color(0.04, 0.24, 0.42, 1)
 ground_horizon_color = Color(0.72, 0.8, 0.9, 1)
 
 [sub_resource type="Sky" id="Sky_sky"]
@@ -57,6 +61,13 @@ background_mode = 2
 sky = SubResource("Sky_sky")
 ambient_light_source = 3
 tonemap_mode = 2
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.72, 0.8, 0.9, 1)
+fog_density = 1.0
+fog_sky_affect = 0.0
+fog_depth_begin = 1500.0
+fog_depth_end = 4500.0
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
 albedo_color = Color(0.42, 0.56, 0.32, 1)
@@ -71,6 +82,10 @@ albedo_color = Color(0.5, 0.5, 0.52, 1)
 [sub_resource type="PlaneMesh" id="PlaneMesh_apron"]
 material = SubResource("StandardMaterial3D_apron")
 size = Vector2(200, 320)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ocean"]
+material = ExtResource("45_ocean_water")
+size = Vector2(16000, 16000)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(1200, 1, 1200)
@@ -104,6 +119,11 @@ mesh = SubResource("PlaneMesh_grass")
 [node name="Apron" type="MeshInstance3D" parent="Ground" unique_id=1713239792]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0.01, 0)
 mesh = SubResource("PlaneMesh_apron")
+
+[node name="Ocean" type="MeshInstance3D" parent="Ground" unique_id=1166477755]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_ocean")
 
 [node name="Shape" type="CollisionShape3D" parent="Ground" unique_id=405365654]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
@@ -476,3 +496,9 @@ cockpit_spots = NodePath("../Plane/CockpitSpots")
 flight_loop = NodePath("../FlightLoop")
 airport_parts = [NodePath("../Ground"), NodePath("../Buildings"), NodePath("../Runways"), NodePath("../Planes"), NodePath("../Vehicles"), NodePath("../Terminal1Inside"), NodePath("../Terminal1Entrance"), NodePath("../Terminal2Inside"), NodePath("../SpawnPoints")]
 sun = NodePath("../Sun")
+
+[node name="FlightSky" parent="." unique_id=1166477753 instance=ExtResource("43_flight_sky")]
+
+[node name="FlightCabin" parent="." unique_id=1166477754 instance=ExtResource("44_flight_cabin")]
+
+[node name="FlightTransition" parent="." unique_id=1166477756 instance=ExtResource("46_flight_transition")]
