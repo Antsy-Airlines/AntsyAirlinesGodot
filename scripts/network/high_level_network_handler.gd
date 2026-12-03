@@ -409,4 +409,4 @@ func _back_to_title(msg: String) -> void:
 	player_count = 0
 	is_started = false
 	my_slot = 0
-	get_tree().change_scene_to_file(TITLE_SCENE)
+	SceneTransition.change_scene(TITLE_SCENE)

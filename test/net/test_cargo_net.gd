@@ -80,6 +80,8 @@ func test_loading_counts_on_every_computer() -> void:
 	await _do("a", "near Crate1 -1")
 	await _press("a", "a", func(s): return _crate(s, "Crate1").holder == _a_id)
 	await _do("a", "inside")
+	# waiting until b sees a in the plane, so the server has a's new spot before E is pressed
+	await _wait_for("b", func(s): return s.players[str(_a_id)].pos[1] > 2.0)
 
 	var b = await _press("a", "b", func(s): return s.loaded == 1)
 	assert_int(int(b.loaded)).is_equal(1)
