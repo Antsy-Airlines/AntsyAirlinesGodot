@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/npc/passenger.gd" id="1_passenger"]
+[ext_resource type="Texture2D" path="res://assets/challenges/cloud.png" id="2_cloud"]
 
 [node name="Passenger" type="Node3D"]
 script = ExtResource("1_passenger")
@@ -15,3 +16,33 @@ outline_size = 12
 vertical_alignment = 2
 autowrap_mode = 3
 width = 640.0
+
+[node name="Request" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+visible = false
+
+[node name="Cloud" type="Sprite3D" parent="Request"]
+pixel_size = 0.0034
+billboard = 1
+no_depth_test = true
+render_priority = 1
+texture = ExtResource("2_cloud")
+
+[node name="Icon" type="Sprite3D" parent="Request"]
+pixel_size = 0.0029
+billboard = 1
+no_depth_test = true
+render_priority = 2
+
+[node name="Time" type="Label3D" parent="Request"]
+pixel_size = 0.0034
+offset = Vector2(135, 0)
+billboard = 1
+no_depth_test = true
+render_priority = 4
+outline_render_priority = 3
+outline_modulate = Color(0.04, 0.06, 0.12, 1)
+text = "35s"
+font_size = 64
+outline_size = 16
+horizontal_alignment = 0
