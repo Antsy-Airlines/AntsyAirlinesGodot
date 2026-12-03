@@ -49,6 +49,8 @@
 [ext_resource type="Script" path="res://scripts/gameplay/boarding.gd" id="47_boarding"]
 [ext_resource type="Script" path="res://scripts/gameplay/food_service.gd" id="48_food_service"]
 [ext_resource type="PackedScene" path="res://scenes/props/galley_counter.tscn" id="49_galley_counter"]
+[ext_resource type="Script" path="res://scripts/gameplay/passenger_rating.gd" id="50_rating"]
+[ext_resource type="PackedScene" path="res://scenes/ui/rating_hud.tscn" id="51_rating_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -524,3 +526,10 @@ sun = NodePath("../Sun")
 [node name="FlightCabin" parent="." unique_id=1166477754 instance=ExtResource("44_flight_cabin")]
 
 [node name="FlightTransition" parent="." unique_id=1166477756 instance=ExtResource("46_flight_transition")]
+
+[node name="PassengerRating" type="Node" parent="." unique_id=1166477773 node_paths=PackedStringArray("food", "takeoff")]
+script = ExtResource("50_rating")
+food = NodePath("../Plane/FoodService")
+takeoff = NodePath("../Takeoff")
+
+[node name="RatingHud" parent="PassengerRating" unique_id=1166477774 instance=ExtResource("51_rating_hud")]
