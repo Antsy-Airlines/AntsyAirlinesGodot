@@ -119,7 +119,7 @@ func interact(id: int) -> void:
 # ---------------- the galley counters ----------------
 
 func counter_prompt(player: Node3D, item: String) -> String:
-	## This function says what pressing E at a galley counter would do for a player ("" if nothing)
+	## This function says what pressing Q at a galley counter would do for a player ("" if nothing)
 	# player: the player asking
 	# item: what that counter gives
 	var id = player.name.to_int()
@@ -131,15 +131,15 @@ func counter_prompt(player: Node3D, item: String) -> String:
 	# empty hands take one; the same item goes back; the other item can't be swapped here
 	var have = held.get(id, "")
 	if have == "":
-		return "Press E to take %s" % item
+		return "Press Q to take %s" % item
 	if have == item:
-		return "Press E to put the %s back" % item
+		return "Press Q to put the %s back" % item
 	return ""
 
 
 func use_counter(id: int, item: String) -> void:
 	## This function takes an item from a counter or puts it back (server only; the Interactor checked the prompt)
-	# id: the player who pressed E
+	# id: the player who pressed Q
 	# item: what that counter gives
 	if held.get(id, "") == item:
 		_set_held.rpc(id, "")
