@@ -21,6 +21,7 @@ var seat: Seat = null # the seat this player sits in (null when standing), set o
 var username: String = "" # name from the title screen, set by the spawner before the player is added
 var speed_mul: float = 1.0 # walk speed scale, lowered by the cargo manager while carrying something heavy
 var hands_free := true # false while carrying or holding a crate (set by the cargo manager), which blocks sprinting
+var held_item: String = "" # "food" or "water" from the galley, "" for empty hands (set on every computer by the food service)
 
 
 @onready var char_mesh = $CharacterMesh

@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/props/galley_counter.gd" id="1_counter"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cabinet"]
+albedo_color = Color(0.32, 0.36, 0.42, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cabinet"]
+material = SubResource("StandardMaterial3D_cabinet")
+size = Vector3(1.1, 0.95, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_worktop"]
+albedo_color = Color(0.86, 0.86, 0.83, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_worktop"]
+material = SubResource("StandardMaterial3D_worktop")
+size = Vector3(1.16, 0.05, 0.64)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_counter"]
+size = Vector3(1.1, 1, 0.6)
+
+[node name="GalleyCounter" type="Node3D"]
+script = ExtResource("1_counter")
+
+[node name="Body" type="StaticBody3D" parent="."]
+
+[node name="Shape" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -0.3)
+shape = SubResource("BoxShape3D_counter")
+
+[node name="Cabinet" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.475, -0.3)
+mesh = SubResource("BoxMesh_cabinet")
+
+[node name="Worktop" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.975, -0.32)
+mesh = SubResource("BoxMesh_worktop")
+
+[node name="Display" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.3)
+
+[node name="Sign" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.56)
+pixel_size = 0.004
+modulate = Color(0.98, 0.66, 0.22, 1)
+outline_modulate = Color(0.04, 0.06, 0.12, 1)
+font_size = 64
+outline_size = 14
