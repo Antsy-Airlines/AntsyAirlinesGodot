@@ -103,6 +103,8 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_near(parts[1], parts[2].to_float())
 		"inside": # inside: stand just behind the cabin middle in the plane, facing +x so a drop lands inside
 			_stand_inside()
+		"galley": # galley <food|water>: stand in front of that galley counter by the cockpit
+			_stand_at_counter(parts[1])
 		"press": # press E
 			_press_interact()
 		"leave": # leave the lobby on purpose
@@ -161,6 +163,15 @@ func _stand_inside() -> void:
 	## This function moves our player just behind the cabin middle in the plane, facing +x (read from the level)
 	var middle = current_scene.get_node("Airport/Plane/InsideZone").global_position
 	_tp(Vector3(middle.x - INSIDE_STAND, middle.y + 0.05, middle.z), 90.0)
+
+
+func _stand_at_counter(item: String) -> void:
+	## This function moves our player in front of a galley counter, facing it (read from the level)
+	# item: "food" or "water"
+	var counter = current_scene.get_node("Airport/Plane/FoodService/%sCounter" % item.capitalize())
+	var spot = counter.global_transform * Vector3(0, 0.05, 0.6)
+	var look = -counter.global_basis.z # the counter's front faces the aisle, so we face back into it
+	_tp(spot, rad_to_deg(atan2(look.x, look.z)))
 
 
 func _press_interact() -> void:
@@ -230,6 +241,16 @@ func _state() -> Dictionary:
 			"pos": _vec(crate.global_position),
 		}
 	s["loaded"] = cargo._loaded_count()
+
+	# who holds food or water, and who is asking for it
+	var food = current_scene.get_node_or_null("Airport/Plane/FoodService")
+	if food != null:
+		s["held"] = {}
+		for id in food.held:
+			s["held"][str(id)] = food.held[id]
+		s["asks"] = {}
+		for seat_name in food.requests:
+			s["asks"][str(seat_name)] = food.requests[seat_name].item
 	var me = _me()
 	if me != null:
 		s["prompt"] = me.get_node("Interactor").prompt # the E hint our screen shows

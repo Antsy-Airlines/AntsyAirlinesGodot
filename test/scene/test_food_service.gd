@@ -1,0 +1,272 @@
+extends GdUnitTestSuite
+## Food and water requests in the real airport without a network: the galley counters, carrying an item,
+## requests opening only while flying, giving the right item, the wrong item, running out of time,
+## and the thought cloud over the passenger.
+## Offline we are the server, so service.interact(id) is what the server runs when player <id> presses E.
+
+# Getting References for the helpers
+const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
+const PassengerScript := preload("res://scripts/npc/passenger.gd") # the cloud colours
+
+# Declaring Default/Const variables
+const AISLE_X := -1.315 # plane space: the middle of the aisle
+const FLOOR_Y := -0.55 # plane space: just above the cabin floor
+
+# Declaring tracking variables
+var _world # fresh airport for each test
+var _plane # its plane
+var _service # the food service
+var _boarding # the passengers
+var _takeoff # the takeoff (requests only come while flying)
+var _closed: Array # every request_closed the service sent, as [served, time_left]
+
+
+func before_test() -> void:
+	_world = TestWorld.new()
+	_plane = _world.airport.get_node("Plane")
+	_service = _plane.get_node("FoodService")
+	_boarding = _plane.get_node("Passengers")
+	_takeoff = _world.airport.get_node("Takeoff")
+	_closed = []
+	_service.request_closed.connect(func(served, left, _limit): _closed.append([served, left]))
+	await await_millis(50)
+	_boarding.seat_everyone()
+
+
+func after_test() -> void:
+	_world.close()
+	await await_idle_frame()
+
+
+func _counter(item: String) -> Node3D:
+	## This function gives the galley counter for food or water
+	# item: "food" or "water"
+	return _service.get_node("%sCounter" % item.capitalize())
+
+
+func _at_counter(item: String) -> CharacterBody3D:
+	## This function adds our player in front of a galley counter
+	# item: "food" or "water"
+	return _world.add_player(1, _counter(item).global_transform * Vector3(0, 0.05, 0.6))
+
+
+func _beside(seat_name: String) -> Vector3:
+	## This function gives the aisle spot beside a seat, where a player hands things over
+	# seat_name: the seat
+	var seat = _boarding.seats.get_node(seat_name)
+	return _plane.to_global(Vector3(AISLE_X, FLOOR_Y, seat.position.z))
+
+
+func _first_seat() -> String:
+	## This function gives the seat of the first passenger
+	return _boarding.passengers[0].seat.name
+
+
+func _passenger(seat_name: String):
+	## This function gives the passenger in a seat
+	# seat_name: the seat
+	for p in _boarding.passengers:
+		if p.seat.name == seat_name:
+			return p
+	return null
+
+
+# ---------------- the galley ----------------
+
+func test_galley_counters_are_by_the_cockpit_facing_the_cabin() -> void:
+	for item in ["food", "water"]:
+		var c = _counter(item)
+		var spot = _plane.to_local(c.global_position)
+		var face = _plane.global_basis.inverse() * c.global_basis.z
+		# in front of the first row, turned to face down the cabin, and clear of the cockpit doorway
+		assert_float(spot.z).is_greater(_boarding.seats.get_node("Row1L").position.z + 2.0)
+		assert_float(face.z).is_less(-0.9)
+		assert_float(absf(spot.x - AISLE_X)).is_greater(1.6)
+		assert_str(c.get_node("Sign").text).is_equal(item.to_upper())
+		assert_int(c.get_node("Display").get_child_count()).is_equal(3)
+
+
+func test_take_and_put_back_food() -> void:
+	var me = _at_counter("food")
+	var counter = _counter("food")
+	assert_str(counter.get_prompt(me)).is_equal("Press E to take food")
+
+	counter.interact(1)
+	assert_str(_service.held.get(1, "")).is_equal("food")
+	assert_str(me.held_item).is_equal("food")
+	assert_str(counter.get_prompt(me)).is_equal("Press E to put the food back")
+
+	# the item shows in front of the player
+	await await_millis(50)
+	var shown = _service._shown[1]
+	assert_bool(shown.visible).is_true()
+	assert_float(shown.global_position.distance_to(me.global_transform * _service.HAND_OFF)).is_less(0.05)
+
+	counter.interact(1)
+	assert_bool(_service.held.has(1)).is_false()
+	assert_str(me.held_item).is_equal("")
+	assert_bool(_service._shown.has(1)).is_false()
+
+
+func test_our_interactor_offers_the_counter() -> void:
+	var me = _at_counter("water")
+	await await_millis(100)
+	assert_str(me.get_node("Interactor").prompt).is_equal("Press E to take water")
+
+
+func test_one_item_at_a_time() -> void:
+	var me = _at_counter("food")
+	_counter("food").interact(1)
+	# with food in hand the water counter offers nothing
+	_world.place(me, _counter("water").global_transform * Vector3(0, 0.05, 0.6))
+	assert_str(_counter("water").get_prompt(me)).is_equal("")
+
+
+func test_no_crates_with_food_in_hand() -> void:
+	var me = _at_counter("food")
+	_counter("food").interact(1)
+	var crate = _world.crate("Crate1")
+	_world.place(me, crate.global_position + Vector3(-1.0, 0.03, 0), 90.0)
+	assert_str(_world.cargo().get_prompt(me)).is_equal("")
+
+
+func test_no_food_with_a_crate_in_hand() -> void:
+	var crate = _world.crate("Crate1")
+	var me = _world.add_player(1, crate.global_position + Vector3(-1.0, 0.03, 0), 90.0)
+	await await_millis(50)
+	_world.cargo().interact(1)
+	assert_bool(_world.cargo().holds_crate(1)).is_true()
+	_world.place(me, _counter("food").global_transform * Vector3(0, 0.05, 0.6))
+	assert_str(_counter("food").get_prompt(me)).is_equal("")
+
+
+func test_leaving_empties_the_hands() -> void:
+	_at_counter("water")
+	_counter("water").interact(1)
+	_service._on_player_left(1)
+	assert_bool(_service.held.has(1)).is_false()
+
+
+# ---------------- when requests come ----------------
+
+func test_no_requests_before_flying() -> void:
+	_service._next_in = 0.0
+	await await_millis(100)
+	assert_bool(_service.requests.is_empty()).is_true()
+
+
+func test_requests_come_while_flying() -> void:
+	_takeoff.phase = _takeoff.Phase.FLYING
+	_service._next_in = 0.0
+	await await_millis(100)
+	assert_int(_service.requests.size()).is_equal(1)
+
+	# the passenger who asked shows a cloud with the right picture and the time left
+	var seat_name = _service.requests.keys()[0]
+	var item = _service.requests[seat_name].item
+	var p = _passenger(seat_name)
+	assert_bool(p.has_request()).is_true()
+	assert_object(p._icon.texture).is_same(PassengerScript.CLOUD_ICONS[item])
+	assert_str(p._time_label.text).is_equal("35s")
+
+
+func test_never_more_than_max_open() -> void:
+	_takeoff.phase = _takeoff.Phase.FLYING
+	_service.max_open = 2
+	_service.gap_start = 0.01
+	_service.gap_end = 0.01
+	_service._next_in = 0.0
+	await await_millis(300)
+	assert_int(_service.requests.size()).is_equal(2)
+
+
+func test_requests_come_faster_as_the_flight_goes_on() -> void:
+	assert_float(_service.gap_at(0.0)).is_equal(25.0)
+	assert_float(_service.gap_at(240.0)).is_equal_approx(18.5, 0.01)
+	assert_float(_service.gap_at(480.0)).is_equal(12.0)
+	assert_float(_service.gap_at(900.0)).is_equal(12.0)
+
+
+func test_everyone_already_waiting_means_no_new_request() -> void:
+	for p in _boarding.passengers:
+		_service.open_request(p.seat.name, "food")
+	assert_str(_service.open_request()).is_equal("")
+
+
+# ---------------- giving ----------------
+
+func test_giving_the_right_item_serves_them() -> void:
+	var seat_name = _service.open_request(_first_seat(), "water")
+	var me = _at_counter("water")
+	_counter("water").interact(1)
+	_world.place(me, _beside(seat_name))
+	await await_millis(50)
+	assert_str(_service.get_prompt(me)).is_equal("Press E to give the water")
+
+	_service.interact(1)
+	assert_bool(_service.requests.has(seat_name)).is_false()
+	assert_bool(_service.held.has(1)).is_false()
+	assert_array(_closed).has_size(1)
+	assert_bool(_closed[0][0]).is_true()
+
+	# the cloud goes away and they say thanks
+	var p = _passenger(seat_name)
+	assert_bool(p.has_request()).is_false()
+	assert_bool(p.is_talking()).is_true()
+	assert_bool(_service.THANKS_LINES.has(p.bubble.text)).is_true()
+
+
+func test_the_wrong_item_does_nothing() -> void:
+	var seat_name = _service.open_request(_first_seat(), "water")
+	var me = _at_counter("food")
+	_counter("food").interact(1)
+	_world.place(me, _beside(seat_name))
+	await await_millis(50)
+	assert_str(_service.get_prompt(me)).is_equal("They want water, not food")
+
+	_service.interact(1)
+	assert_bool(_service.requests.has(seat_name)).is_true()
+	assert_str(_service.held.get(1, "")).is_equal("food")
+	assert_array(_closed).is_empty()
+
+
+func test_empty_hands_say_what_they_want() -> void:
+	var seat_name = _service.open_request(_first_seat(), "food")
+	var me = _world.add_player(1, _beside(seat_name))
+	await await_millis(50)
+	assert_str(_service.get_prompt(me)).is_equal("They want food")
+
+
+func test_running_out_of_time_closes_it_with_a_complaint() -> void:
+	var seat_name = _service.open_request(_first_seat(), "food")
+	_service.requests[seat_name].time_left = 0.05
+	await await_millis(200)
+	assert_bool(_service.requests.has(seat_name)).is_false()
+	assert_array(_closed).has_size(1)
+	assert_bool(_closed[0][0]).is_false()
+
+	var p = _passenger(seat_name)
+	assert_bool(p.has_request()).is_false()
+	assert_bool(_service.MISSED_LINES.has(p.bubble.text)).is_true()
+
+
+# ---------------- the thought cloud ----------------
+
+func test_cloud_turns_orange_then_red() -> void:
+	var p = _boarding.passengers[0]
+	p.show_request("food", 35.0, 35.0)
+	assert_that(p._cloud.modulate).is_equal(PassengerScript.CLOUD_CALM)
+	p.show_request("food", 17.5, 35.0)
+	assert_that(p._cloud.modulate).is_equal(PassengerScript.CLOUD_HURRY)
+	p.show_request("food", 0.0, 35.0)
+	assert_that(p._cloud.modulate).is_equal(PassengerScript.CLOUD_LATE)
+	assert_str(p._time_label.text).is_equal("0s")
+
+
+func test_waiting_passengers_do_not_chat() -> void:
+	for p in _boarding.passengers:
+		_service.open_request(p.seat.name, "water")
+	await await_millis(50)
+	_boarding._someone_talks()
+	for p in _boarding.passengers:
+		assert_bool(p.is_talking()).override_failure_message("%s talked over their cloud" % p.name).is_false()
