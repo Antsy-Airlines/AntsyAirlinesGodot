@@ -5,6 +5,8 @@
 [ext_resource type="PackedScene" uid="uid://dmrcysj3x53c7" path="res://scenes/player/player.tscn" id="2_5gu6x"]
 [ext_resource type="PackedScene" path="res://scenes/ui/lobby_hud.tscn" id="5_hud"]
 
+[ext_resource type="PackedScene" path="res://scenes/gameplay/game_loop_manager.tscn" id="6_game_loop"]
+
 [sub_resource type="BoxMesh" id="BoxMesh_dkdl3"]
 size = Vector3(18, 0.2, 18)
 
@@ -37,3 +39,5 @@ script = ExtResource("1_o1atq")
 network_player = ExtResource("2_5gu6x")
 
 [node name="LobbyHud" parent="." instance=ExtResource("5_hud")]
+
+[node name="GameLoop" parent="." instance=ExtResource("6_game_loop")]
