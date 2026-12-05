@@ -17,6 +17,7 @@ const ITEM := "toolkit" # what the player holds, for other systems that check he
 # Declaring tracking variables
 var holder_id: int = 0 # who holds it (0 = on its spot), on every computer
 var _case: Node3D # the case mesh, placed every frame (top level, so it can follow a player)
+var _sign: Label3D # "TOOLKIT" over its spot, hidden while someone holds it
 
 
 # Called when the node enters the scene tree for the first time.
@@ -26,6 +27,17 @@ func _ready() -> void:
 	_case = make_case()
 	_case.top_level = true
 	add_child(_case)
+
+	# a sign over its spot, so players can find it when the electrical box fails
+	_sign = Label3D.new()
+	_sign.text = "TOOLKIT"
+	_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_sign.modulate = CASE_COLOR.lightened(0.3)
+	_sign.outline_size = 8
+	_sign.font_size = 28
+	_sign.pixel_size = 0.004
+	_sign.position = Vector3(0, 0.55, 0)
+	add_child(_sign)
 
 	# the server lets go of a player who leaves; everyone else asks who holds it
 	if multiplayer.is_server():
@@ -38,6 +50,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	# on its spot, or in front of whoever holds it
 	var player = _player(holder_id) if holder_id != 0 else null
+	_sign.visible = player == null
 	if player == null:
 		_case.global_transform = global_transform
 	else:

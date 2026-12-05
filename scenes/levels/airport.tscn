@@ -56,6 +56,9 @@
 [ext_resource type="Script" path="res://scripts/gameplay/emergency_door.gd" id="54_emergency_door"]
 [ext_resource type="Script" path="res://scripts/gameplay/electrical_box.gd" id="55_electrical_box"]
 [ext_resource type="Script" path="res://scripts/props/toolkit.gd" id="56_toolkit"]
+[ext_resource type="Script" path="res://scripts/gameplay/turbulence.gd" id="57_turbulence"]
+[ext_resource type="Script" path="res://scripts/gameplay/challenge_director.gd" id="58_director"]
+[ext_resource type="Script" path="res://scripts/gameplay/loading_timer.gd" id="59_loading_timer"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -469,7 +472,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -91.4, 0.42, -13.6)
 [node name="HeavyCrate2" parent="Cargo/Crates" unique_id=1652263748 instance=ExtResource("40_heavy")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -91.4, 0.42, -11.2)
 
-[node name="CargoHud" parent="Cargo" unique_id=1770116718 instance=ExtResource("39_cargo_hud")]
+[node name="CargoHud" parent="Cargo" unique_id=1770116718 node_paths=PackedStringArray("loading_timer") instance=ExtResource("39_cargo_hud")]
+loading_timer = NodePath("../../LoadingTimer")
 
 [node name="Plane" parent="." unique_id=1166477692 instance=ExtResource("40_h800k")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -40.00808, 3.3974717, -43.837536)
@@ -510,10 +514,9 @@ item = "food"
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -3.03, -0.594, 9.1)
 item = "water"
 
-[node name="EmergencyDoor" type="Node3D" parent="Plane" unique_id=1166477780 node_paths=PackedStringArray("door", "takeoff", "integrity")]
+[node name="EmergencyDoor" type="Node3D" parent="Plane" unique_id=1166477780 node_paths=PackedStringArray("door", "integrity")]
 script = ExtResource("54_emergency_door")
 door = NodePath("../Doors/WingDoorL")
-takeoff = NodePath("../../Takeoff")
 integrity = NodePath("../../Integrity")
 
 [node name="Toolkit" type="Node3D" parent="Plane" unique_id=1166477781 node_paths=PackedStringArray("cargo")]
@@ -521,12 +524,17 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, -0.594, 7.2)
 script = ExtResource("56_toolkit")
 cargo = NodePath("../../Cargo")
 
-[node name="ElectricalBox" type="Node3D" parent="Plane" unique_id=1166477782 node_paths=PackedStringArray("toolkit", "takeoff", "integrity")]
+[node name="ElectricalBox" type="Node3D" parent="Plane" unique_id=1166477782 node_paths=PackedStringArray("toolkit", "integrity")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.92, 0.2, -11.6)
 script = ExtResource("55_electrical_box")
 toolkit = NodePath("../Toolkit")
-takeoff = NodePath("../../Takeoff")
 integrity = NodePath("../../Integrity")
+
+[node name="Turbulence" type="Node3D" parent="Plane" unique_id=1166477785 node_paths=PackedStringArray("integrity", "rating")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0.12, 12.5)
+script = ExtResource("57_turbulence")
+integrity = NodePath("../../Integrity")
+rating = NodePath("../../PassengerRating")
 
 [node name="RunwayStart" type="Marker3D" parent="." unique_id=1166477750]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 130, 3.4275, 250)
@@ -562,3 +570,15 @@ script = ExtResource("52_integrity")
 takeoff = NodePath("../Takeoff")
 
 [node name="IntegrityHud" parent="Integrity" unique_id=1166477784 instance=ExtResource("53_integrity_hud")]
+
+[node name="ChallengeDirector" type="Node" parent="." unique_id=1166477786 node_paths=PackedStringArray("takeoff", "integrity", "challenges")]
+script = ExtResource("58_director")
+takeoff = NodePath("../Takeoff")
+integrity = NodePath("../Integrity")
+challenges = [NodePath("../Plane/FoodService"), NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox"), NodePath("../Plane/Turbulence")]
+weights = Array[float]([3.0, 1.0, 1.0, 1.0])
+
+[node name="LoadingTimer" type="Node" parent="." unique_id=1166477787 node_paths=PackedStringArray("plane", "takeoff")]
+script = ExtResource("59_loading_timer")
+plane = NodePath("../Plane")
+takeoff = NodePath("../Takeoff")

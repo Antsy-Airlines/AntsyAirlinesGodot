@@ -1,5 +1,6 @@
 extends Interactable
-## Food and water requests: once the plane is flying, now and then a seated passenger wants food or water.
+## Food and water requests: once the plane is flying, the challenge director now and then has a seated passenger
+## want food or water.
 ## A thought cloud with a countdown shows over their head. A player takes the item from the galley counters at
 ## the front of the cabin, against the cockpit wall (this node's children), carries it over (one item at a time, never with a crate) and
 ## gives it to them with E before the time runs out. If it runs out, they give up and complain.
@@ -31,24 +32,17 @@ const MISSED_LINES: Array[String] = [
 @export var takeoff: Node # requests only come while the plane is flying
 @export var cargo: Node3D # the cargo manager: a player carrying a crate can't take an item
 @export var time_limit: float = 35.0 # seconds a passenger waits before giving up
-@export var first_delay: float = 20.0 # seconds of flying before the first request
-@export var gap_start: float = 25.0 # seconds between requests at the start of the flight
-@export var gap_end: float = 12.0 # seconds between requests once the flight has gone on a while
-@export var ramp_time: float = 480.0 # seconds of flying until requests come every gap_end
 @export var max_open: int = 3 # most requests waiting at once
 
 # Declaring tracking variables
 var requests: Dictionary = {} # seat name -> {"item": "food" or "water", "time_left": seconds}, on every computer
 var held: Dictionary = {} # peer id -> "food" or "water", on every computer
-var time_flying: float = 0.0 # server: seconds the plane has been flying
-var _next_in: float = 0.0 # server: seconds until the next request
 var _shown: Dictionary = {} # peer id -> the item shown in that player's hands
 
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	interact_range = GIVE_RANGE
-	_next_in = first_delay
 
 	# the server empties the hands of players who leave; everyone else asks what is going on
 	if multiplayer.is_server():
@@ -65,11 +59,10 @@ func _process(delta: float) -> void:
 	_show_requests()
 	_place_items()
 
-	# Guard case for clients: the server decides when requests open and run out
+	# Guard case for clients: the server decides when requests run out
 	if not multiplayer.is_server():
 		return
 	_check_timeouts()
-	_spawn(delta)
 
 
 # ---------------- giving (E near a passenger who asked) ----------------
@@ -153,10 +146,20 @@ func use_counter(id: int, item: String) -> void:
 
 # ---------------- opening and closing requests (server) ----------------
 
-func gap_at(flying: float) -> float:
-	## This function gives the wait between requests after flying a while (shorter as the flight goes on)
-	# flying: seconds the plane has been flying
-	return lerpf(gap_start, gap_end, clampf(flying / ramp_time, 0.0, 1.0))
+func can_start() -> bool:
+	## This function says if a new request could open now: not too many waiting, and someone free to ask (for the director)
+	return requests.size() < max_open and not _free_seats().is_empty()
+
+
+func start() -> bool:
+	## This function opens a request for a random passenger (server only, for the director)
+	# returns: true if someone asked
+	return open_request() != ""
+
+
+func active_count() -> int:
+	## This function says how many requests are waiting (for the director)
+	return requests.size()
 
 
 func open_request(seat_name: String = "", item: String = "") -> String:
@@ -165,10 +168,7 @@ func open_request(seat_name: String = "", item: String = "") -> String:
 	# item: "food", "water", or "" for either
 	# returns: the seat name of who asked, or "" if nobody could
 	if seat_name == "":
-		var free = []
-		for p in passengers.passengers:
-			if p.state == Passenger.State.SEATED and not requests.has(p.seat.name):
-				free.append(p.seat.name)
+		var free = _free_seats()
 		# Guard case for nobody free to ask
 		if free.is_empty():
 			return ""
@@ -180,22 +180,16 @@ func open_request(seat_name: String = "", item: String = "") -> String:
 	return seat_name
 
 
-func _spawn(delta: float) -> void:
-	## This function opens a new request every so often while the plane is flying (server only)
-	# delta: seconds since the last frame
-	# Guard case for the plane not flying yet
-	if takeoff == null or takeoff.phase != takeoff.Phase.FLYING:
-		return
-
-	time_flying += delta
-	_next_in -= delta
-	if _next_in > 0.0:
-		return
-	_next_in = gap_at(time_flying)
-
-	# only so many at once, so it doesn't pile up past what the crew can do
-	if requests.size() < max_open:
-		open_request()
+func _free_seats() -> Array:
+	## This function gives the seats of seated passengers who aren't already waiting for something
+	var free = []
+	# Guard case for no boarding manager (a level without passengers)
+	if passengers == null:
+		return free
+	for p in passengers.passengers:
+		if p.state == Passenger.State.SEATED and not requests.has(p.seat.name):
+			free.append(p.seat.name)
+	return free
 
 
 func _check_timeouts() -> void:
