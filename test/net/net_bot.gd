@@ -107,6 +107,8 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_at_counter(parts[1])
 		"press": # press E
 			_press_interact()
+		"pressq": # press Q (the galley counters)
+			_press_interact("pick_up")
 		"leave": # leave the lobby on purpose
 			_net.leave_lobby()
 		"quit":
@@ -174,11 +176,12 @@ func _stand_at_counter(item: String) -> void:
 	_tp(spot, rad_to_deg(atan2(look.x, look.z)))
 
 
-func _press_interact() -> void:
-	## This function presses and lets go of E, through the normal input path
+func _press_interact(action: String = "interact") -> void:
+	## This function presses and lets go of E (or Q), through the normal input path
+	# action: "interact" for E, "pick_up" for Q
 	for down in [true, false]:
 		var ev = InputEventAction.new()
-		ev.action = "interact"
+		ev.action = action
 		ev.pressed = down
 		Input.parse_input_event(ev)
 

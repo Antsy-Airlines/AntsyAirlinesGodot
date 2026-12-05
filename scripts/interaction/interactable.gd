@@ -8,6 +8,7 @@ extends Node3D
 const GROUP := &"interactable" # every Interactable joins this group so Interactors can find it
 
 @export var interact_range: float = 2.5 # metres a player can use it from
+@export var use_action: StringName = &"interact" # the key that uses it: "interact" (E), or "pick_up" (Q) for the galley
 
 
 # Called when the node enters the scene tree.
