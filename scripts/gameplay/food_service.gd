@@ -128,8 +128,12 @@ func counter_prompt(player: Node3D, item: String) -> String:
 	if player.get("seat") != null or (cargo != null and cargo.holds_crate(id)):
 		return ""
 
-	# empty hands take one; the same item goes back; the other item can't be swapped here
+	# Guard case for hands full with something that isn't ours (the toolkit)
 	var have = held.get(id, "")
+	if have == "" and player.get("held_item"):
+		return ""
+
+	# empty hands take one; the same item goes back; the other item can't be swapped here
 	if have == "":
 		return "Press Q to take %s" % item
 	if have == item:
