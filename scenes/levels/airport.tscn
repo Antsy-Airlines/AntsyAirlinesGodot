@@ -51,6 +51,11 @@
 [ext_resource type="PackedScene" path="res://scenes/props/galley_counter.tscn" id="49_galley_counter"]
 [ext_resource type="Script" path="res://scripts/gameplay/passenger_rating.gd" id="50_rating"]
 [ext_resource type="PackedScene" path="res://scenes/ui/rating_hud.tscn" id="51_rating_hud"]
+[ext_resource type="Script" path="res://scripts/gameplay/integrity.gd" id="52_integrity"]
+[ext_resource type="PackedScene" path="res://scenes/ui/integrity_hud.tscn" id="53_integrity_hud"]
+[ext_resource type="Script" path="res://scripts/gameplay/emergency_door.gd" id="54_emergency_door"]
+[ext_resource type="Script" path="res://scripts/gameplay/electrical_box.gd" id="55_electrical_box"]
+[ext_resource type="Script" path="res://scripts/props/toolkit.gd" id="56_toolkit"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -505,6 +510,24 @@ item = "food"
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -3.03, -0.594, 9.1)
 item = "water"
 
+[node name="EmergencyDoor" type="Node3D" parent="Plane" unique_id=1166477780 node_paths=PackedStringArray("door", "takeoff", "integrity")]
+script = ExtResource("54_emergency_door")
+door = NodePath("../Doors/WingDoorL")
+takeoff = NodePath("../../Takeoff")
+integrity = NodePath("../../Integrity")
+
+[node name="Toolkit" type="Node3D" parent="Plane" unique_id=1166477781 node_paths=PackedStringArray("cargo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, -0.594, 7.2)
+script = ExtResource("56_toolkit")
+cargo = NodePath("../../Cargo")
+
+[node name="ElectricalBox" type="Node3D" parent="Plane" unique_id=1166477782 node_paths=PackedStringArray("toolkit", "takeoff", "integrity")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.92, 0.2, -11.6)
+script = ExtResource("55_electrical_box")
+toolkit = NodePath("../Toolkit")
+takeoff = NodePath("../../Takeoff")
+integrity = NodePath("../../Integrity")
+
 [node name="RunwayStart" type="Marker3D" parent="." unique_id=1166477750]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 130, 3.4275, 250)
 
@@ -533,3 +556,9 @@ food = NodePath("../Plane/FoodService")
 takeoff = NodePath("../Takeoff")
 
 [node name="RatingHud" parent="PassengerRating" unique_id=1166477774 instance=ExtResource("51_rating_hud")]
+
+[node name="Integrity" type="Node" parent="." unique_id=1166477783 node_paths=PackedStringArray("takeoff")]
+script = ExtResource("52_integrity")
+takeoff = NodePath("../Takeoff")
+
+[node name="IntegrityHud" parent="Integrity" unique_id=1166477784 instance=ExtResource("53_integrity_hud")]

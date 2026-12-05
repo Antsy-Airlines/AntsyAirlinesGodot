@@ -105,6 +105,8 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_inside()
 		"galley": # galley <food|water>: stand in front of that galley counter by the cockpit
 			_stand_at_counter(parts[1])
+		"toolkit": # toolkit: stand beside the toolkit at the front of the cabin
+			_stand_at_toolkit()
 		"press": # press E
 			_press_interact()
 		"pressq": # press Q (the galley counters)
@@ -173,6 +175,14 @@ func _stand_at_counter(item: String) -> void:
 	var counter = current_scene.get_node("Airport/Plane/FoodService/%sCounter" % item.capitalize())
 	var spot = counter.global_transform * Vector3(0, 0.05, 0.6)
 	var look = -counter.global_basis.z # the counter's front faces the aisle, so we face back into it
+	_tp(spot, rad_to_deg(atan2(look.x, look.z)))
+
+
+func _stand_at_toolkit() -> void:
+	## This function moves our player beside the toolkit, facing it (read from the level)
+	var kit = current_scene.get_node("Airport/Plane/Toolkit")
+	var spot = kit.global_transform * Vector3(-0.55, 0.05, 0)
+	var look = kit.global_basis.x # the toolkit is on our +x side, so we face it
 	_tp(spot, rad_to_deg(atan2(look.x, look.z)))
 
 
@@ -254,6 +264,10 @@ func _state() -> Dictionary:
 		s["asks"] = {}
 		for seat_name in food.requests:
 			s["asks"][str(seat_name)] = food.requests[seat_name].item
+	# who holds the toolkit (0 = on its spot)
+	var kit = current_scene.get_node_or_null("Airport/Plane/Toolkit")
+	if kit != null:
+		s["toolkit"] = kit.holder_id
 	var me = _me()
 	if me != null:
 		s["prompt"] = me.get_node("Interactor").prompt # the E hint our screen shows
