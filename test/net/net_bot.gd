@@ -321,6 +321,7 @@ func _state() -> Dictionary:
 				"leader": escort.out[seat_name].leader,
 				"pos": _vec(p.position) if p != null else [0, 0, 0],
 				"wandering": p != null and p.is_wandering(),
+				"knocked": escort.out[seat_name].knocked,
 			}
 		s["seated"] = []
 		for p in escort.passengers.passengers:

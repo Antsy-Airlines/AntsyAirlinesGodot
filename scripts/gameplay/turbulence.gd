@@ -3,6 +3,9 @@ extends Interactable
 ## shakes, Integrity drains a little, and every so often the scared passengers lower the rating. A player fixes it
 ## at the altitude control on the cockpit console: E starts climbing out of it (E again stops) and they stay there
 ## until the climb is done. Walking away pauses the climb; what was done so far is kept.
+## Hitting rough air also throws passengers out of their seats (1 early in the flight, 2 later on). Putting them
+## back is the passenger escort's job (see passenger_escort.gd), so fixing it fully is climbing out of it and
+## leading everyone back to their row.
 ## The server keeps the climb going and decides who is at the control; every computer shakes its own camera.
 ## This node is the altitude control itself, on the cockpit console.
 
@@ -15,9 +18,14 @@ const BASE_SIZE := Vector3(0.24, 0.05, 0.18) # the plate it sits on
 const LEVER_COLOR := Color(0.95, 0.75, 0.15) # yellow, stands out on the console
 const BASE_COLOR := Color(0.18, 0.2, 0.24)
 const WARNING_COLOR := Color(1.0, 0.55, 0.2) # the warning text
+const LATE_FROM := 0.5 # director difficulty (0 to 1) from which turbulence throws out knock_late passengers
 
 @export var integrity: Node # the integrity it drains
 @export var rating: Node # the passenger rating it lowers
+@export var escort: Node # the passenger escort: who gets thrown out of their seat
+@export var director: Node # the challenge director: how far into the flight we are
+@export var knock_early: int = 1 # passengers thrown out early in the flight
+@export var knock_late: int = 2 # passengers thrown out later on
 @export var climb_time: float = 3.0 # seconds at the control to climb out of it
 @export var drain_per_sec: float = 0.5 # integrity lost every second it lasts
 @export var scare_every: float = 10.0 # seconds between rating drops while it lasts
@@ -107,7 +115,18 @@ func start() -> bool:
 		return false
 	_scare_in = scare_every
 	_set_active.rpc(true)
+
+	# the jolt throws passengers out of their seats
+	if escort != null:
+		escort.knock_out(knock_count())
 	return true
+
+
+func knock_count() -> int:
+	## This function says how many passengers the next rough air throws out: more later in the flight
+	if director != null and director.difficulty(director.time_flying) >= LATE_FROM:
+		return knock_late
+	return knock_early
 
 
 func active_count() -> int:

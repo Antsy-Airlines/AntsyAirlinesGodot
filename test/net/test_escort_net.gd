@@ -136,6 +136,27 @@ func test_a_leader_who_leaves_lets_go_for_everyone() -> void:
 	assert_bool(_out(b).get("wandering", false)).is_true()
 
 
+func test_knocked_out_passengers_land_in_the_same_spot_on_every_computer() -> void:
+	await _start_game()
+	var room = await _send("room", "knock 1")
+	_seat = room.get("sent", "")
+	assert_str(_seat).override_failure_message("the room knocked nobody out").is_not_empty()
+
+	# they land a few rows away and stay there, the same on both computers
+	for bot in ["a", "b"]:
+		var s = await _wait_for(bot, func(st): return _out(st).get("knocked", false) and _standing(bot, st))
+		assert_bool(_out(s).get("knocked", false)).override_failure_message("%s never saw them knocked out" % bot).is_true()
+	var a = await _send("a", "state")
+	var b = await _send("b", "state")
+	assert_float(_distance(_out(a).pos, _out(b).pos)).is_less(SAME_SPOT)
+
+	# and are put back the same way
+	await _lead()
+	await _send("a", "torow")
+	b = await _wait_for("b", func(s): return not s.out.has(_seat) and s.seated.has(_seat))
+	assert_bool(b.seated.has(_seat)).is_true()
+
+
 func test_a_late_joiner_sees_who_is_out_and_who_leads_them() -> void:
 	await _start_game()
 	await _send_out()

@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## Passenger escort in the real airport without a network: who gets up, the "!" warning, wandering the aisle,
 ## Integrity draining only while nobody leads them, taking them by the hand (hold left click), full hands,
-## following the leader, sitting back down at their row, letting go, and the director's side of it.
+## following the leader, sitting back down at their row, letting go, the director's side of it, and passengers
+## knocked out by turbulence (they land in the aisle, stay put and lower the rating instead).
 ## Offline we are the server, so escort.interact(id) / escort.release(id) are what the server runs when player <id>
 ## presses or lets go of the left mouse button.
 
@@ -20,6 +21,7 @@ var _escort # the passenger escort
 var _boarding # the passengers
 var _service # the food service
 var _integrity # the integrity
+var _rating # the passenger rating
 var _fixed: Array # every fixed the escort sent, as [ids, seconds]
 
 
@@ -30,6 +32,7 @@ func before_test() -> void:
 	_boarding = _plane.get_node("Passengers")
 	_service = _plane.get_node("FoodService")
 	_integrity = _world.airport.get_node("Integrity")
+	_rating = _world.airport.get_node("PassengerRating")
 	_fixed = []
 	_escort.fixed.connect(func(ids, seconds): _fixed.append([ids, seconds]))
 	await await_millis(50)
@@ -390,6 +393,108 @@ func test_a_leader_who_leaves_lets_go() -> void:
 	await await_millis(100)
 	assert_int(_escort.out[p.seat.name].leader).is_equal(0)
 	assert_bool(p.is_wandering()).is_true()
+
+
+# ---------------- knocked out by turbulence ----------------
+
+func _knocked() -> Passenger:
+	## This function knocks one passenger out of their seat and waits until they landed in the aisle
+	var seats = _escort.knock_out(1)
+	assert_int(seats.size()).is_equal(1)
+	await await_millis(UP_TIME + int(EscortScript.THROW_MAX / Passenger.WALK_SPEED * 1000) + 300)
+	return _passenger(seats[0])
+
+
+func test_knock_out_throws_passengers_out_with_a_line() -> void:
+	var seats = _escort.knock_out(2)
+	assert_int(seats.size()).is_equal(2)
+	for seat_name in seats:
+		var p = _passenger(seat_name)
+		assert_bool(p.is_out()).is_true()
+		assert_bool(_escort.out[seat_name].knocked).is_true()
+		assert_bool(EscortScript.KNOCKED_LINES.has(p.bubble.text)).is_true()
+	assert_int(_escort.active_count()).is_equal(2)
+
+
+func test_knock_out_takes_only_who_is_free() -> void:
+	# one passenger waits for food: everyone else can be thrown out, never more
+	var asking = _service.open_request(_boarding.passengers[0].seat.name, "water")
+	await await_millis(50)
+	var seats = _escort.knock_out(100)
+	assert_int(seats.size()).is_equal(_boarding.passengers.size() - 1)
+	assert_array(seats).not_contains([asking])
+	assert_array(_escort.knock_out(1)).is_empty()
+
+
+func test_knock_out_does_not_care_about_max_out() -> void:
+	for i in _escort.max_out:
+		_escort.start()
+	assert_bool(_escort.can_start()).is_false()
+	assert_int(_escort.knock_out(1).size()).is_equal(1)
+	assert_int(_escort.active_count()).is_equal(_escort.max_out + 1)
+
+
+func test_knocked_passengers_land_in_the_aisle_a_few_rows_away_and_stay() -> void:
+	var p = await _knocked()
+	var ends = _escort._aisle_ends()
+	assert_float(p.position.x).is_equal_approx(_boarding.aisle_x, 0.01)
+	assert_float(p.position.z).is_between(ends.x, ends.y)
+	var from_row = absf(p.position.z - p.row_spot().z)
+	assert_float(from_row).is_between(EscortScript.THROW_MIN - 0.01, EscortScript.THROW_MAX + 0.01)
+	assert_bool(p.warning.visible).is_true()
+
+	# dazed: no more walking
+	assert_bool(_escort._walk_in.has(p.seat.name)).is_false()
+	var spot = p.position
+	await await_millis(1500)
+	assert_vector(p.position).is_equal(spot)
+
+
+func test_knocked_out_lowers_the_rating_not_integrity() -> void:
+	await _knocked()
+	var integrity_before = _integrity._exact
+	var rating_before = _rating.rating
+	_escort._rating_owed = 0.0 # counting from here, so 2.2 s is two steps
+	await await_millis(2200)
+	assert_float(_integrity._exact).is_equal(integrity_before)
+	assert_float(rating_before - _rating.rating).is_between(EscortScript.RATING_STEP - 0.001, 2.0 * EscortScript.RATING_STEP + 0.001)
+
+
+func test_rating_stays_while_a_knocked_passenger_is_led() -> void:
+	var p = await _knocked()
+	_beside(p)
+	_escort.interact(1)
+	await await_idle_frame()
+	assert_int(_escort.out[p.seat.name].leader).is_equal(1)
+	var before = _rating.rating
+	_escort._rating_owed = 0.0
+	await await_millis(1500)
+	assert_float(_rating.rating).is_equal(before)
+
+
+func test_a_knocked_passenger_let_go_stays_put() -> void:
+	var p = await _knocked()
+	_beside(p)
+	_escort.interact(1)
+	await await_idle_frame()
+	_escort.release(1)
+	await await_idle_frame()
+	assert_bool(_escort._walk_in.has(p.seat.name)).is_false()
+	var spot = p.position
+	await await_millis(1500)
+	assert_vector(p.position).is_equal(spot)
+
+
+func test_a_knocked_passenger_is_led_back_the_same_way() -> void:
+	var p = await _knocked()
+	var me = _beside(p)
+	_escort.interact(1)
+	_world.place(me, _plane.to_global(Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, p.row_spot().z)))
+	await await_millis(1000)
+	assert_bool(_escort.out.has(p.seat.name)).is_false()
+	assert_int(_fixed.size()).is_equal(1)
+	await await_millis(3500)
+	assert_int(p.state).is_equal(Passenger.State.SEATED)
 
 
 # ---------------- the mouse, through the Interactor ----------------

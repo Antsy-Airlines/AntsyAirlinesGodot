@@ -68,6 +68,9 @@ func _run(parts: PackedStringArray) -> bool:
 			_plane().get_node("Passengers").seat_everyone()
 		"sendout": # sendout [seat]: a passenger gets up out of their seat
 			_sent = _escort().send_out(parts[1] if parts.size() > 1 else "")
+		"knock": # knock [count]: turbulence throws passengers out of their seats (the first one counts as sent)
+			var seats = _escort().knock_out(parts[1].to_int() if parts.size() > 1 else 1)
+			_sent = seats[0] if not seats.is_empty() else ""
 		"away": # the last passenger sent out walks a few rows from their own along the aisle, and stays there
 			_walk_away(_sent)
 		"quit":
