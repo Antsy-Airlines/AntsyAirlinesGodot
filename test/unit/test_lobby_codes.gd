@@ -127,6 +127,28 @@ func test_check_rooms_gives_new_rooms_time_to_start() -> void:
 	assert_bool(LobbyDirectory._rooms.has("NEWWW")).is_true()
 
 
+# ---------------- why a room was closed ----------------
+
+func test_close_reason_for_a_room_whose_process_ended() -> void:
+	assert_str(DeskScript.close_reason(false, true, 1.0, 3)).is_equal("its process ended (exit code 3)")
+	assert_str(DeskScript.close_reason(false, false, 0.0, -1)).is_equal("its process ended (exit code -1)")
+
+
+func test_close_reason_for_a_room_that_went_silent() -> void:
+	assert_str(DeskScript.close_reason(true, true, 12.34, -1)).is_equal("it was silent for 12.3 s, stopping it")
+
+
+func test_close_reason_for_a_room_that_never_started() -> void:
+	assert_str(DeskScript.close_reason(true, false, 11.0, -1)).is_equal("it never said READY within 10 s, stopping it")
+
+
+func test_each_room_gets_its_own_log_file() -> void:
+	var path = LobbyDirectory.room_log_path("ABCDE")
+	assert_str(path).ends_with("logs/room_ABCDE.log")
+	assert_str(path).starts_with(OS.get_user_data_dir())
+	assert_str(LobbyDirectory.room_log_path("FGHJK")).is_not_equal(path)
+
+
 func test_default_ports_without_launch_options() -> void:
 	# the tests run without --desk-port / --status-port, so the normal ports are used
 	assert_int(LobbyDirectory.desk_port()).is_equal(HighLevelNetworkHandler.PORT)

@@ -132,11 +132,14 @@ func _create_room(id: int) -> void:
 		return
 	var code = _new_code()
 
-	# starting the room as its own copy of the game
+	# starting the room as its own copy of the game, writing to its own log (not over the front desk's lines)
+	var log_path = room_log_path(code)
+	DirAccess.make_dir_recursive_absolute(log_path.get_base_dir())
 	var args = []
 	if not OS.has_feature("template"): # running from the editor, so pointing at the project folder
 		args += ["--path", ProjectSettings.globalize_path("res://")]
-	args += ["--headless", "--room", "--port=%d" % port, "--code=%s" % code, "--status-port=%d" % status_port()]
+	args += ["--headless", "--log-file", log_path]
+	args += ["--room", "--port=%d" % port, "--code=%s" % code, "--status-port=%d" % status_port()]
 	var pid = OS.create_process(OS.get_executable_path(), args)
 
 	# if the room process didn't start at all
@@ -153,7 +156,7 @@ func _create_room(id: int) -> void:
 		"last_seen": Time.get_ticks_msec(),
 		"waiting": [id],
 	}
-	print("[desk] starting room %s on port %d (pid %d)" % [code, port, pid])
+	print("[desk] starting room %s on port %d (pid %d), log in %s" % [code, port, pid, log_path])
 
 
 func _find_room(id: int, code: String) -> void:
@@ -207,8 +210,13 @@ func _check_rooms() -> void:
 		var limit = SILENT_TIMEOUT if room["ready"] else START_TIMEOUT
 
 		# if the room is still fine
-		if OS.is_process_running(room["pid"]) and time_quiet < limit:
+		var running = OS.is_process_running(room["pid"])
+		if running and time_quiet < limit:
 			continue
+
+		# working out why, before the process is stopped (-1: no exit code while it still runs)
+		var exit_code = -1 if running else OS.get_process_exit_code(room["pid"])
+		var reason = close_reason(running, room["ready"], time_quiet, exit_code)
 
 		# telling anyone still waiting that it didn't work
 		for id in room["waiting"]:
@@ -218,7 +226,26 @@ func _check_rooms() -> void:
 		if OS.is_process_running(room["pid"]):
 			OS.kill(room["pid"])
 		_rooms.erase(code)
-		print("[desk] room %s closed" % code)
+		print("[desk] room %s closed: %s (%d player(s) in it)" % [code, reason, room["players"]])
+
+
+static func close_reason(running: bool, said_ready: bool, time_quiet: float, exit_code: int) -> String:
+	## This function says in words why the front desk is closing a room, for its log
+	# running: true if the room's process is still running
+	# said_ready: true if the room already said READY
+	# time_quiet: seconds since the room's last report
+	# exit_code: how the process ended (-1 if it still runs or nobody knows)
+	if not running:
+		return "its process ended (exit code %d)" % exit_code
+	if not said_ready:
+		return "it never said READY within %.0f s, stopping it" % START_TIMEOUT
+	return "it was silent for %.1f s, stopping it" % time_quiet
+
+
+func room_log_path(code: String) -> String:
+	## This function gives where a room writes its own log: user://logs/room_<code>.log
+	# code: the room's lobby code
+	return OS.get_user_data_dir().path_join("logs").path_join("room_%s.log" % code)
 
 
 func _free_port() -> int:

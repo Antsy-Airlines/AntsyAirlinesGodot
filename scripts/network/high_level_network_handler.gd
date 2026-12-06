@@ -24,6 +24,7 @@ const MIN_PLAYERS: int = 1 # players needed before the host can start (1 so the 
 const EMPTY_TIMEOUT: float = 60.0 # seconds a room can stay empty before it shuts down
 const GAME_VERSION: int = 1 # raise this when servers and players must update together
 const STATUS_TIME: float = 2.0 # seconds between a room's ALIVE reports to the front desk
+const FREEZE_NOTE: float = 3.0 # seconds: a room logs any frame this long (the front desk stops rooms silent for 10 s)
 
 var peer: ENetMultiplayerPeer
 var username: String = "" # name typed on the title screen
@@ -58,6 +59,10 @@ func _process(delta: float) -> void:
 	# only lobby rooms shut down on their own
 	if not _is_room:
 		return
+
+	# noting a freeze: no ALIVE goes out while the room is stuck, so a long one gets the room stopped
+	if delta >= FREEZE_NOTE:
+		print("[room %s] froze for %.1f s (no ALIVE sent meanwhile)" % [room_code, delta])
 
 	# telling the front desk we are still alive and how full we are
 	_time_status += delta
