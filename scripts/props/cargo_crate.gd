@@ -9,6 +9,7 @@ const HEAVY_LIFT := 0.4 # metres a heavy crate is lifted off the floor between i
 const SOLID_LAYER := 1 # physics layer the crate is on while it sits on the ground
 
 @export var heavy: bool = false # true for crates that need two players to lift
+@export var value: int = 100 # what it pays when delivered (heavy crates are worth more)
 
 # Declaring tracking variables
 var holder_id: int = 0 # peer carrying it, or the first to grab a heavy crate (0 = nobody)

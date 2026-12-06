@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## Food and water requests in the real airport without a network: the galley counters, carrying an item,
-## requests opening only while flying, giving the right item, the wrong item, running out of time,
+## opening requests, giving the right item, the wrong item, running out of time,
 ## and the thought cloud over the passenger.
 ## Offline we are the server, so service.interact(id) is what the server runs when player <id> presses E.
 
@@ -17,7 +17,7 @@ var _world # fresh airport for each test
 var _plane # its plane
 var _service # the food service
 var _boarding # the passengers
-var _takeoff # the takeoff (requests only come while flying)
+var _takeoff # the takeoff
 var _closed: Array # every request_closed the service sent, as [served, time_left]
 
 
@@ -179,21 +179,16 @@ func test_leaving_empties_the_hands() -> void:
 	assert_bool(_service.held.has(1)).is_false()
 
 
-# ---------------- when requests come ----------------
+# ---------------- when requests come (the director decides when; see test_challenge_director.gd) ----------------
 
-func test_no_requests_before_flying() -> void:
-	_service._next_in = 0.0
-	await await_millis(100)
-	assert_bool(_service.requests.is_empty()).is_true()
-
-
-func test_requests_come_while_flying() -> void:
-	_takeoff.phase = _takeoff.Phase.FLYING
-	_service._next_in = 0.0
-	await await_millis(100)
+func test_start_opens_a_request_with_a_cloud() -> void:
+	assert_bool(_service.can_start()).is_true()
+	assert_bool(_service.start()).is_true()
 	assert_int(_service.requests.size()).is_equal(1)
+	assert_int(_service.active_count()).is_equal(1)
 
 	# the passenger who asked shows a cloud with the right picture and the time left
+	await await_millis(100)
 	var seat_name = _service.requests.keys()[0]
 	var item = _service.requests[seat_name].item
 	var p = _passenger(seat_name)
@@ -203,26 +198,19 @@ func test_requests_come_while_flying() -> void:
 
 
 func test_never_more_than_max_open() -> void:
-	_takeoff.phase = _takeoff.Phase.FLYING
 	_service.max_open = 2
-	_service.gap_start = 0.01
-	_service.gap_end = 0.01
-	_service._next_in = 0.0
-	await await_millis(300)
+	assert_bool(_service.start()).is_true()
+	assert_bool(_service.start()).is_true()
+	assert_bool(_service.can_start()).is_false()
 	assert_int(_service.requests.size()).is_equal(2)
 
 
-func test_requests_come_faster_as_the_flight_goes_on() -> void:
-	assert_float(_service.gap_at(0.0)).is_equal(25.0)
-	assert_float(_service.gap_at(240.0)).is_equal_approx(18.5, 0.01)
-	assert_float(_service.gap_at(480.0)).is_equal(12.0)
-	assert_float(_service.gap_at(900.0)).is_equal(12.0)
-
-
 func test_everyone_already_waiting_means_no_new_request() -> void:
+	_service.max_open = 99
 	for p in _boarding.passengers:
 		_service.open_request(p.seat.name, "food")
 	assert_str(_service.open_request()).is_equal("")
+	assert_bool(_service.can_start()).is_false()
 
 
 # ---------------- giving ----------------

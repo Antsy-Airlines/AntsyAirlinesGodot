@@ -25,6 +25,7 @@ size = Vector3(1.2, 1.2, 1.2)
 [node name="HeavyCrate" type="AnimatableBody3D"]
 script = ExtResource("1_crate")
 heavy = true
+value = 250
 sync_to_physics = false
 
 [node name="Box" type="MeshInstance3D" parent="."]
