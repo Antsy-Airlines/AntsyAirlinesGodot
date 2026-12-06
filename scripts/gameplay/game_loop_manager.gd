@@ -1,13 +1,22 @@
 extends Node
 class_name GameLoopManager
+## The round from start to finish, and the one place that decides when the flight ends.
+## LOADING -> TAKEOFF -> FLYING, then the flight ends one of two ways:
+##   landed: the plane has flown flight_seconds (or the host pressed F8 in a debug run)
+##   crashed: Integrity hit 0 (Integrity calls finish_flight(false)), or F9 in a debug run
+## The moment it ends the server freezes the payout (FlightResults.end_flight), stops new challenges and stops
+## Integrity draining. Everyone sees the landing or crash cinematic (LANDING / GAME_OVER), then the results
+## screen (RESULTS). Back to Lobby on that screen sends the crew to the waiting room, and this goes back to LOBBY
+## until the host starts the next round.
 
 signal phase_changed(phase: int, round_number: int)
 signal loading_complete(loaded: int, total: int)
 
-enum Phase { LOBBY, LOADING, TAKEOFF, FLYING, LANDING, GAME_OVER }
+enum Phase { LOBBY, LOADING, TAKEOFF, FLYING, LANDING, GAME_OVER, RESULTS }
 
-# How long the aircraft stays in the flight phase before the next arrival.
-@export_range(10.0, 600.0, 5.0) var flight_seconds: float = 150.0
+# How long the aircraft flies before it lands (the challenge director ramps up over the first 8 minutes).
+@export_range(10.0, 900.0, 5.0) var flight_seconds: float = 600.0
+# How long the landing / crash cinematic gets before the results show (the cinematics take about 12 s).
 @export_range(2.0, 60.0, 0.5) var landing_seconds: float = 13.5
 @export_range(2.0, 60.0, 0.5) var game_over_seconds: float = 13.5
 
@@ -19,6 +28,7 @@ var _airport: Node3D
 var _takeoff: Node
 var _cargo: Node
 var _flight_loop: Node3D
+var _results: Node
 var _binding := false
 var _end_remaining := -1.0
 var _transition_layer: CanvasLayer
@@ -34,6 +44,7 @@ var _interactor_input_was_on := true
 
 func _ready() -> void:
 	HighLevelNetworkHandler.game_started.connect(_on_game_started)
+	HighLevelNetworkHandler.game_ended.connect(_on_game_ended)
 	if DisplayServer.get_name() != "headless":
 		_make_transition_screen()
 	if HighLevelNetworkHandler.is_started:
@@ -60,8 +71,9 @@ func _bind_airport() -> void:
 		_takeoff = _airport.get_node_or_null("Takeoff")
 		_cargo = _airport.get_node_or_null("Cargo")
 		_flight_loop = _airport.get_node_or_null("FlightLoop") as Node3D
-		if _takeoff == null or _cargo == null or _flight_loop == null:
-			push_error("Game loop: airport is missing Takeoff, Cargo, or FlightLoop")
+		_results = _airport.get_node_or_null("FlightResults")
+		if _takeoff == null or _cargo == null or _flight_loop == null or _results == null:
+			push_error("Game loop: airport is missing Takeoff, Cargo, FlightLoop or FlightResults")
 			_binding = false
 			return
 
@@ -73,14 +85,16 @@ func _bind_airport() -> void:
 				guides.name = "LoadingGuides"
 				_airport.add_child(guides)
 
-		_takeoff.connect("phase_changed", Callable(self, "_on_takeoff_phase_changed"))
-		_cargo.connect("cargo_changed", Callable(self, "_on_cargo_changed"))
+		if not _takeoff.is_connected("phase_changed", _on_takeoff_phase_changed):
+			_takeoff.connect("phase_changed", _on_takeoff_phase_changed)
+		if not _cargo.is_connected("cargo_changed", _on_cargo_changed):
+			_cargo.connect("cargo_changed", _on_cargo_changed)
 		_on_cargo_changed(int(_cargo.call("_loaded_count")), _cargo.get_node("Crates").get_child_count())
 		_binding = false
 
 		if multiplayer.is_server():
 			if phase == Phase.LOBBY:
-				round_number = 1
+				round_number += 1
 				_set_phase(Phase.LOADING)
 		else:
 			if phase == Phase.LOBBY:
@@ -104,7 +118,7 @@ func _on_cargo_changed(loaded: int, total: int) -> void:
 
 
 func _on_takeoff_phase_changed(takeoff_phase: int) -> void:
-	if phase == Phase.LANDING or phase == Phase.GAME_OVER:
+	if phase == Phase.LANDING or phase == Phase.GAME_OVER or phase == Phase.RESULTS:
 		return
 	if takeoff_phase == 1 and phase == Phase.LOADING:
 		_set_phase(Phase.TAKEOFF)
@@ -124,13 +138,24 @@ func _process(delta: float) -> void:
 		_end_remaining -= delta
 		if _end_remaining <= 0.0:
 			_end_remaining = INF
-			_start_next_round.rpc()
+			_show_results()
 
 
 func finish_flight(success: bool) -> void:
-	# A future server-side landing/crash system can call this directly.
+	## This function ends the flight, once: landed (success) or crashed (server only)
+	# Integrity calls this with false when it hits 0; a real landing system can call it with true.
 	if not multiplayer.is_server() or phase != Phase.FLYING:
 		return
+	# freezing the payout now, so nothing during the cinematic changes it, and calming the plane down
+	if is_instance_valid(_results):
+		_results.call("end_flight", success)
+	if is_instance_valid(_airport):
+		var director := _airport.get_node_or_null("ChallengeDirector")
+		if director != null and director.has_method("stop"):
+			director.call("stop")
+		var integrity := _airport.get_node_or_null("Integrity")
+		if integrity != null and integrity.has_method("hold"):
+			integrity.call("hold")
 	if success:
 		_begin_landing.rpc()
 	else:
@@ -145,7 +170,7 @@ func _begin_landing() -> void:
 	if multiplayer.is_server():
 		_end_remaining = landing_seconds
 	if not _landing_cinematic_active():
-		_show_transition("LANDING", "Preparing the next airport")
+		_show_transition("LANDING", "Touching down")
 
 
 func _landing_cinematic_active() -> bool:
@@ -165,7 +190,7 @@ func _begin_game_over() -> void:
 	if multiplayer.is_server():
 		_end_remaining = game_over_seconds
 	if not _crash_cinematic_active():
-		_show_transition("GAME OVER", "The next round will begin shortly")
+		_show_transition("GAME OVER", "The plane went down")
 
 
 func _crash_cinematic_active() -> bool:
@@ -175,32 +200,41 @@ func _crash_cinematic_active() -> bool:
 	return runtime != null and runtime.has_method("crash_cinematic_active") and bool(runtime.call("crash_cinematic_active"))
 
 
+func _show_results() -> void:
+	## This function shows the frozen results once the cinematic is over (server only)
+	if is_instance_valid(_results):
+		_results.call("show_results")
+		_enter_results.rpc()
+	else:
+		# no results to show: straight back to the waiting room
+		HighLevelNetworkHandler.end_game()
+
+
 @rpc("authority", "call_local", "reliable")
-func _start_next_round() -> void:
+func _enter_results() -> void:
+	## This function runs on everyone when the results screen comes up
 	if phase != Phase.LANDING and phase != Phase.GAME_OVER:
 		return
-	# The lobby preserves network player nodes and replaces only the airport.
-	if not get_parent().has_method("restart_airport_round"):
-		push_error("Game loop: lobby is missing restart_airport_round()")
-		return
-	if _shade != null:
-		_shade.color.a = 1.0
-		_message.text = "NEXT ROUND"
-		_transition_layer.visible = true
+	_set_phase(Phase.RESULTS)
+	_hide_transition()
 
+
+func _on_game_ended() -> void:
+	## This function runs on everyone when the crew goes back to the waiting room (the airport goes away)
 	_airport = null
 	_takeoff = null
 	_cargo = null
 	_flight_loop = null
+	_results = null
 	_binding = false
 	_end_remaining = -1.0
 	all_cargo_loaded = false
-	get_parent().call("restart_airport_round")
 	_unlock_after_transition()
-	round_number += 1
-	_set_phase(Phase.LOADING)
-	_on_game_started()
-	_hide_transition()
+	if _shade_tween != null:
+		_shade_tween.kill()
+	if _transition_layer != null:
+		_transition_layer.visible = false
+	_set_phase(Phase.LOBBY)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -222,7 +256,7 @@ func _send_state(server_phase: int, server_round: int) -> void:
 			_show_transition("LANDING", "Preparing the next airport")
 	elif server_phase == Phase.GAME_OVER:
 		if not _crash_cinematic_active():
-			_show_transition("GAME OVER", "The next round will begin shortly")
+			_show_transition("GAME OVER", "The plane went down")
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -264,6 +298,7 @@ static func phase_name(which: int) -> String:
 		Phase.FLYING: return "FLYING"
 		Phase.LANDING: return "LANDING"
 		Phase.GAME_OVER: return "GAME_OVER"
+		Phase.RESULTS: return "RESULTS"
 	return "UNKNOWN"
 
 

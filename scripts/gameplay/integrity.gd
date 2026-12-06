@@ -16,6 +16,7 @@ const MAX_INTEGRITY := 100.0 # a plane in one piece
 # Declaring tracking variables
 var integrity: float = MAX_INTEGRITY # what everyone shows, in whole points (rounded up, so 0 only at a real 0)
 var has_crashed: bool = false # true once integrity hit 0 (challenges stop then)
+var held: bool = false # server: true once the flight is over, so challenges left going no longer do damage
 var _exact: float = MAX_INTEGRITY # server: the real number, drains a little every frame
 
 
@@ -30,7 +31,7 @@ func damage(amount: float) -> void:
 	## This function takes integrity away, keeping it at 0 or more, and crashes the plane at 0 (server only)
 	# amount: how much to take (a drain passes rate * delta every frame)
 	# Guard case for clients, a plane already down, or nothing to take
-	if not multiplayer.is_server() or has_crashed or amount <= 0.0:
+	if not multiplayer.is_server() or has_crashed or held or amount <= 0.0:
 		return
 
 	_exact = maxf(_exact - amount, 0.0)
@@ -43,6 +44,11 @@ func damage(amount: float) -> void:
 		return
 	_crash.rpc()
 	_tell_game_loop()
+
+
+func hold() -> void:
+	## This function stops all further damage once the flight is over (server only; the game loop calls it)
+	held = true
 
 
 func _tell_game_loop() -> void:

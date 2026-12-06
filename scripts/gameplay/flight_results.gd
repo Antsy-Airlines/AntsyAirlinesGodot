@@ -1,6 +1,8 @@
 extends Node
 ## Flight results: when the flight ends (landed, or crashed when Integrity hit 0) the server adds up the payout and
 ## the crew stats, and every computer shows the results screen (the ResultsScreen under this node).
+## The game loop decides when the flight ends: end_flight() freezes the numbers the moment it ends, and
+## show_results() shows them once the landing or crash cinematic is over. finish_flight() does both at once.
 ## Payout = cargo value x (passenger rating / 5) + bonuses for fast fixes - damage taken. A crash pays nothing.
 ## Everyone presses Back to Lobby to ready up; once all are ready, or READY_TIME runs out, the server sends the
 ## whole crew back to the waiting room together.
@@ -16,23 +18,21 @@ const FAST_FIX_BONUS := 25 # money for each fast fix
 const DAMAGE_COST := 2 # money lost for each point of integrity lost
 const CRATE_VALUE := 100 # PLACEHOLDER: what one loaded crate is worth until crates have their own value (PR #42)
 
-@export var takeoff: Node # the flight time counts once the plane is flying
 @export var cargo: Node3D # the cargo manager: what was loaded and who loaded it
 @export var food: Node # the food service: who served requests
 @export var rating: Node # the passenger rating
-@export var integrity: Node # the integrity: damage taken, and the crash
+@export var integrity: Node # the integrity: damage taken
 @export var fixables: Array[Node] = [] # crash challenges with a fixed signal (the emergency door, the electrical box)
-@export var flight_time: float = 600.0 # PLACEHOLDER: seconds of flying until the flight counts as landed, until there is a real landing (PR #30)
 
 # Declaring tracking variables
-var results: Dictionary = {} # what the results screen shows, on every computer (empty while still flying)
+var results: Dictionary = {} # what the results screen shows, on every computer (empty until it is shown)
+var final: Dictionary = {} # server: the numbers frozen when the flight ended (empty while still flying)
 var ready_ids: Array[int] = [] # players who pressed Back to Lobby, on every computer
 var time_left: float = 0.0 # seconds until the crew goes back anyway, on every computer
 var loaders: Dictionary = {} # server: crate name -> peer ids who last put it inside the plane
 var served: Dictionary = {} # server: peer id -> requests served
 var fixes: Dictionary = {} # server: peer id -> crash challenges fixed
 var fast_fixes: int = 0 # server: fixes done within FAST_FIX_TIME
-var time_flying: float = 0.0 # server: seconds the plane has been flying
 var _sent_home: bool = false # server: true once the crew was sent back to the lobby
 
 
@@ -42,7 +42,6 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		cargo.crate_loaded.connect(_on_crate_loaded)
 		food.request_served.connect(_on_request_served)
-		integrity.crashed.connect(finish_flight.bind(false))
 		for node in fixables:
 			node.fixed.connect(_on_fixed)
 	else:
@@ -59,9 +58,7 @@ func _process(delta: float) -> void:
 	if not multiplayer.is_server():
 		return
 
-	if results.is_empty():
-		_count_flight(delta)
-	elif should_go_home(ready_ids.size(), _crew_ids().size(), time_left):
+	if not results.is_empty() and should_go_home(ready_ids.size(), _crew_ids().size(), time_left):
 		_send_home()
 
 
@@ -97,15 +94,23 @@ func cargo_value() -> int:
 
 
 func finish_flight(success: bool) -> void:
-	## This function ends the flight: adds up the payout and the crew stats and shows everyone the results (server only)
+	## This function ends the flight and shows everyone the results straight away (server only)
+	# success: true for a landing, false for a crash
+	end_flight(success)
+	show_results()
+
+
+func end_flight(success: bool) -> void:
+	## This function freezes the payout and the crew stats the moment the flight ends, so nothing that happens
+	## during the landing or crash cinematic changes them (server only)
 	# success: true for a landing, false for a crash
 	# Guard case for clients, or a flight that already ended
-	if not multiplayer.is_server() or not results.is_empty():
+	if not multiplayer.is_server() or not final.is_empty():
 		return
 
 	var damage = integrity.MAX_INTEGRITY - integrity.integrity
 	var value = cargo_value()
-	_show_results.rpc({
+	final = {
 		"landed": success,
 		"cargo_value": value,
 		"rating": rating.rating,
@@ -113,25 +118,20 @@ func finish_flight(success: bool) -> void:
 		"damage_cost": roundi(damage * DAMAGE_COST),
 		"payout": payout_for(value, rating.rating, fast_fixes, damage, success),
 		"crew": _crew_stats(),
-	})
+	}
+
+
+func show_results() -> void:
+	## This function shows everyone the frozen results (server only)
+	# Guard case for clients, a flight still going, or results already showing
+	if not multiplayer.is_server() or final.is_empty() or not results.is_empty():
+		return
+	_show_results.rpc(final)
 
 
 func ready_up() -> void:
 	## This function asks the server to count us as ready to go back to the lobby (Back to Lobby on the results screen)
 	_request_ready_up.rpc_id(1)
-
-
-func _count_flight(delta: float) -> void:
-	## This function counts the flight time and lands the plane once it has flown flight_time (server only)
-	## PLACEHOLDER: stands in for a real landing until there is one (PR #30's game loop)
-	# delta: seconds since the last frame
-	# Guard case for the plane not flying yet
-	if takeoff == null or takeoff.phase != takeoff.Phase.FLYING:
-		return
-
-	time_flying += delta
-	if time_flying >= flight_time:
-		finish_flight(true)
 
 
 func _send_home() -> void:

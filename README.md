@@ -50,9 +50,7 @@ Open the game and enter a username. One player selects **Create Lobby** and shar
 3. **Take off.** Use the cockpit controls to depart. The camera presentation introduces the cargo objective and the aircraft's departure before the normal in-flight view resumes.
 4. **Respond to passengers.** Take food or water from the galley with **Q** and deliver the requested item with **E**. Missed requests lower the passenger rating.
 5. **Handle flight emergencies.** Check the Integrity meter. Repair electrical failures using the toolkit, close an emergency door with two players, and use the cockpit altitude control when turbulence occurs. The challenge director schedules problems more often as the flight continues.
-6. **Finish the flight.** The results system calculates cargo value, passenger-rating effects, bonuses for fast repairs, and deductions for damage. A crash has no payout. The **Back to Lobby** ready-up system lets the crew return to the waiting room after the results.
-
-The separate [game-loop and cinematic branch, PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30), also implements landing/crash camera presentations and another round-reset path. Its end-of-round behavior is not the same as the results/payout implementation merged in [PR #43](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/43). The two are described separately here rather than presented as a verified combined sequence.
+6. **Finish the flight.** The flight lands after ten minutes, or crashes if Integrity reaches 0. At that moment the payout is locked in and no new problems start. Everyone watches a landing or crash cinematic, then the results screen shows cargo value, passenger-rating effects, bonuses for fast repairs, and deductions for damage. A crash has no payout. The **Back to Lobby** ready-up returns the crew to the waiting room, where the host can start the next round.
 
 ### Recommended crew strategy
 

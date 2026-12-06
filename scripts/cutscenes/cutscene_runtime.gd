@@ -254,14 +254,13 @@ func _play_live_landing() -> void:
 
 	_landing_active = true
 	_lock_local_player()
-	# Fade to black at the end. The authoritative game loop resets the airport
-	# under its own black overlay shortly afterward.
-	director.play_motion(LANDING_SECONDS, Callable(self, "_landing_frame"), true)
+	# Fades back to the game at the end; the game loop then shows the results screen over it.
+	director.play_motion(LANDING_SECONDS, Callable(self, "_landing_frame"))
 	await director.cutscene_finished
 	if not is_inside_tree():
 		return
 	_clear_landing_stage()
-	# The lock is intentionally released on _exit_tree during the round reset.
+	# The player stays locked behind the results screen; _exit_tree releases them when the airport goes away.
 
 
 func _make_landing_stage() -> bool:
@@ -402,12 +401,12 @@ func _play_live_crash() -> void:
 	_crash_next_smoke = 0.07
 	_crash_fire_spawned = false
 	_lock_local_player()
-	director.play_motion(CRASH_SECONDS, Callable(self, "_crash_frame"), true)
+	director.play_motion(CRASH_SECONDS, Callable(self, "_crash_frame"))
 	await director.cutscene_finished
 	if not is_inside_tree():
 		return
 	_clear_crash_stage()
-	# The old airport's _exit_tree restores the local player during reset.
+	# The player stays locked behind the results screen; _exit_tree releases them when the airport goes away.
 
 
 func _make_crash_stage() -> bool:

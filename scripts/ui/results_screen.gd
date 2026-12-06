@@ -55,6 +55,9 @@ func _process(_delta: float) -> void:
 	# Guard case for no results yet
 	if not visible:
 		return
+	# keeping the mouse free for Back to Lobby, even if a cinematic finishing late captured it again
+	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_countdown.text = "%ds" % ceili(_results.time_left)
 
 
