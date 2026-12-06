@@ -15,6 +15,11 @@ var _airport: Node3D # the loaded airport, null until the game starts
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
+	# Decorative lounge exists only on visual clients; lobby gameplay stays unchanged.
+	if DisplayServer.get_name() != "headless" and is_instance_valid(_lobby_room):
+		var lounge_scene := load("res://scenes/polish/lobby_environment.tscn") as PackedScene
+		if lounge_scene != null:
+			_lobby_room.add_child(lounge_scene.instantiate())
 	# loading the airport when the host starts (or right away for a late joiner)
 	HighLevelNetworkHandler.game_started.connect(_load_airport)
 	HighLevelNetworkHandler.game_ended.connect(_unload_airport)
@@ -84,6 +89,44 @@ func _unload_airport() -> void:
 	# only we move our player, back to where players first appear in the waiting room
 	me.global_transform = Transform3D.IDENTITY
 	me.velocity = Vector3.ZERO
+
+
+func restart_airport_round() -> void:
+	# Keep the same lobby and network players, but create a fresh airport.
+	if not is_instance_valid(_airport):
+		return
+
+	for child in get_children():
+		if child is CharacterBody3D:
+			var old_seat = child.get("seat")
+			if is_instance_valid(old_seat):
+				child.call("leave_seat", old_seat)
+			child.set("speed_mul", 1.0)
+			child.velocity = Vector3.ZERO
+
+	var old_airport = _airport
+	_airport = null
+	remove_child(old_airport)
+	old_airport.queue_free()
+
+	_airport = load(AIRPORT_PATH).instantiate()
+	add_child(_airport)
+	_place_my_player()
+
+	if DisplayServer.get_name() != "headless":
+		var cutscene_runtime = load("res://scenes/cutscenes/cutscene_runtime.tscn").instantiate()
+		_airport.add_child(cutscene_runtime)
+
+	var me = get_node_or_null(str(multiplayer.get_unique_id()))
+	if me != null:
+		var pivot = me.get_node_or_null("CameraPivot")
+		if pivot != null:
+			var cameras = pivot.get("cameras")
+			var index = int(pivot.get("camera_index"))
+			if cameras is Array and index >= 0 and index < cameras.size():
+				var active_camera = cameras[index] as Camera3D
+				if active_camera != null:
+					active_camera.make_current()
 
 
 func _on_child_entered(node: Node) -> void:

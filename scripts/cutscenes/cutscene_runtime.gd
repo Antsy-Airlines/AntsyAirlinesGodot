@@ -4,6 +4,7 @@ extends Node3D
 
 @export var play_loading_intro := true
 @export var play_takeoff_cinematic := true
+@export var play_game_over_cinematic := true
 
 @onready var airport: Node3D = get_parent()
 @onready var director: CutsceneDirector = $CutsceneDirector
@@ -22,6 +23,13 @@ func _ready() -> void:
 		queue_free()
 		return
 	takeoff.phase_changed.connect(_on_takeoff_phase_changed)
+	# Hide the gameplay overlays every time the local director takes control.
+	director.cutscene_started.connect(_hide_gameplay_ui)
+	director.cutscene_finished.connect(_restore_gameplay_ui)
+	_style_cinematic_caption()
+	var game_loop := get_parent().get_parent().get_node_or_null("GameLoop") as GameLoopManager
+	if game_loop != null:
+		game_loop.phase_changed.connect(_on_game_loop_phase)
 	_wait_for_player_and_intro.call_deferred()
 
 
@@ -49,9 +57,10 @@ func _play_intro() -> void:
 		push_warning("Cutscene intro skipped: missing cargo or door marker")
 		return
 	var shots: Array[Dictionary] = [
-		director.make_shot(crate, Vector3(-6, 3, -7), Vector3(2, 2.8, -5), 3.2, "LOAD THE CARGO"),
-		director.make_shot(cargo_door, Vector3(13, 6, -11), Vector3(6, 3.5, 4), 3.2, "DELIVER TO THE REAR RAMP")
+		director.make_shot(crate, Vector3(-5, 3.5, -6), Vector3(3, 3.2, -5), 3.0, "01  |  PICK UP THE CARGO"),
+		director.make_shot(cargo_door, Vector3(13, 6, -11), Vector3(7, 4, 3), 3.0, "02  |  LOAD THE AIRCRAFT")
 	]
+	shots.append(director.make_shot(plane, Vector3(26, 14, -36), Vector3(20, 10, -24), 2.8, "03  |  GET READY FOR DEPARTURE"))
 	_lock_local_player()
 	director.play_shots(shots)
 	await director.cutscene_finished
@@ -91,9 +100,9 @@ func _live_takeoff_frame(_progress: float) -> void:
 	var elapsed: float = float(takeoff.get("time_in"))
 	var progress: float = clampf(elapsed / maxf(roll_time + climb_time, 0.1), 0.0, 1.0)
 
-	var side: float = lerpf(43.0, -26.0, smoothstep(0.37, 0.88, progress))
-	var height: float = lerpf(12.0, 25.0, progress)
-	var behind: float = lerpf(-67.0, -95.0, progress)
+	var side: float = lerpf(30.0, -21.0, smoothstep(0.35, 0.88, progress))
+	var height: float = lerpf(12.0, 21.0, progress)
+	var behind: float = lerpf(-43.0, -66.0, progress)
 	var offset := Vector3(side, height, behind)
 	var camera := director.cinematic_camera
 	camera.global_position = plane.global_position + plane.global_basis.orthonormalized() * offset
@@ -157,5 +166,374 @@ func _unlock_local_player() -> void:
 	_locked_player = null
 
 
+# Only the local client hides UI, and original visibility/input state is restored.
+var _hidden_ui: Dictionary = {}
+var _paused_ui_inputs: Dictionary = {}
+
+
+func _style_cinematic_caption() -> void:
+	var title := director.caption
+	title.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	title.offset_left = -470.0
+	title.offset_right = 470.0
+	title.offset_top = -112.0
+	title.offset_bottom = -53.0
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 29)
+	# The camera is only a display camera; this does not change the player camera.
+	director.cinematic_camera.fov = 58.0
+
+
+func _hide_gameplay_ui() -> void:
+	var scene := get_tree().current_scene
+	if scene != null:
+		_hide_ui_node(scene.get_node_or_null("LobbyHud"))
+	_hide_ui_node(airport.get_node_or_null("Cargo/CargoHud"))
+	var me := _my_player()
+	if me != null:
+		_hide_ui_node(me.get_node_or_null("Interactor/InteractionPrompt"))
+		_hide_ui_node(me.get_node_or_null("SeatHint"))
+
+
+func _hide_ui_node(node: Node) -> void:
+	if node == null:
+		return
+	# These HUD nodes are CanvasLayer / Control nodes with 'visible'.
+	if not _hidden_ui.has(node):
+		_hidden_ui[node] = bool(node.get("visible"))
+	node.set("visible", false)
+	if node.has_method("set_process_unhandled_input"):
+		if not _paused_ui_inputs.has(node):
+			_paused_ui_inputs[node] = node.is_processing_unhandled_input()
+		node.set_process_unhandled_input(false)
+
+
+func _restore_gameplay_ui() -> void:
+	for node in _hidden_ui.keys():
+		if is_instance_valid(node) and node.is_inside_tree():
+			node.set("visible", _hidden_ui[node])
+	for node in _paused_ui_inputs.keys():
+		if is_instance_valid(node) and node.is_inside_tree():
+			node.set_process_unhandled_input(_paused_ui_inputs[node])
+	_hidden_ui.clear()
+	_paused_ui_inputs.clear()
+
+
+# The landing presentation is local-only. The server still owns the flight phase,
+# cargo and player positions; this stage never moves the live airplane.
+const LANDING_SECONDS := 11.0
+const LANDING_MODEL_PATH := "res://assets/plane/antsy-airplane.glb"
+
+var _landing_active := false
+var _landing_stage: Node3D
+var _landing_visual: Node3D
+var _landing_world: WorldEnvironment
+var _landing_old_environment: Environment
+var _landing_loop: Node3D
+var _landing_loop_was_visible := true
+var _landing_loop_was_running := true
+var _landing_real_plane_was_visible := true
+
+
+func _on_game_loop_phase(next_phase: int, _round_number: int) -> void:
+	if next_phase == GameLoopManager.Phase.LANDING:
+		_play_live_landing()
+	elif next_phase == GameLoopManager.Phase.GAME_OVER and play_game_over_cinematic:
+		_play_live_crash()
+
+
+func landing_cinematic_active() -> bool:
+	return _landing_active
+
+
+func _play_live_landing() -> void:
+	if _landing_active or director.playing or not is_inside_tree():
+		return
+	if _my_player() == null or not _make_landing_stage():
+		return
+
+	_landing_active = true
+	_lock_local_player()
+	# Fade to black at the end. The authoritative game loop resets the airport
+	# under its own black overlay shortly afterward.
+	director.play_motion(LANDING_SECONDS, Callable(self, "_landing_frame"), true)
+	await director.cutscene_finished
+	if not is_inside_tree():
+		return
+	_clear_landing_stage()
+	# The lock is intentionally released on _exit_tree during the round reset.
+
+
+func _make_landing_stage() -> bool:
+	var model_scene := load(LANDING_MODEL_PATH) as PackedScene
+	if model_scene == null:
+		push_warning("Landing cinematic: airplane display model could not load")
+		return false
+
+	_landing_stage = Node3D.new()
+	_landing_stage.name = "LocalLandingStage"
+	airport.add_child(_landing_stage)
+	_landing_stage.global_transform = plane.global_transform
+
+	_landing_visual = model_scene.instantiate() as Node3D
+	if _landing_visual == null:
+		_landing_stage.queue_free()
+		_landing_stage = null
+		return false
+	_landing_stage.add_child(_landing_visual)
+	_landing_visual.process_mode = Node.PROCESS_MODE_DISABLED
+	for obj in _landing_visual.find_children("*", "CollisionObject3D", true, false):
+		var collider := obj as CollisionObject3D
+		collider.collision_layer = 0
+		collider.collision_mask = 0
+
+	# A temporary local runway replaces the empty clouds during this shot.
+	_landing_box(Vector3(1600, 0.1, 1600), Vector3(0, -3.62, 0), Color(0.30, 0.45, 0.29))
+	_landing_box(Vector3(38, 0.16, 1000), Vector3(0, -3.48, 0), Color(0.16, 0.18, 0.21))
+	for index in range(-11, 12):
+		_landing_box(Vector3(0.8, 0.04, 16), Vector3(0, -3.37, float(index) * 40.0), Color(0.95, 0.95, 0.89))
+	for side in [-17.5, 17.5]:
+		_landing_box(Vector3(0.42, 0.04, 970), Vector3(side, -3.37, 0), Color(0.96, 0.96, 0.92))
+
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-48, 30, 0)
+	light.light_energy = 1.0
+	_landing_stage.add_child(light)
+
+	_landing_real_plane_was_visible = plane.visible
+	plane.visible = false
+	_landing_loop = airport.get_node_or_null("FlightLoop") as Node3D
+	if _landing_loop != null:
+		_landing_loop_was_visible = _landing_loop.visible
+		_landing_loop_was_running = bool(_landing_loop.get("running"))
+		_landing_loop.visible = false
+		_landing_loop.set("running", false)
+
+	_landing_world = airport.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if _landing_world != null and _landing_world.environment != null:
+		_landing_old_environment = _landing_world.environment
+		var clear_env := _landing_old_environment.duplicate() as Environment
+		clear_env.fog_enabled = false
+		_landing_world.environment = clear_env
+	return true
+
+
+func _landing_box(size: Vector3, local_position: Vector3, color: Color) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.95
+	box.material = material
+	var piece := MeshInstance3D.new()
+	piece.mesh = box
+	_landing_stage.add_child(piece)
+	piece.position = local_position
+
+
+func _landing_frame(progress: float) -> void:
+	if not is_instance_valid(_landing_visual) or not is_instance_valid(_landing_stage):
+		return
+	var travel := lerpf(-250.0, 235.0, progress)
+	var descent := clampf(progress / 0.69, 0.0, 1.0)
+	var altitude := 72.0 * pow(1.0 - smoothstep(0.0, 1.0, descent), 1.2)
+	var flare := -deg_to_rad(4.5) * sin(PI * clampf((progress - 0.49) / 0.26, 0.0, 1.0))
+	_landing_visual.transform = Transform3D(Basis(Vector3.RIGHT, flare), Vector3(0, altitude, travel))
+
+	var camera_height := lerpf(18.0, 9.0, smoothstep(0.3, 0.8, progress))
+	var camera_back := lerpf(-90.0, -55.0, progress)
+	var offset := Vector3(41.0, camera_height, camera_back)
+	var cam := director.cinematic_camera
+	cam.global_position = _landing_visual.global_position + _landing_stage.global_basis * offset
+	cam.look_at(_landing_visual.global_position + Vector3.UP * 2.0, Vector3.UP)
+
+	if progress < 0.61:
+		_set_caption("FINAL APPROACH  |  DESCENDING")
+	elif progress < 0.75:
+		_set_caption("TOUCHDOWN!")
+	else:
+		_set_caption("LANDING COMPLETE  |  ROLLING OUT")
+
+
+func _clear_landing_stage() -> void:
+	if is_instance_valid(plane):
+		plane.visible = _landing_real_plane_was_visible
+	if is_instance_valid(_landing_loop):
+		_landing_loop.visible = _landing_loop_was_visible
+		_landing_loop.set("running", _landing_loop_was_running)
+	if is_instance_valid(_landing_world) and is_instance_valid(_landing_old_environment):
+		_landing_world.environment = _landing_old_environment
+	if is_instance_valid(_landing_stage):
+		_landing_stage.queue_free()
+	_landing_stage = null
+	_landing_visual = null
+	_landing_loop = null
+	_landing_world = null
+	_landing_old_environment = null
+
+
+# A separate local visual crash sequence for Game Over.
+# It never changes the server-owned plane, loaded crates, or player positions.
+const CRASH_SECONDS := 10.0
+
+var _crash_active := false
+var _crash_stage: Node3D
+var _crash_visual: Node3D
+var _crash_world: WorldEnvironment
+var _crash_old_environment: Environment
+var _crash_loop: Node3D
+var _crash_loop_was_visible := true
+var _crash_loop_was_running := true
+var _crash_real_plane_was_visible := true
+var _crash_next_smoke := 0.07
+var _crash_fire_spawned := false
+
+
+func crash_cinematic_active() -> bool:
+	return _crash_active
+
+
+func _play_live_crash() -> void:
+	if _crash_active or director.playing or not is_inside_tree():
+		return
+	if _my_player() == null or not _make_crash_stage():
+		return
+	_crash_active = true
+	_crash_next_smoke = 0.07
+	_crash_fire_spawned = false
+	_lock_local_player()
+	director.play_motion(CRASH_SECONDS, Callable(self, "_crash_frame"), true)
+	await director.cutscene_finished
+	if not is_inside_tree():
+		return
+	_clear_crash_stage()
+	# The old airport's _exit_tree restores the local player during reset.
+
+
+func _make_crash_stage() -> bool:
+	var model_scene := load(LANDING_MODEL_PATH) as PackedScene
+	if model_scene == null:
+		push_warning("Crash cinematic: aircraft model is missing")
+		return false
+
+	_crash_stage = Node3D.new()
+	_crash_stage.name = "LocalCrashStage"
+	airport.add_child(_crash_stage)
+	_crash_stage.global_transform = plane.global_transform
+	_crash_visual = model_scene.instantiate() as Node3D
+	if _crash_visual == null:
+		_crash_stage.queue_free()
+		_crash_stage = null
+		return false
+	_crash_stage.add_child(_crash_visual)
+	_crash_visual.process_mode = Node.PROCESS_MODE_DISABLED
+	for obj in _crash_visual.find_children("*", "CollisionObject3D", true, false):
+		var collider := obj as CollisionObject3D
+		collider.collision_layer = 0
+		collider.collision_mask = 0
+
+	_crash_real_plane_was_visible = plane.visible
+	plane.visible = false
+	_crash_loop = airport.get_node_or_null("FlightLoop") as Node3D
+	if _crash_loop != null:
+		_crash_loop_was_visible = _crash_loop.visible
+		_crash_loop_was_running = bool(_crash_loop.get("running"))
+		_crash_loop.visible = false
+		_crash_loop.set("running", false)
+
+	_crash_world = airport.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if _crash_world != null and _crash_world.environment != null:
+		_crash_old_environment = _crash_world.environment
+		var scene_env := _crash_old_environment.duplicate() as Environment
+		scene_env.fog_enabled = false
+		_crash_world.environment = scene_env
+
+	for i in range(16):
+		var along := float(i) * 21.0 - 180.0
+		var left := sin(float(i) * 2.1) * 30.0
+		var cloud := _crash_cloud(Color(0.66, 0.71, 0.79, 0.40), 21.0)
+		cloud.position = Vector3(left, -8.0 - float(i % 4) * 4.0, along)
+	return true
+
+
+func _crash_cloud(color: Color, radius: float) -> MeshInstance3D:
+	var sphere := SphereMesh.new()
+	sphere.radius = radius
+	sphere.height = radius * 2.0
+	sphere.radial_segments = 12
+	sphere.rings = 6
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sphere.material = mat
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = sphere
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_crash_stage.add_child(mesh)
+	return mesh
+
+
+func _crash_frame(progress: float) -> void:
+	if not is_instance_valid(_crash_visual) or not is_instance_valid(_crash_stage):
+		return
+	var sink := 18.0 - 87.0 * progress * progress
+	var drift := -18.0 * progress
+	var distance := -130.0 * progress
+	var pitch := deg_to_rad(11.0 + 70.0 * progress * progress)
+	var roll := deg_to_rad(34.0 * sin(PI * progress))
+	_crash_visual.transform = Transform3D(Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll), Vector3(drift, sink, distance))
+
+	var cam := director.cinematic_camera
+	# Track the descent first, then hold the shot so the plane falls below frame.
+	var static_spot := _crash_stage.to_global(Vector3(33.0, 28.0, -56.0))
+	var tracking_spot := _crash_visual.global_position + _crash_stage.global_basis * Vector3(35.0, 19.0, -62.0)
+	var release := smoothstep(0.43, 0.80, progress)
+	cam.global_position = tracking_spot.lerp(static_spot, release)
+	var target := _crash_visual.global_position.lerp(_crash_stage.to_global(Vector3(0.0, 0.0, -88.0)), release)
+	cam.look_at(target + Vector3.UP * 2.0, Vector3.UP)
+
+	if progress >= _crash_next_smoke and progress < 0.85:
+		var puff := _crash_cloud(Color(0.15, 0.17, 0.20, 0.56), 3.5)
+		puff.position = _crash_visual.position + Vector3(0.0, 1.5, 5.5)
+		var smoke_tween := create_tween()
+		smoke_tween.tween_property(puff, "scale", Vector3.ONE * 2.8, 2.6)
+		_crash_next_smoke += 0.07
+	if progress > 0.83 and not _crash_fire_spawned:
+		_crash_fire_spawned = true
+		var fire := _crash_cloud(Color(1.0, 0.43, 0.11, 0.9), 5.5)
+		fire.position = _crash_visual.position + Vector3(0.0, -4.0, 0.0)
+		var blast := create_tween()
+		blast.tween_property(fire, "scale", Vector3.ONE * 7.0, 1.5)
+
+	if progress < 0.42:
+		_set_caption("MAYDAY  |  EMERGENCY DESCENT")
+	elif progress < 0.8:
+		_set_caption("LOSING ALTITUDE")
+	else:
+		_set_caption("GAME OVER")
+
+
+func _clear_crash_stage() -> void:
+	if is_instance_valid(plane):
+		plane.visible = _crash_real_plane_was_visible
+	if is_instance_valid(_crash_loop):
+		_crash_loop.visible = _crash_loop_was_visible
+		_crash_loop.set("running", _crash_loop_was_running)
+	if is_instance_valid(_crash_world) and is_instance_valid(_crash_old_environment):
+		_crash_world.environment = _crash_old_environment
+	if is_instance_valid(_crash_stage):
+		_crash_stage.queue_free()
+	_crash_stage = null
+	_crash_visual = null
+	_crash_loop = null
+	_crash_world = null
+	_crash_old_environment = null
+
+
 func _exit_tree() -> void:
+	_restore_gameplay_ui()
+	_clear_landing_stage()
+	_clear_crash_stage()
 	_unlock_local_player()
