@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Electrical box and toolkit in the real airport without a network: taking and putting back the toolkit with Q
 ## (not with full hands), the box failing in flight and draining Integrity, needing the toolkit to repair it,
-## the repair pausing when the repairer walks off, and the box failing on its own.
+## the repair pausing when the repairer walks off, and the director starting it.
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
@@ -17,7 +17,6 @@ var _plane # its plane
 var _box # the electrical box
 var _kit # the toolkit
 var _integrity # the integrity
-var _takeoff # the takeoff
 
 
 func before_test() -> void:
@@ -26,7 +25,6 @@ func before_test() -> void:
 	_box = _plane.get_node("ElectricalBox")
 	_kit = _plane.get_node("Toolkit")
 	_integrity = _world.airport.get_node("Integrity")
-	_takeoff = _world.airport.get_node("Takeoff")
 	await await_idle_frame()
 
 
@@ -60,6 +58,20 @@ func test_q_takes_and_puts_back_the_toolkit() -> void:
 	_kit.interact(1)
 	assert_bool(_kit.holds(1)).is_false()
 	assert_str(me.held_item).is_equal("")
+
+
+func test_the_toolkit_has_a_sign_that_hides_while_held() -> void:
+	await await_idle_frame()
+	assert_str(_kit._sign.text).is_equal("TOOLKIT")
+	assert_bool(_kit._sign.visible).is_true()
+
+	_player_with_kit()
+	await await_idle_frame()
+	assert_bool(_kit._sign.visible).is_false()
+
+	_kit.interact(1)
+	await await_idle_frame()
+	assert_bool(_kit._sign.visible).is_true()
 
 
 func test_only_one_player_holds_the_toolkit() -> void:
@@ -133,6 +145,17 @@ func test_repairing_with_the_toolkit_fixes_it() -> void:
 	assert_bool(_box._light_mat.albedo_color.is_equal_approx(_box.OK_LIGHT)).is_true()
 
 
+func test_e_repairs_the_box_not_a_crate_loaded_beside_it() -> void:
+	var crate_spot = _plane.to_global(AT_BOX + Vector3(-0.9, 0.0, 0.0))
+	_world.cargo()._set_placed("HeavyCrate1", Transform3D(Basis(), crate_spot), true)
+	var me = _player_with_kit(1)
+	_world.place(me, _plane.to_global(AT_BOX))
+	_box.fail()
+	await await_millis(100)
+	var hands = me.get_node("Interactor")
+	assert_object(hands.target).is_same(_box)
+
+
 func test_e_again_stops_repairing() -> void:
 	var me = _player_with_kit(1)
 	_world.place(me, _plane.to_global(AT_BOX))
@@ -166,19 +189,16 @@ func test_putting_the_toolkit_down_pauses_the_repair() -> void:
 	assert_int(_box.repairer_id).is_equal(0)
 
 
-# ---------------- failing on its own ----------------
+# ---------------- for the director ----------------
 
-func test_never_fails_while_parked() -> void:
-	_box._next_in = 0.0
-	await await_millis(100)
-	assert_bool(_box.broken).is_false()
-
-
-func test_fails_in_flight_after_the_first_delay() -> void:
-	_box._next_in = 0.05
-	_takeoff.phase = _takeoff.Phase.FLYING
-	await await_millis(200)
+func test_the_director_can_break_it_once_at_a_time() -> void:
+	assert_bool(_box.can_start()).is_true()
+	assert_int(_box.active_count()).is_equal(0)
+	assert_bool(_box.start()).is_true()
 	assert_bool(_box.broken).is_true()
+	assert_int(_box.active_count()).is_equal(1)
+	assert_bool(_box.can_start()).is_false()
+	assert_bool(_box.start()).is_false()
 
 
 func test_a_late_joiner_gets_the_box() -> void:

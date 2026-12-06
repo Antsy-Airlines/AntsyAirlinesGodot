@@ -356,6 +356,15 @@ func _loaded_count() -> int:
 	return count
 
 
+func loaded_value() -> int:
+	## This function adds up what the crates inside the plane are worth (for the overlay and the payout)
+	var total = 0
+	for crate in _crates.get_children():
+		if crate.loaded:
+			total += crate.value
+	return total
+
+
 func _emit_count() -> void:
 	## This function tells the HUD how many crates are loaded
 	cargo_changed.emit(_loaded_count(), _crates.get_child_count())

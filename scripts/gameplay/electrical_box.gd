@@ -1,9 +1,10 @@
 extends Interactable
-## Electrical box: a fuse box on the wall at the back of the cabin. Now and then in flight it fails: its light
+## Electrical box: a fuse box on the wall at the back of the cabin. Now and then in flight (when the challenge
+## director says) it fails: its light
 ## turns red, it sparks a warning, and Integrity drains until it is fixed. A player brings the toolkit, presses E
 ## at the box to start repairing (E again stops) and stays there until the repair finishes. Walking away or
 ## letting go of the toolkit pauses the repair; what was done so far is kept.
-## The server picks when it fails, keeps the repair going and decides who repairs; every computer shows the result.
+## The server keeps the repair going and decides who repairs; every computer shows the result.
 ## The box's front faces its +z.
 
 signal fixed(ids: Array, seconds: float) # server: these players fixed the box after it was broken this long
@@ -17,22 +18,15 @@ const BROKEN_LIGHT := Color(1.0, 0.15, 0.1) # red while broken
 const WARNING_COLOR := Color(1.0, 0.75, 0.2) # the warning text
 
 @export var toolkit: Toolkit # what it needs to be repaired
-@export var takeoff: Node # it only fails while the plane is flying
 @export var integrity: Node # the integrity it drains
 @export var repair_time: float = 5.0 # seconds of repairing to fix it
 @export var drain_per_sec: float = 1.5 # integrity lost every second it is broken
-@export var first_delay: float = 45.0 # seconds of flying before it can first fail
-@export var gap_start: float = 80.0 # seconds between failures at the start of the flight
-@export var gap_end: float = 40.0 # seconds between failures once the flight has gone on a while
-@export var ramp_time: float = 480.0 # seconds of flying until it fails every gap_end
 
 # Declaring tracking variables
 var broken: bool = false # true while it needs repairing, on every computer
 var progress: float = 0.0 # seconds of repair done, on every computer
 var repairer_id: int = 0 # who is repairing it (0 = nobody), on every computer
-var time_flying: float = 0.0 # server: seconds the plane has been flying
 var broken_for: float = 0.0 # server: seconds the box has been broken this time
-var _next_in: float = 0.0 # server: seconds until the next failure
 var _light_mat: StandardMaterial3D # the light on the front, green or red
 var _warning: Label3D # text over the box while it is broken
 
@@ -40,7 +34,6 @@ var _warning: Label3D # text over the box while it is broken
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	interact_range = 1.6
-	_next_in = first_delay
 	_make_box()
 
 	# everyone but the server asks if the box is already broken
@@ -55,16 +48,23 @@ func _process(delta: float) -> void:
 		progress += delta
 	_show_box()
 
-	# Guard case for clients: the server decides the rest
-	if not multiplayer.is_server():
+	# Guard case for clients, or a working box: the server decides the rest
+	if not multiplayer.is_server() or not broken:
 		return
-	if broken:
-		_while_broken(delta)
-	else:
-		_spawn(delta)
+	_while_broken(delta)
 
 
 # ---------------- repairing (E at the box) ----------------
+
+func get_distance(player: Node3D) -> float:
+	## This function measures to the box; for the player with the toolkit a broken box in reach counts as
+	## nearest, so E repairs it instead of picking up a crate loaded beside it (see Interactable)
+	# player: the player asking
+	var dist = global_position.distance_to(player.global_position)
+	if broken and dist <= interact_range and toolkit != null and toolkit.holds(player.name.to_int()):
+		return 0.0
+	return dist
+
 
 func get_prompt(player: Node3D) -> String:
 	## This function says what pressing E would do at the broken box (see Interactable)
@@ -104,10 +104,23 @@ func percent() -> int:
 
 # ---------------- failing and fixing (server) ----------------
 
-func gap_at(flying: float) -> float:
-	## This function gives the wait between failures after flying a while (shorter as the flight goes on)
-	# flying: seconds the plane has been flying
-	return lerpf(gap_start, gap_end, clampf(flying / ramp_time, 0.0, 1.0))
+func can_start() -> bool:
+	## This function says if the box could fail now (for the director)
+	return not broken
+
+
+func start() -> bool:
+	## This function breaks the box (server only, for the director)
+	# returns: true if it broke
+	if broken:
+		return false
+	fail()
+	return true
+
+
+func active_count() -> int:
+	## This function says if the box is broken, as a count (for the director)
+	return 1 if broken else 0
 
 
 func fail() -> void:
@@ -117,21 +130,6 @@ func fail() -> void:
 		return
 	broken_for = 0.0
 	_set_broken.rpc(true)
-
-
-func _spawn(delta: float) -> void:
-	## This function breaks the box every so often while the plane is flying (server only)
-	# delta: seconds since the last frame
-	# Guard case for the plane not flying (or already down)
-	if takeoff == null or takeoff.phase != takeoff.Phase.FLYING or _crashed():
-		return
-
-	time_flying += delta
-	_next_in -= delta
-	if _next_in > 0.0:
-		return
-	_next_in = gap_at(time_flying)
-	fail()
 
 
 func _while_broken(delta: float) -> void:
@@ -161,11 +159,6 @@ func _can_keep_repairing(id: int) -> bool:
 	if player == null or toolkit == null or not toolkit.holds(id):
 		return false
 	return get_distance(player) <= interact_range + REPAIR_SLACK
-
-
-func _crashed() -> bool:
-	## This function says if the plane already went down
-	return integrity != null and integrity.has_crashed
 
 
 @rpc("authority", "call_local", "reliable")

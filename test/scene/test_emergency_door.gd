@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Emergency door in the real airport without a network: bursting open the wing door in flight, needing two
 ## players pushing to shut it, letting go with E or by walking off, draining Integrity while open, the big hit
-## each time the countdown runs out, and when it bursts open on its own.
+## each time the countdown runs out, and the director starting it.
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
@@ -15,7 +15,6 @@ var _world # fresh airport for each test
 var _plane # its plane
 var _door # the emergency door
 var _integrity # the integrity
-var _takeoff # the takeoff
 
 
 func before_test() -> void:
@@ -23,7 +22,6 @@ func before_test() -> void:
 	_plane = _world.airport.get_node("Plane")
 	_door = _plane.get_node("EmergencyDoor")
 	_integrity = _world.airport.get_node("Integrity")
-	_takeoff = _world.airport.get_node("Takeoff")
 	await await_idle_frame()
 
 
@@ -82,6 +80,22 @@ func test_two_players_shut_it() -> void:
 	assert_bool(_plane.get_node("Doors/WingDoorL").is_open).is_false()
 
 
+func test_e_pushes_the_door_not_a_crate_loaded_beside_it() -> void:
+	# a heavy crate loaded in the middle of the cabin, right by the wing door
+	var crate_spot = _plane.to_global(AT_DOOR + Vector3(-0.9, 0.0, 0.6))
+	_world.cargo()._set_placed("HeavyCrate1", Transform3D(Basis(), crate_spot), true)
+	var me = _player_at_door(1)
+	await await_millis(100)
+	var hands = me.get_node("Interactor")
+	assert_object(hands.target).is_not_same(_door) # shut: the crate is what E would use
+
+	# waiting for the full swing: the handle ends up outside, but the doorway is still in reach
+	_door.burst_open()
+	await await_millis(1300)
+	assert_object(hands.target).is_same(_door)
+	assert_str(hands.prompt).is_equal("Press E to push the door shut (needs 2 players)")
+
+
 func test_e_again_lets_go() -> void:
 	_player_at_door(1)
 	_door.burst_open()
@@ -120,34 +134,16 @@ func test_countdown_running_out_is_a_big_hit_and_starts_over() -> void:
 	assert_float(_door.time_left).is_greater(14.0)
 
 
-# ---------------- bursting open on its own ----------------
+# ---------------- for the director ----------------
 
-func test_never_bursts_open_while_parked() -> void:
-	_door.first_delay = 0.0
-	_door._next_in = 0.0
-	await await_millis(100)
-	assert_bool(_door.active).is_false()
-
-
-func test_bursts_open_in_flight_after_the_first_delay() -> void:
-	_door._next_in = 0.05
-	_takeoff.phase = _takeoff.Phase.FLYING
-	await await_millis(200)
+func test_the_director_can_burst_it_open_once_at_a_time() -> void:
+	assert_bool(_door.can_start()).is_true()
+	assert_int(_door.active_count()).is_equal(0)
+	assert_bool(_door.start()).is_true()
 	assert_bool(_door.active).is_true()
-
-
-func test_never_bursts_open_once_the_plane_crashed() -> void:
-	_integrity.damage(200.0)
-	_door._next_in = 0.0
-	_takeoff.phase = _takeoff.Phase.FLYING
-	await await_millis(100)
-	assert_bool(_door.active).is_false()
-
-
-func test_gaps_get_shorter_as_the_flight_goes_on() -> void:
-	assert_float(_door.gap_at(0.0)).is_equal(_door.gap_start)
-	assert_float(_door.gap_at(_door.ramp_time)).is_equal(_door.gap_end)
-	assert_float(_door.gap_at(_door.ramp_time * 3.0)).is_equal(_door.gap_end)
+	assert_int(_door.active_count()).is_equal(1)
+	assert_bool(_door.can_start()).is_false()
+	assert_bool(_door.start()).is_false()
 
 
 func test_a_late_joiner_gets_the_door() -> void:

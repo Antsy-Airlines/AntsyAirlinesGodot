@@ -1,9 +1,9 @@
 extends Interactable
-## Emergency door: now and then in flight a wing door bursts open. Two players must push it shut together:
+## Emergency door: now and then in flight (when the challenge director says) a wing door bursts open. Two players must push it shut together:
 ## each presses E at the door to start pushing (E again lets go), and once two are pushing it closes.
 ## While it is open the wind drains Integrity a little; every time the countdown runs out the plane takes
 ## a big hit and the countdown starts over, until it is shut.
-## The server picks when it opens, keeps the countdown and decides who is pushing; every computer shows the result.
+## The server keeps the countdown and decides who is pushing; every computer shows the result.
 ## This node sits under the plane with no offset, like the food service.
 
 signal fixed(ids: Array, seconds: float) # server: these players shut the door after it was open this long
@@ -13,30 +13,23 @@ const PUSH_SLACK := 0.75 # extra metres a pusher can drift before they stop push
 const WARNING_COLOR := Color(1.0, 0.3, 0.25) # the countdown over the door
 
 @export var door: PlaneDoor # the plane door that bursts open
-@export var takeoff: Node # it only opens while the plane is flying
 @export var integrity: Node # the integrity it drains
-@export var warning_spot: Vector3 = Vector3(0.3, 0.9, -1.88) # plane space: where the countdown floats, inside by the door
+@export var doorway: Vector3 = Vector3(0.9, 0.0, -1.88) # plane space: the middle of the door frame, where players push from
+@export var warning_spot: Vector3 = Vector3(-1.0, 1.1, -1.88) # plane space: where the countdown floats, over the aisle by the door
 @export var time_limit: float = 15.0 # seconds to shut it before the big hit
 @export var miss_cost: float = 25.0 # integrity lost each time the countdown runs out
 @export var drain_per_sec: float = 1.0 # integrity lost every second it is open
-@export var first_delay: float = 75.0 # seconds of flying before it can first burst open
-@export var gap_start: float = 100.0 # seconds between bursts at the start of the flight
-@export var gap_end: float = 50.0 # seconds between bursts once the flight has gone on a while
-@export var ramp_time: float = 480.0 # seconds of flying until it bursts every gap_end
 
 # Declaring tracking variables
 var active: bool = false # true while the door is burst open, on every computer
 var time_left: float = 0.0 # seconds until the next big hit, on every computer
 var pushers: Array[int] = [] # peer ids pushing the door, on every computer
-var time_flying: float = 0.0 # server: seconds the plane has been flying
 var open_for: float = 0.0 # server: seconds the door has been open this time (the countdown restarts, this doesn't)
-var _next_in: float = 0.0 # server: seconds until the next burst
 var _warning: Label3D # the countdown over the door
 
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	_next_in = first_delay
 	_make_warning()
 
 	# everyone but the server asks if the door is already open
@@ -51,21 +44,23 @@ func _process(delta: float) -> void:
 		time_left -= delta
 	_show_warning()
 
-	# Guard case for clients: the server decides the rest
-	if not multiplayer.is_server():
+	# Guard case for clients, or a shut door: the server decides the rest
+	if not multiplayer.is_server() or not active:
 		return
-	if active:
-		_hold_open(delta)
-	else:
-		_spawn(delta)
+	_hold_open(delta)
 
 
 # ---------------- pushing (E at the door) ----------------
 
 func get_distance(player: Node3D) -> float:
-	## This function measures to the door's handle (see Interactable)
+	## This function measures to the door frame (not the handle, which swings outside when it bursts open);
+	## an open door in reach counts as nearest, so E pushes it instead of picking up a crate loaded beside it
+	## (see Interactable)
 	# player: the player asking
-	return door.get_distance(player)
+	var dist = to_global(doorway).distance_to(player.global_position)
+	if active and dist <= interact_range:
+		return 0.0
+	return dist
 
 
 func get_prompt(player: Node3D) -> String:
@@ -104,10 +99,23 @@ func interact(id: int) -> void:
 
 # ---------------- opening and shutting (server) ----------------
 
-func gap_at(flying: float) -> float:
-	## This function gives the wait between bursts after flying a while (shorter as the flight goes on)
-	# flying: seconds the plane has been flying
-	return lerpf(gap_start, gap_end, clampf(flying / ramp_time, 0.0, 1.0))
+func can_start() -> bool:
+	## This function says if the door could burst open now (for the director)
+	return not active
+
+
+func start() -> bool:
+	## This function bursts the door open (server only, for the director)
+	# returns: true if it opened
+	if active:
+		return false
+	burst_open()
+	return true
+
+
+func active_count() -> int:
+	## This function says if the door is open, as a count (for the director)
+	return 1 if active else 0
 
 
 func burst_open() -> void:
@@ -124,21 +132,6 @@ func shut() -> void:
 	## This function shuts the door for everyone (server only)
 	door.set_open(false)
 	_close.rpc()
-
-
-func _spawn(delta: float) -> void:
-	## This function bursts the door open every so often while the plane is flying (server only)
-	# delta: seconds since the last frame
-	# Guard case for the plane not flying (or already down)
-	if takeoff == null or takeoff.phase != takeoff.Phase.FLYING or _crashed():
-		return
-
-	time_flying += delta
-	_next_in -= delta
-	if _next_in > 0.0:
-		return
-	_next_in = gap_at(time_flying)
-	burst_open()
 
 
 func _hold_open(delta: float) -> void:
@@ -167,11 +160,6 @@ func _in_reach(id: int) -> bool:
 	# id: the player
 	var player = _player(id)
 	return player != null and get_distance(player) <= interact_range + PUSH_SLACK
-
-
-func _crashed() -> bool:
-	## This function says if the plane already went down
-	return integrity != null and integrity.has_crashed
 
 
 @rpc("authority", "call_local", "reliable")
@@ -207,7 +195,7 @@ func _make_warning() -> void:
 	_warning.modulate = WARNING_COLOR
 	_warning.outline_size = 12
 	_warning.font_size = 48
-	_warning.pixel_size = 0.004
+	_warning.pixel_size = 0.003
 	_warning.position = warning_spot
 	_warning.visible = false
 	add_child(_warning)
