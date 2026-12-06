@@ -111,6 +111,16 @@ func _run(parts: PackedStringArray) -> bool:
 			_press_interact()
 		"pressq": # press Q (the galley counters)
 			_press_interact("pick_up")
+		"drag": # press and keep holding the left mouse button
+			_hold_drag(true)
+		"release": # let go of the left mouse button
+			_hold_drag(false)
+		"seat": # every passenger sits down at once on this computer (boarding done)
+			current_scene.get_node("Airport/Plane/Passengers").seat_everyone()
+		"nearout": # stand in the aisle just beside the first passenger out of their seat
+			_stand_near_out()
+		"torow": # stand in the aisle by the row of the passenger we lead, which sits them down
+			_stand_at_row()
 		"leave": # leave the lobby on purpose
 			_net.leave_lobby()
 		"quit":
@@ -196,6 +206,39 @@ func _press_interact(action: String = "interact") -> void:
 		Input.parse_input_event(ev)
 
 
+func _hold_drag(down: bool) -> void:
+	## This function presses or lets go of the left mouse button, through the normal input path
+	# down: true to press (and keep holding), false to let go
+	var ev = InputEventAction.new()
+	ev.action = "drag"
+	ev.pressed = down
+	Input.parse_input_event(ev)
+
+
+func _stand_near_out() -> void:
+	## This function moves our player into the aisle just beside the first passenger out of their seat, facing them
+	var escort = current_scene.get_node("Airport/Plane/PassengerEscort")
+	# Guard case for nobody out
+	if escort.out.is_empty():
+		return
+	var p = escort._passenger_at(escort.out.keys()[0])
+	var ends = escort._aisle_ends()
+	var side = 1.0 if p.position.z + LIGHT_GAP <= ends.y else -1.0
+	var spot = Vector3(p.position.x, p.position.y + 0.05, p.position.z + LIGHT_GAP * side)
+	_tp(p.get_parent().to_global(spot), 180.0 if side > 0.0 else 0.0)
+
+
+func _stand_at_row() -> void:
+	## This function moves our player into the aisle by the row of the passenger we lead
+	var escort = current_scene.get_node("Airport/Plane/PassengerEscort")
+	var p = escort._passenger_at(escort._led_by(root.multiplayer.get_unique_id()))
+	# Guard case for leading nobody
+	if p == null:
+		return
+	var row = p.row_spot()
+	_tp(p.get_parent().to_global(Vector3(row.x, row.y + 0.05, row.z)), 0.0)
+
+
 func _cargo() -> Node:
 	## This function gives the cargo manager once the airport is loaded (or null)
 	if current_scene == null:
@@ -268,10 +311,27 @@ func _state() -> Dictionary:
 	var kit = current_scene.get_node_or_null("Airport/Plane/Toolkit")
 	if kit != null:
 		s["toolkit"] = kit.holder_id
+	# who is out of their seat and who leads them, and who sits
+	var escort = current_scene.get_node_or_null("Airport/Plane/PassengerEscort")
+	if escort != null:
+		s["out"] = {}
+		for seat_name in escort.out:
+			var p = escort._passenger_at(seat_name)
+			s["out"][str(seat_name)] = {
+				"leader": escort.out[seat_name].leader,
+				"pos": _vec(p.position) if p != null else [0, 0, 0],
+				"wandering": p != null and p.is_wandering(),
+				"knocked": escort.out[seat_name].knocked,
+			}
+		s["seated"] = []
+		for p in escort.passengers.passengers:
+			if p.state == Passenger.State.SEATED:
+				s["seated"].append(str(p.seat.name))
 	var me = _me()
 	if me != null:
 		s["prompt"] = me.get_node("Interactor").prompt # the E hint our screen shows
 		s["speed"] = me.speed_mul
+		s["held_item"] = me.held_item
 	return s
 
 

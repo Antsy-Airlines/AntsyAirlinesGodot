@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Turbulence in the real airport without a network: the altitude control on the cockpit console, shaking the
 ## camera, draining Integrity and lowering the rating while it lasts, climbing out of it at the control, the climb
-## pausing when the pilot walks off, and the director starting it.
+## pausing when the pilot walks off, throwing passengers out of their seats, and the director starting it.
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
@@ -142,6 +142,35 @@ func test_walking_off_pauses_the_climb_and_keeps_the_progress() -> void:
 	assert_int(_rough.pilot_id).is_equal(0)
 	assert_bool(_rough.active).is_true()
 	assert_float(_rough.progress).is_greater(0.1)
+
+
+# ---------------- throwing passengers out ----------------
+
+func test_rough_air_throws_one_passenger_out_early_in_the_flight() -> void:
+	var escort = _plane.get_node("PassengerEscort")
+	_plane.get_node("Passengers").seat_everyone()
+	assert_int(_rough.knock_count()).is_equal(_rough.knock_early)
+	_rough.start()
+	assert_int(escort.out.size()).is_equal(1)
+	for seat_name in escort.out:
+		assert_bool(escort.out[seat_name].knocked).is_true()
+
+
+func test_later_in_the_flight_it_throws_out_more() -> void:
+	var escort = _plane.get_node("PassengerEscort")
+	var director = _world.airport.get_node("ChallengeDirector")
+	_plane.get_node("Passengers").seat_everyone()
+	director.time_flying = director.ramp_time * _rough.LATE_FROM
+	assert_int(_rough.knock_count()).is_equal(_rough.knock_late)
+	_rough.start()
+	assert_int(escort.out.size()).is_equal(_rough.knock_late)
+
+
+func test_nobody_seated_means_nobody_thrown_out() -> void:
+	# at the start nobody has boarded yet
+	var escort = _plane.get_node("PassengerEscort")
+	assert_bool(_rough.start()).is_true()
+	assert_int(escort.out.size()).is_equal(0)
 
 
 # ---------------- for the director ----------------

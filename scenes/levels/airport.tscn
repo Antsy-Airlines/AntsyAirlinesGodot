@@ -59,6 +59,7 @@
 [ext_resource type="Script" path="res://scripts/gameplay/turbulence.gd" id="57_turbulence"]
 [ext_resource type="Script" path="res://scripts/gameplay/challenge_director.gd" id="58_director"]
 [ext_resource type="Script" path="res://scripts/gameplay/loading_timer.gd" id="59_loading_timer"]
+[ext_resource type="Script" path="res://scripts/gameplay/passenger_escort.gd" id="60_escort"]
 [ext_resource type="Script" path="res://scripts/gameplay/flight_results.gd" id="60_flight_results"]
 [ext_resource type="PackedScene" path="res://scenes/ui/results_screen.tscn" id="61_results_screen"]
 
@@ -532,11 +533,20 @@ script = ExtResource("55_electrical_box")
 toolkit = NodePath("../Toolkit")
 integrity = NodePath("../../Integrity")
 
-[node name="Turbulence" type="Node3D" parent="Plane" unique_id=1166477785 node_paths=PackedStringArray("integrity", "rating")]
+[node name="Turbulence" type="Node3D" parent="Plane" unique_id=1166477785 node_paths=PackedStringArray("integrity", "rating", "escort", "director")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0.12, 12.5)
 script = ExtResource("57_turbulence")
 integrity = NodePath("../../Integrity")
 rating = NodePath("../../PassengerRating")
+escort = NodePath("../PassengerEscort")
+director = NodePath("../../ChallengeDirector")
+
+[node name="PassengerEscort" type="Node3D" parent="Plane" unique_id=1166477788 node_paths=PackedStringArray("passengers", "integrity", "rating", "cargo")]
+script = ExtResource("60_escort")
+passengers = NodePath("../Passengers")
+integrity = NodePath("../../Integrity")
+rating = NodePath("../../PassengerRating")
+cargo = NodePath("../../Cargo")
 
 [node name="RunwayStart" type="Marker3D" parent="." unique_id=1166477750]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 130, 3.4275, 250)
@@ -577,8 +587,8 @@ takeoff = NodePath("../Takeoff")
 script = ExtResource("58_director")
 takeoff = NodePath("../Takeoff")
 integrity = NodePath("../Integrity")
-challenges = [NodePath("../Plane/FoodService"), NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox"), NodePath("../Plane/Turbulence")]
-weights = Array[float]([3.0, 1.0, 1.0, 1.0])
+challenges = [NodePath("../Plane/FoodService"), NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox"), NodePath("../Plane/Turbulence"), NodePath("../Plane/PassengerEscort")]
+weights = Array[float]([3.0, 1.0, 1.0, 1.0, 1.0])
 
 [node name="LoadingTimer" type="Node" parent="." unique_id=1166477787 node_paths=PackedStringArray("plane", "takeoff")]
 script = ExtResource("59_loading_timer")
