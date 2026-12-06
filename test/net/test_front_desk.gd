@@ -86,6 +86,38 @@ func test_a_full_lobby_is_refused_at_the_front_desk() -> void:
 	assert_str(e.failed).is_equal("This lobby is full.")
 
 
+func test_a_room_writes_its_own_log() -> void:
+	await _start_desk()
+	var a = await _create("a")
+
+	# the room's lines go to room_<code>.log, not into the shared godot.log
+	var path = LobbyDirectory.room_log_path(a.found)
+	var text = ""
+	for attempt in 30:
+		text = FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+		if text.contains("joined as"):
+			break
+		await await_millis(100)
+	assert_str(text).contains("[room %s] waiting for players" % a.found)
+	assert_str(text).contains("joined as a")
+	assert_str(_read_log("desk")).contains("log in " + path)
+	DirAccess.remove_absolute(path)
+
+
+func test_the_desk_says_why_it_closed_a_room() -> void:
+	await _start_desk()
+	var a = await _create("a")
+
+	# waiting for the room to report its player to the desk, then its process dies under them
+	await await_millis(int(HighLevelNetworkHandler.STATUS_TIME * 1000) + 1000)
+	for pid in _desk_room_pids():
+		OS.kill(pid)
+	var said = await _wait_log("desk", "room %s closed: its process ended" % a.found, DESK_WAIT)
+	assert_bool(said).override_failure_message("desk log:\n" + _read_log("desk")).is_true()
+	assert_str(_read_log("desk")).contains("(1 player(s) in it)")
+	DirAccess.remove_absolute(LobbyDirectory.room_log_path(a.found))
+
+
 func test_no_front_desk_running() -> void:
 	# nobody listens on the desk port, so asking gives up after a few seconds
 	await _start_bot("a")
