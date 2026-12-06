@@ -35,6 +35,8 @@ func _process(_delta: float) -> void:
 	if loading_timer == null:
 		return
 
+	# once the plane leaves, the crate count means nothing anymore: just what the cargo is worth
+	_counter.visible = loading_timer.running()
 	_clock.visible = loading_timer.running()
 	_clock.text = "Takeoff in " + LoadingTimer.clock(loading_timer.time_left)
 	_clock.add_theme_color_override("font_color", HURRY_COLOR if loading_timer.time_left <= HURRY_TIME else CLOCK_COLOR)

@@ -24,7 +24,10 @@ const MIN_PLAYERS: int = 1 # players needed before the host can start (1 so the 
 const EMPTY_TIMEOUT: float = 60.0 # seconds a room can stay empty before it shuts down
 const GAME_VERSION: int = 1 # raise this when servers and players must update together
 const STATUS_TIME: float = 2.0 # seconds between a room's ALIVE reports to the front desk
-const FREEZE_NOTE: float = 3.0 # seconds: a room logs any frame this long (the front desk stops rooms silent for 10 s)
+const DROP_AFTER_MIN: int = 20000 # ms a quiet connection is always kept (ENet's default 5 s drops players whose game froze
+										# for a moment: a window being dragged on Windows, a slow first load, a laptop hitch)
+const DROP_AFTER_MAX: int = 40000 # ms after which a quiet connection is dropped for sure
+const FREEZE_NOTE: float = 3.0 # seconds: a room logs any frame this long (the front desk stops rooms silent for 25 s)
 
 var peer: ENetMultiplayerPeer
 var username: String = "" # name typed on the title screen
@@ -195,6 +198,19 @@ func leave_lobby() -> void:
 
 func _on_peer_connected(id: int) -> void:
 	print("[server] peer %d connected" % id)
+	_be_patient(id)
+
+
+func _be_patient(id: int) -> void:
+	## This function keeps the connection to a peer through a freeze of up to DROP_AFTER_MIN, instead of 5 s
+	# id: the peer (1 is the server)
+	var enet = multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	# Guard case for a test or tool that isn't on ENet
+	if enet == null:
+		return
+	var link = enet.get_peer(id)
+	if link != null:
+		link.set_timeout(0, DROP_AFTER_MIN, DROP_AFTER_MAX)
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -216,6 +232,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _on_connected_to_server() -> void:
 	print("[client] connected, my id is %d" % multiplayer.get_unique_id())
+	_be_patient(1)
 	_request_join.rpc_id(1, username) # asking the server to let us in with our name
 
 

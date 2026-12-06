@@ -62,6 +62,8 @@
 [ext_resource type="Script" path="res://scripts/gameplay/passenger_escort.gd" id="60_escort"]
 [ext_resource type="Script" path="res://scripts/gameplay/flight_results.gd" id="60_flight_results"]
 [ext_resource type="PackedScene" path="res://scenes/ui/results_screen.tscn" id="61_results_screen"]
+[ext_resource type="Script" uid="uid://cfi6u6xjn0fbv" path="res://scripts/ui/alert_hud.gd" id="62_alert_hud"]
+[ext_resource type="Script" path="res://scripts/ui/hint_hud.gd" id="63_hint_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -604,3 +606,16 @@ integrity = NodePath("../Integrity")
 fixables = [NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox")]
 
 [node name="ResultsScreen" parent="FlightResults" unique_id=1166477789 instance=ExtResource("61_results_screen")]
+
+[node name="AlertHud" type="CanvasLayer" parent="." unique_id=1166477790 node_paths=PackedStringArray("takeoff", "door", "box", "turbulence", "food", "escort")]
+script = ExtResource("62_alert_hud")
+takeoff = NodePath("../Takeoff")
+door = NodePath("../Plane/EmergencyDoor")
+box = NodePath("../Plane/ElectricalBox")
+turbulence = NodePath("../Plane/Turbulence")
+food = NodePath("../Plane/FoodService")
+escort = NodePath("../Plane/PassengerEscort")
+
+[node name="HintHud" type="CanvasLayer" parent="." unique_id=1166477791 node_paths=PackedStringArray("takeoff")]
+script = ExtResource("63_hint_hud")
+takeoff = NodePath("../Takeoff")

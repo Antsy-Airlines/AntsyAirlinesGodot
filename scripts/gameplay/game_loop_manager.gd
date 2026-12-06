@@ -242,9 +242,12 @@ func _request_state() -> void:
 	if not multiplayer.is_server():
 		return
 	var state_to_send: int = phase
+	var round_to_send: int = round_number
+	# the game started but the server hasn't bound the new airport yet: it is about to be the next round
 	if state_to_send == Phase.LOBBY and HighLevelNetworkHandler.is_started:
 		state_to_send = Phase.LOADING
-	_send_state.rpc_id(multiplayer.get_remote_sender_id(), state_to_send, maxi(round_number, 1))
+		round_to_send += 1
+	_send_state.rpc_id(multiplayer.get_remote_sender_id(), state_to_send, maxi(round_to_send, 1))
 
 
 @rpc("authority", "call_remote", "reliable")
