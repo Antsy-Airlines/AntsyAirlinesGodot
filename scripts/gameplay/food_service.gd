@@ -8,6 +8,7 @@ extends Interactable
 ## This node sits under the plane with no offset, like the passengers.
 
 signal request_closed(served: bool, time_left: float, time_limit: float) # server: a request was served or ran out
+signal request_served(id: int) # server: a player handed a passenger what they asked for (for the crew stats)
 
 # Declaring Default/Const variables
 const ITEMS: Array[String] = ["food", "water"]
@@ -106,6 +107,7 @@ func interact(id: int) -> void:
 		return
 
 	_set_held.rpc(id, "")
+	request_served.emit(id)
 	_finish(p.seat.name, true)
 
 

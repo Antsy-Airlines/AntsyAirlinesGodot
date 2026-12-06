@@ -5,6 +5,7 @@ signal player_left(id: int) # server: a player with a name left
 signal lobby_joined(code: String) # client: the server let us in, code is the lobby code ("" if none)
 signal room_state_changed(host: int, count: int, started: bool) # client: host, player count or start changed
 signal game_started # everyone: the host started the game, time to load the airport
+signal game_ended # everyone: the flight is over, time to go back to the waiting room
 
 const PORT: int = 42069
 ## Fallback used when no --host arg and no ANTSY_HOST env var is present.
@@ -323,6 +324,24 @@ func _start_game() -> void:
 	## This function runs on everyone (server too) when the game starts
 	is_started = true
 	game_started.emit()
+
+
+func end_game() -> void:
+	## This function sends the whole crew back to the waiting room after a flight, so the host can start again (server only)
+	# Guard case for clients, or a game that isn't running
+	if not multiplayer.is_server() or not is_started:
+		return
+
+	print("[room %s] flight over, back to the lobby" % room_code)
+	_end_game.rpc()
+	_send_room_state()
+
+
+@rpc("authority", "call_local", "reliable")
+func _end_game() -> void:
+	## This function runs on everyone (server too) when the crew goes back to the waiting room
+	is_started = false
+	game_ended.emit()
 
 
 @rpc("authority", "call_remote", "reliable")

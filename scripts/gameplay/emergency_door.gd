@@ -6,6 +6,8 @@ extends Interactable
 ## The server keeps the countdown and decides who is pushing; every computer shows the result.
 ## This node sits under the plane with no offset, like the food service.
 
+signal fixed(ids: Array, seconds: float) # server: these players shut the door after it was open this long
+
 # Declaring Default/Const variables
 const PUSH_SLACK := 0.75 # extra metres a pusher can drift before they stop pushing
 const WARNING_COLOR := Color(1.0, 0.3, 0.25) # the countdown over the door
@@ -22,6 +24,7 @@ const WARNING_COLOR := Color(1.0, 0.3, 0.25) # the countdown over the door
 var active: bool = false # true while the door is burst open, on every computer
 var time_left: float = 0.0 # seconds until the next big hit, on every computer
 var pushers: Array[int] = [] # peer ids pushing the door, on every computer
+var open_for: float = 0.0 # server: seconds the door has been open this time (the countdown restarts, this doesn't)
 var _warning: Label3D # the countdown over the door
 
 
@@ -88,6 +91,7 @@ func interact(id: int) -> void:
 		now.append(id)
 
 	if now.size() >= 2:
+		fixed.emit(now, open_for)
 		shut()
 	else:
 		_set_pushers.rpc(now)
@@ -119,6 +123,7 @@ func burst_open() -> void:
 	# Guard case for a door already open
 	if active:
 		return
+	open_for = 0.0
 	door.set_open(true)
 	_open.rpc(time_limit)
 
@@ -133,6 +138,7 @@ func _hold_open(delta: float) -> void:
 	## This function drains integrity while the door is open, lets go of pushers who walked off,
 	## and takes the big hit when the countdown runs out (server only)
 	# delta: seconds since the last frame
+	open_for += delta
 	if integrity != null:
 		integrity.damage(drain_per_sec * delta)
 
