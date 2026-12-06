@@ -16,6 +16,7 @@ func test_every_phase_has_a_readable_name() -> void:
 	assert_str(GameLoopManager.phase_name(GameLoopManager.Phase.FLYING)).is_equal("FLYING")
 	assert_str(GameLoopManager.phase_name(GameLoopManager.Phase.LANDING)).is_equal("LANDING")
 	assert_str(GameLoopManager.phase_name(GameLoopManager.Phase.GAME_OVER)).is_equal("GAME_OVER")
+	assert_str(GameLoopManager.phase_name(GameLoopManager.Phase.RESULTS)).is_equal("RESULTS")
 
 
 func test_phase_changed_emits_once_per_change() -> void:

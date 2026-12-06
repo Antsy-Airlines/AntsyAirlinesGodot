@@ -401,8 +401,14 @@ func _knocked() -> Passenger:
 	## This function knocks one passenger out of their seat and waits until they landed in the aisle
 	var seats = _escort.knock_out(1)
 	assert_int(seats.size()).is_equal(1)
-	await await_millis(UP_TIME + int(EscortScript.THROW_MAX / Passenger.WALK_SPEED * 1000) + 300)
-	return _passenger(seats[0])
+	await await_millis(UP_TIME)
+	# waiting until they have stopped walking (a slow machine takes longer than the walk itself)
+	var p = _passenger(seats[0])
+	var waited = 0
+	while (not p.is_wandering() or not p._path.is_empty()) and waited < 5000:
+		await await_millis(50)
+		waited += 50
+	return p
 
 
 func test_knock_out_throws_passengers_out_with_a_line() -> void:
@@ -437,10 +443,12 @@ func test_knock_out_does_not_care_about_max_out() -> void:
 func test_knocked_passengers_land_in_the_aisle_a_few_rows_away_and_stay() -> void:
 	var p = await _knocked()
 	var ends = _escort._aisle_ends()
-	assert_float(p.position.x).is_equal_approx(_boarding.aisle_x, 0.01)
-	assert_float(p.position.z).is_between(ends.x, ends.y)
+	# they stop anywhere within ARRIVE_DIST of their spot, depending on how the frames fall
+	var near = Passenger.ARRIVE_DIST + 0.001
+	assert_float(p.position.x).is_equal_approx(_boarding.aisle_x, near)
+	assert_float(p.position.z).is_between(ends.x - near, ends.y + near)
 	var from_row = absf(p.position.z - p.row_spot().z)
-	assert_float(from_row).is_between(EscortScript.THROW_MIN - 0.01, EscortScript.THROW_MAX + 0.01)
+	assert_float(from_row).is_between(EscortScript.THROW_MIN - near, EscortScript.THROW_MAX + near)
 	assert_bool(p.warning.visible).is_true()
 
 	# dazed: no more walking

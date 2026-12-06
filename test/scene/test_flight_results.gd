@@ -131,24 +131,43 @@ func test_a_crash_shows_the_results_and_pays_nothing() -> void:
 	_world.add_player(1, Vector3.ZERO)
 	_load_crate(1, "Crate1")
 	_world.airport.get_node("Integrity").damage(200.0)
+	_results.finish_flight(false)
 	assert_bool(_results.results.landed).is_false()
 	assert_int(_results.results.payout).is_equal(0)
 
 
-func test_lands_after_the_flight_time() -> void:
-	var takeoff = _world.airport.get_node("Takeoff")
-	_results.flight_time = 0.1
-	await await_millis(200)
-	assert_bool(_results.results.is_empty()).is_true() # still parked
+func test_a_crash_alone_does_not_show_the_results() -> void:
+	# the game loop decides when the flight ends and when the results show, not the integrity
+	_world.airport.get_node("Integrity").damage(200.0)
+	assert_bool(_results.final.is_empty()).is_true()
+	assert_bool(_results.results.is_empty()).is_true()
 
-	takeoff.phase = takeoff.Phase.FLYING
-	await await_millis(300)
+
+func test_ending_freezes_the_numbers_until_they_show() -> void:
+	_world.add_player(1, Vector3.ZERO)
+	_load_crate(1, "Crate1")
+	_results.end_flight(true)
+	assert_bool(_results.results.is_empty()).is_true() # frozen, but not on screen yet
+	assert_bool(_screen.visible).is_false()
+
+	# damage during the landing cinematic doesn't count
+	_world.airport.get_node("Integrity").damage(30.0)
+	_results.show_results()
 	assert_bool(_results.results.landed).is_true()
+	assert_int(_results.results.damage_cost).is_equal(0)
+	assert_int(_results.results.payout).is_equal(_results.final.payout)
+	assert_bool(_screen.visible).is_true()
+
+
+func test_nothing_to_show_before_the_flight_ends() -> void:
+	_results.show_results()
+	assert_bool(_results.results.is_empty()).is_true()
 
 
 func test_the_flight_only_ends_once() -> void:
 	_world.add_player(1, Vector3.ZERO)
 	_results.finish_flight(true)
+	_results.finish_flight(false)
 	_world.airport.get_node("Integrity").damage(200.0)
 	assert_bool(_results.results.landed).is_true()
 
@@ -215,6 +234,7 @@ func test_landed_screen() -> void:
 func test_crashed_screen_strikes_the_values_through() -> void:
 	_world.add_player(1, Vector3.ZERO)
 	_world.airport.get_node("Integrity").damage(200.0)
+	_results.finish_flight(false)
 	assert_str(_screen.get_node("%Header").text).is_equal("CRASHED")
 	assert_str(_screen.get_node("%CargoValue").text).is_equal("[right][s]$0[/s][/right]")
 	assert_str(_screen.get_node("%PayoutValue").text).is_equal("$0")

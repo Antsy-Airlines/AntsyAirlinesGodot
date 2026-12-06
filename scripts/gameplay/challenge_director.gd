@@ -22,6 +22,7 @@ const MIN_GAP := 2.0 # seconds to wait before trying again when nothing could st
 # Declaring tracking variables
 var time_flying: float = 0.0 # seconds the plane has been flying
 var _next_in: float = 0.0 # seconds until the next challenge
+var stopped: bool = false # true once the flight is over (landed or crashed): no more challenges
 
 
 # Called when the node enters the scene tree for the first time.
@@ -34,7 +35,7 @@ func _process(delta: float) -> void:
 	# Guard case for clients, the plane not flying, or a plane already down
 	if not multiplayer.is_server() or takeoff == null or takeoff.phase != takeoff.Phase.FLYING:
 		return
-	if integrity != null and integrity.has_crashed:
+	if stopped or (integrity != null and integrity.has_crashed):
 		return
 
 	time_flying += delta
@@ -44,6 +45,11 @@ func _process(delta: float) -> void:
 
 	# trying to start one; if nothing could, trying again soon instead of waiting a whole gap
 	_next_in = gap_at(time_flying) if start_one() else MIN_GAP
+
+
+func stop() -> void:
+	## This function stops new challenges for good, once the flight is over (the game loop calls it)
+	stopped = true
 
 
 func difficulty(flying: float) -> float:
