@@ -1,269 +1,820 @@
 # Antsy Airlines
 
-**ECS 179: Gameplay Programming · Fall 2026 · UC Davis**  
-**Engine:** Godot 4.7.2 · **Genre:** cooperative multiplayer, time management and flight-crew simulation · **Intended players:** 2–4
+**ECS 179: Gameplay Programming — Fall 2026, UC Davis**  
+**Engine:** Godot 4.7.2  
+**Genre:** Cooperative multiplayer / time-management / flight-crew simulation  
+**Players:** Designed for 2–4
 
-> Your crew has one job: get the plane there in one piece.
+## Summary
 
-Antsy Airlines is a cooperative game about running a small cargo-and-passenger flight. The players are crew members, not traditional flight-simulator pilots. They load cargo at an airport, board the aircraft, take off, and split up to handle passenger requests and emergencies. The pressure comes from deciding what to fix first: every missed task can cost passenger satisfaction or damage the plane.
+*Your crew has one job: get the plane there in one piece.*
 
-This README provides the gameplay guide, technical architecture, team contributions, testing evidence and individual competency documentation for the ECS 179 final project.
+Antsy Airlines is a cooperative multiplayer game in which a small flight crew works together to move cargo, prepare an aircraft, and keep passengers safe and satisfied during a flight. Players begin at an airport, carry crates into the plane, take off, and respond to increasingly frequent in-flight problems. Food and water requests affect the passenger rating, while unresolved emergencies—including a damaged electrical box, an open emergency door, and turbulence—put the flight at risk. Success depends on dividing work, communicating, and deciding which problems need attention first. The flight ends in a landing or crash, with crew performance reflected in the results and payout system.
 
-## Contents
+## Project Resources
 
-1. [Game and submission links](#1-game-and-submission-links)
-2. [How to play](#2-how-to-play)
-3. [Implemented systems and release status](#3-implemented-systems-and-release-status)
-4. [Technical approach](#4-technical-approach)
-5. [Team roles and evidence](#5-team-roles-and-evidence)
-6. [Pranav Kapoor: four competency claims](#6-pranav-kapoor--individual-competency-claims-4-of-4)
-7. [Other team members: competency evidence](#7-other-team-members-competency-evidence)
-8. [Testing evidence](#8-testing-evidence)
-9. [Development record and credits](#9-development-record-and-credits)
-
-## 1. Game and submission links
-
-| Resource | Link / status |
+| Resource | Location |
 | --- | --- |
-| Project repository | [Antsy-Airlines/AntsyAirlinesGodot](https://github.com/Antsy-Airlines/AntsyAirlinesGodot) |
-| **Web-playable game** | **[TEAM TO ADD]** Verified public itch.io URL, with working multiplayer instructions |
-| Gameplay trailer | **[TEAM TO ADD]** Video link **and** confirmation that the source video was submitted to the course's `Trailers` location |
-| Press kit | **[TEAM TO ADD]** Public link to game summary, screenshots, logo/cover, credits and contacts |
-| Initial plan | [Antsy Airlines: Initial Plan](docs/initial-plan.pdf) |
-| Progress report(s) | **[TEAM TO ADD]** Actual progress-report link(s) in the course project-group listing |
-| Festival slideshow | [FestivalSlideshow2026](https://docs.google.com/presentation/d/18DdqWpRDYOYHGNDdb1UIt9uS6s0xNsXP4nWcZs8rlfA/edit) — **[TEAM TO ADD OUR 1–2 SLIDES]** |
-| Team listing | **[TEAM TO VERIFY]** Repository, initial-plan and progress-report links in `Gameplay Programming Project Groups` |
+| Source repository | [Antsy-Airlines/AntsyAirlinesGodot](https://github.com/Antsy-Airlines/AntsyAirlinesGodot) |
+| Web-playable version (itch.io) | **[TO BE FILLED BY TEAM: public URL and instructions for starting multiplayer in a browser]** |
+| Gameplay trailer | **[TO BE FILLED BY TEAM: trailer link and confirmation that the source video file was submitted to the course `Trailers` location]** |
+| Press kit | **[TO BE FILLED BY TEAM: public press-kit URL]** |
+| Project proposal / initial plan | [Initial plan](docs/initial-plan.pdf) |
+| Progress reports | **[TO BE FILLED BY TEAM: links to submitted progress reports]** |
+| Festival slides | [FestivalSlideshow2026](https://docs.google.com/presentation/d/18DdqWpRDYOYHGNDdb1UIt9uS6s0xNsXP4nWcZs8rlfA/edit) — **[TO BE FILLED BY TEAM: link to Antsy Airlines' 1–2 slides]** |
+| Course project-group listing | **[TO BE FILLED BY TEAM: verify that the repository, initial plan, and progress reports are linked]** |
 
-### Run locally in Godot
+## Gameplay Explanation
 
-Open `project.godot` in **Godot 4.7.2**, wait for assets to import, and use the main scene `res://scenes/ui/title_screen.tscn`. To test locally, start the front-desk server in a terminal from the repository root:
+### Starting a game
+
+Open the game and enter a username. One player selects **Create Lobby** and shares the room code; the other players use the code to join. The host then starts the game. The intended experience is a two- to four-person crew because some cargo and emergency tasks require more than one person.
+
+### Controls
+
+| Action | Control |
+| --- | --- |
+| Move / look around | W, A, S, D / mouse |
+| Sprint while hands are free | Shift |
+| Jump or leave a seat | Space |
+| Interact with crates, doors, seats, passengers, and the cockpit | E, according to the on-screen prompt |
+| Pick up or return food and water at the galley | Q |
+| Switch camera view | V |
+| Lobby / pause menu | Esc |
+| Escort an out-of-seat passenger | Hold left mouse button near the passenger, where the escort feature is available (see [PR #45](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/45)) |
+
+### How a round works
+
+1. **Form a crew.** Create or join a code-based lobby, then have the host start the flight.
+2. **Load cargo.** Move crates from the airport staging area into the aircraft. The cargo set includes six regular crates and two heavy crates that require two players. The loading timer starts at four minutes; takeoff can proceed with whatever cargo has been loaded when the timer expires. Cargo contributes to the final payout.
+3. **Take off.** Use the cockpit controls to depart. The camera presentation introduces the cargo objective and the aircraft's departure before the normal in-flight view resumes.
+4. **Respond to passengers.** Take food or water from the galley with **Q** and deliver the requested item with **E**. Missed requests lower the passenger rating.
+5. **Handle flight emergencies.** Check the Integrity meter. Repair electrical failures using the toolkit, close an emergency door with two players, and use the cockpit altitude control when turbulence occurs. The challenge director schedules problems more often as the flight continues.
+6. **Finish the flight.** The results system calculates cargo value, passenger-rating effects, bonuses for fast repairs, and deductions for damage. A crash has no payout. The **Back to Lobby** ready-up system lets the crew return to the waiting room after the results.
+
+The separate [game-loop and cinematic branch, PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30), also implements landing/crash camera presentations and another round-reset path. Its end-of-round behavior is not the same as the results/payout implementation merged in [PR #43](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/43). The two are described separately here rather than presented as a verified combined sequence.
+
+### Recommended crew strategy
+
+Split up before the loading countdown begins. Use two players for heavy crates and the two-person emergency door, and leave another player available for food or water requests. During the flight, respond to Integrity-draining problems quickly; a good passenger rating cannot compensate for a crash. Watch the HUD and communicate when leaving the galley, the toolkit, or the cockpit to someone else.
+
+### Running the Godot project locally
+
+Open `project.godot` in **Godot 4.7.2** and allow the assets to import. The main menu scene is `res://scenes/ui/title_screen.tscn`. From the repository root, launch the front-desk server:
 
 ```bat
 godot --headless --path . -- --server
 ```
 
-Then launch two game clients in separate windows:
+Launch two clients in separate windows:
 
 ```bat
 godot --path .
 ```
 
-Enter a username, use **Create Lobby** on one client, join with that code on the other, and have the host start. Use the absolute Godot executable path if `godot` is not in `PATH`. The local front desk defaults to UDP port `42069` and allocates room ports; remote players require correct server addresses, port access, and a compatible deployment.
+Create a room in one client, join with its code in the other, and start from the host. If `godot` is not available on the command line, use the full path to the Godot executable. The local front desk uses UDP port `42069` and allocates room ports. A remote or browser-based multiplayer build requires compatible hosting and networking; the repository's current export presets do not establish a working Web build by themselves.
 
-**Web build boundary:** The existing network implementation uses ENet/UDP, and the repository's `export_presets.cfg` currently lists Linux and macOS, not a verified Web export. A working browser-based itch.io multiplayer release has **not** been established by these source files alone. The team must solve or obtain guidance on this requirement rather than treating a desktop export as a web-playable game.
+# External Code, Ideas, and Structure
 
-## 2. How to play
+This section identifies software, assets, outside guidance, and assisted work used in the project. The listed dependencies and author credits must remain separate from original team contributions.
 
-### Controls
-
-| Action | Input |
-| --- | --- |
-| Walk and look | W / A / S / D and mouse |
-| Sprint with empty hands | Shift |
-| Jump / leave a seat | Space |
-| General interactions: cargo, seats, doors, cockpit and passenger handoff | E, as shown by the on-screen prompt |
-| Take or return food/water at the galley | Q (after the Passenger Rating / galley input update) |
-| Switch camera perspective | V |
-| Lobby / pause menu | Esc |
-| Lead an out-of-seat passenger | Hold left mouse button **after passenger-escort PR #45 reaches `main`** |
-| Debug-only landing / Game Over in the unmerged game-loop branch | F8 / F9, host during flight |
-
-Follow the game's interaction prompts; challenge actions may require holding an input or cooperating with another player.
-
-### Gameplay walkthrough
-
-1. **Lobby:** One player creates a code-based room, friends join, and the host starts. The intended game is 2–4 players, although the code permits a solo host for development.
-2. **Airport loading:** Crew members find and load eight crates: six regular and two heavy crates that require cooperation. The merged loading timer starts at **four minutes** and can trigger takeoff with the cargo loaded so far. The HUD tracks the count and cargo value.
-3. **Takeoff:** A crew member uses the cockpit handle; the airplane transitions from runway roll and climb to the scrolling flight environment. The merged cutscene system has a live loading intro and takeoff camera presentation.
-4. **In flight:** Passengers ask for food or water; take the correct item from a galley counter with **Q** and deliver it with **E**. The aircraft also has an Integrity meter, electrical repair with a toolkit, an emergency door requiring two players, and turbulence controlled from the cockpit. The challenge director schedules tasks more frequently as flight time increases.
-5. **Outcome and results on current `main`:** Integrity reaching zero triggers a crash outcome. The merged results system computes a payout on a successful flight and provides a results screen and a **Back to Lobby** ready-up flow. It currently controls its own flight-ending timer. A crash pays nothing.
-6. **Additional cinematic/game-loop flow in PR #30:** This branch adds live landing/crash cinematics and a repeat-round reset while preserving the multiplayer room. **It is not yet reconciled with the merged results system.** Do not describe the combined ending as working until the team has integrated and tested it.
-
-An effective crew splits up: two players coordinate heavy cargo or the emergency door, while others handle the cockpit, galley and other repairs.
-
-## 3. Implemented systems and release status
-
-| System | Evidence | Status on December 6 |
+| External source or tool | How it was used | Source / license information |
 | --- | --- | --- |
-| Lobby codes, server-authoritative rooms, player spawns | [`scripts/network/`](scripts/network/), [PR #4](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/4) | Merged |
-| Airport and plane model, doors and seats | [`airport.tscn`](scenes/levels/airport.tscn), [`Plane.tscn`](scenes/Plane.tscn) | Merged |
-| Normal/heavy cargo and in-plane loading | [`cargo_manager.gd`](scripts/gameplay/cargo_manager.gd), [PR #11](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/11), [PR #20](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/20) | Merged |
-| Loading countdown, cargo value display | [`loading_timer.gd`](scripts/gameplay/loading_timer.gd), [PR #42](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/42) | Merged |
-| Takeoff, flight background and cloud transition | [`takeoff.gd`](scripts/gameplay/takeoff.gd), [`flight_loop.gd`](scripts/levels/flight_loop.gd), [PR #25](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/25) | Merged |
-| Passenger boarding, food/water requests, Passenger Rating | [`boarding.gd`](scripts/gameplay/boarding.gd), [`food_service.gd`](scripts/gameplay/food_service.gd), [`passenger_rating.gd`](scripts/gameplay/passenger_rating.gd), [PR #31](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/31) | Merged |
-| Integrity, two-player emergency door, toolkit repair | [`integrity.gd`](scripts/gameplay/integrity.gd), [`emergency_door.gd`](scripts/gameplay/emergency_door.gd), [`electrical_box.gd`](scripts/gameplay/electrical_box.gd), [PR #41](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/41) | Merged |
-| Challenge director and initial turbulence response | [`challenge_director.gd`](scripts/gameplay/challenge_director.gd), [`turbulence.gd`](scripts/gameplay/turbulence.gd), [PR #42](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/42) | Merged |
-| Final payout and return-to-lobby results UI | [`flight_results.gd`](scripts/gameplay/flight_results.gd), [`results_screen.tscn`](scenes/ui/results_screen.tscn), [PR #43](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/43) | **Merged December 6**; integrated multiplayer QA pending |
-| NPC escort / turbulence throwing passengers out of seats | [PR #45](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/45), [PR #46](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/46) | #46 merged into #45's feature branch; **#45 not yet in `main`** |
-| Reusable director and live loading/takeoff cinematics | [`cutscene_director.gd`](scripts/cutscenes/cutscene_director.gd), [`cutscene_runtime.gd`](scripts/cutscenes/cutscene_runtime.gd), [PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23) | Merged; intro/takeoff locally observed |
-| Live landing/crash presentations, second round, HUD suppression, environmental polish | [PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30) | **Open; now has integration conflicts against `main`**, automated checks passed on its branch; not yet end-to-end verified |
-| Lobby reliability diagnostics | [PR #44](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/44) | Open; room disconnections have been reported during local play |
+| **Godot Engine 4.7.2** | Game engine, 3D scenes, scripting, animation, input, networking, camera and UI systems | [Godot](https://godotengine.org/) — MIT license |
+| **GdUnit4** | Automated Godot unit, scene and network test suites in `test/` | [GdUnit4](https://github.com/MikeSchulze/gdUnit4) — check the dependency's included license and version |
+| **Airport and airplane/environment assets** | External airport, environment and aircraft resources used in gameplay scenes; the repo's [airport PR #5](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/5) refers to an *Airport Pack Total* asset | **[TO BE FILLED BY TEAM: each asset's creator, exact asset name, original URL, license and affected scene/folder]** |
+| **Additional models, textures, audio, fonts and effects** | External media where applicable | **[TO BE FILLED BY TEAM: per-asset author, source URL, license/permission and location in repository; list 'none' if a category was not used]** |
+| **Tutorials, reference implementations and technical guidance** | External conceptual or implementation references used by any team member | **[TO BE FILLED BY TEAM: source links and an explanation of what was adapted; state 'none' when applicable]** |
+| **Generative AI assistance** | Assisted portions of scene/script generation, installation helpers, test scaffolding and documentation drafts for Pranav's work | Disclosed specifically under each of Pranav's competency claims. **[OTHER TEAM MEMBERS TO FILL: describe their own material assistance and what they personally verified or changed.]** |
 
-## 4. Technical approach
+Game-specific design ideas, architecture, and existing team code must not be represented as independently implemented by a member who only integrated, reviewed, or tested them. The individual sections below distinguish those contributions.
 
-### Multiplayer rules and presentation
+# Team Member Contributions
 
-The game uses server-owned decisions for shared actions such as cargo carrying, passenger requests and challenge outcomes. Each player controls a local camera. This separation matters for cinematics: a cutscene should change the local view without moving a networked airplane or breaking another player's movement. The live takeoff runtime follows the existing takeoff phase and clock; it does not take over the server's takeoff physics.
+## Pranav Kapoor — GitHub: [@PranavKapoor123](https://github.com/PranavKapoor123)
 
-**Source:** [`interactor.gd`](scripts/interaction/interactor.gd), [`cutscene_runtime.gd`](scripts/cutscenes/cutscene_runtime.gd), [`takeoff.gd`](scripts/gameplay/takeoff.gd).
+### Main Role
 
-### Cinematic director
+**Level & World Designer.** My primary responsibility was preparing and evaluating the airport-to-airplane space from the player's perspective. I worked on an early walkable graybox of the airport and cabin, including the cargo staging area, rear airplane entry, passenger aisle, cockpit, galley and provisional spawn/interaction markers. The graybox was an isolated design prototype, not the production airport map. I also directed additional visual orientation work in the lobby and cargo area through a separate polish branch.
 
-`CutsceneDirector` supplies reusable camera shots, motion callbacks, captions and fades. It saves the previous active camera and mouse mode before playback and restores them afterward. The original cutscene preview also contains **landing and crash visual demonstrations**; those should not be confused with live server-authoritative landing or crash simulation. The later [game-loop branch](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30) connects local landing/crash presentations to its end-of-flight phase events.
+**Evidence:** [Graybox branch](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/tree/feature/pranav-level-graybox), [level-design notes](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-level-graybox/docs/level_design/README.md), [visual staging cues in PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30).
 
-**Source:** [`cutscene_director.gd`](scripts/cutscenes/cutscene_director.gd), [`cutscene_preview.tscn`](scenes/cutscenes/cutscene_preview.tscn), [cutscene documentation](docs/cutscenes/README.md).
+### Sub-Role
 
-### The remaining end-of-round integration
+**Gameplay Testing.** I evaluated traversal and the player-facing loading/takeoff presentation, observed gameplay prompts that remained visible over cinematics, and ran targeted game-loop and regression tests on a dedicated working branch. I treated passing automated checks as evidence for specific behavior, not as proof of untested network transitions or frame-rate stability.
 
-There are **two currently different ending policies**:
+**Evidence:** [Archived level QA checklist](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-level-graybox/docs/level_design/TEST_CHECKLIST.md), [game-loop test](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/test/unit/test_game_loop_manager.gd), [PR #30 CI](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/actions/runs/47216632990).
 
-- **PR #30** enters `LANDING` or `GAME_OVER`, plays a cinematic, and automatically restores a new airport/LOADING phase in the same room (initial flight duration: **150 seconds**).
-- **Merged PR #43** ends a flight with results, waits for ready-up or a **15-second** countdown, and returns the crew to the waiting lobby (initial flight duration: **600 seconds**).
+### Contributions outside of roles
 
-These must be reconciled before the final demo. The intended single sequence is **flight → landing/crash cinematic → results and payout → return to lobby → host starts next round**. Only one controller should decide when the flight ends and when the scene is replaced. The cinematic must not destroy the `FlightResults` node before its results are collected and shown. The precise behavior remains a team integration task, **not an already verified implementation**.
+I contributed to the reusable cinematic system in [merged PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23) and the server-phase game-loop and landing/crash cinematic work in [PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30). These features extended beyond the originally assigned level-design role. I also reviewed how cutscene camera ownership, HUD visibility, and end-of-flight transitions interact with the rest of the game.
 
-### Level and world design
+### Joint contributions
 
-An earlier [graybox branch](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/tree/feature/pranav-level-graybox) contains a walkable airport and airplane prototype with cargo-zone markers, spawn points, a cockpit, seating and a testing checklist. It was an isolated prototype rather than the source of the production airport scene on `main`. The later [polish scenes](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/tree/feature/pranav-game-loop/scenes/polish) add local-only lobby and loading-area guidance; they do not add networked obstacles or gameplay collisions.
+The flight and cargo systems, airplane model, networked rooms, passenger tasks and payout logic were developed by other members of the team. My cinematic and game-loop work depended on those interfaces. In particular, the live cutscene camera follows the existing takeoff state rather than moving the network-owned airplane, and the eventual ending flow must coordinate my separate game-loop branch with the results system implemented in [PR #43](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/43). My role was to specify, inspect and test my changes against those shared systems, not to claim their original implementation as mine.
 
-## 5. Team roles and evidence
+### Competency Claim #1: Versioning and Team Development — Mastered
 
-These main/sub-roles come from the [initial plan](docs/initial-plan.pdf). Evidence links identify code or PR contributions and are not substitutes for each teammate's own competency explanation.
+**GitHub Username:** [PranavKapoor123](https://github.com/PranavKapoor123)  
+**Relevant Game System(s):** Cutscene Director, gameplay phase management, lobby integration, Git branches/worktree and PR review.
 
-| Member | Original main role / sub-role | Selected evidence |
+#### Claim
+
+I am claiming **Mastered in Versioning and Team Development** for coordinating my cutscene and game-loop contributions around existing multiplayer systems, using isolated reviewable changes, and identifying a significant cross-branch integration risk before presenting the work as complete. The project involved several teammates modifying the same airport, lobby and gameplay states; keeping my changes separate from unrelated work was necessary to avoid destabilizing `main`.
+
+#### Technical Approach
+
+I split the work into two independent units. [PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23) contains the reusable cutscene components and live loading/takeoff presentation. The follow-on [PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30) contains the game-loop manager, lobby integration, landing/crash presentation, HUD changes and environmental guidance. I used a dedicated Git worktree for game-loop changes and checked the file scope before staging so that unrelated Godot-generated files were not committed by accident.
+
+The alternative would have been to change the shared lobby and airplane scenes together with the cinematics in one large patch. I kept the camera work separate because a cinematic should take control of a player's **local view**, not overwrite the state of the networked airplane or break other players' controls. Distinct PRs gave the team smaller changes to review and allowed the completed cutscene work to be merged without requiring an immediate acceptance of the more invasive round-reset code.
+
+#### Development and Iteration
+
+The first cutscene work was developed and merged independently as [PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23). I then worked in [PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30) to tie landing and Game Over camera presentations to explicit round phases and keep a room alive for a subsequent airport round.
+
+The team subsequently merged the separate payout and results design in [PR #43](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/43). Comparing the behaviors exposed a real dependency: my branch automatically resets the airport after an ending, while the team's `FlightResults` displays a payout and sends players back to the lobby after ready-up. Both cannot independently control the same flight ending. I kept this dependency visible as a coordination issue rather than assuming that two green PRs would automatically work together. PR #30 has not been described as merged or fully integrated.
+
+#### Testing and Evaluation
+
+The dedicated local validation run reported **3/3 game-loop tests, 19/19 cargo tests and 14/14 takeoff tests passing**, with no failures or orphan nodes and an overall exit code of zero. The [PR #30 GitHub Actions run](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/actions/runs/47216632990) also passed. This confirms that the tested branch retained the selected behavior under automated tests. It does not establish that the latest merged payout code and my game-loop branch complete a synchronized two-client success/crash/replay session. The latter was still unverified in the recorded evidence.
+
+#### Your Contribution
+
+I defined the feature boundaries, requested and reviewed scoped changes, installed the patches, ran the tests in Windows, checked the changed-file scope and assessed the integration dependency with the team's code. I used an AI assistant to produce substantial cutscene/game-loop scripts, installation helpers, tests and documentation drafts. My independent contribution was the scope definition, integration decisions, execution and interpretation of tests, and follow-up review; I am not claiming to have handwritten all of the generated GDScript. The underlying networking, cargo, takeoff and results systems were created by teammates.
+
+#### Supporting Evidence
+
+- [Merged PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23) — separate cinematic deliverable accepted into `main`.
+- [PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30) — scoped game-loop, presentation and polish implementation, with test summary and open integration status.
+- [`game_loop_manager.gd`](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/gameplay/game_loop_manager.gd) — phase and round-state management.
+- [Game-loop design and QA notes](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/tree/feature/pranav-game-loop/docs/game_loop) — branch scope, intended behavior and testing boundaries.
+- [Merged payout/results PR #43](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/43) — the competing end-of-flight implementation that requires coordination.
+- [Passing GitHub Actions checks](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/actions/runs/47216632990) — automated verification of the PR #30 branch.
+
+### Competency Claim #2: Design Context — Developed
+
+**GitHub Username:** [PranavKapoor123](https://github.com/PranavKapoor123)  
+**Relevant Game System(s):** Airport and airplane graybox, cargo staging, walkable cabin, player movement/collision, visual orientation.
+
+#### Claim
+
+I am claiming **Developed in Design Context** for applying the needs of a cooperative, time-pressured game to the spatial design of the airport and aircraft. Antsy Airlines is not a detailed flight simulator: the play space must tell several players where work is located and allow them to move between cargo, passenger and cockpit tasks. I treated walkability, field of view and readable routes as gameplay constraints rather than purely visual layout questions.
+
+#### Technical Approach
+
+I prepared a separate [airport and airplane graybox](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/tree/feature/pranav-level-graybox) containing a cargo staging area, rear plane entrance, passenger seats, aisle, galley, cockpit and placeholder spawn/interaction markers. The [scene notes](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-level-graybox/docs/level_design/README.md) document provisional dimensions, including a roughly **1.8-meter aisle**, and identify the difference between a visible marker and a fully implemented cargo interaction.
+
+I chose an isolated walk-through scene over immediately replacing the team's production lobby or airplane. The prototype let me examine movement and collision with the existing player scene before networked cargo and the final aircraft model had been integrated. Later, in [PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30), I directed additional **local-only** lobby and cargo-area visual cues. These were designed not to introduce networked collision or change the rules for carrying cargo.
+
+#### Development and Iteration
+
+The graybox began as a self-contained airport-to-cabin route with static placeholder crates and area markers. At that stage, the objective was to expose spatial issues such as blocked access, confusing entry points and narrow walkways. As the team's real airplane and cargo systems advanced, the graybox was retained as an early design artifact rather than presented as the source of the production environment. The follow-on visual treatment focused on identifying the waiting area and the cargo destination without replacing the team-authored map.
+
+The archived checklist distinguishes traversal checks from those requiring multiplayer or the final cargo code. That separation was important: a graybox marker did not mean a finished loading mechanic, and navigating the prototype alone did not prove the final plane would accommodate two active players in the same aisle.
+
+#### Testing and Evaluation
+
+I opened the local walk-through preview and confirmed that a player could get into the airplane. That is the observed traversal result I can support. The archived [level testing checklist](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-level-graybox/docs/level_design/TEST_CHECKLIST.md) still has other cases marked untested; I do not count them as passes. My Developed claim rests on identifying and applying real design constraints to a different practical problem—the route from the apron into a cooperative game space—while recognizing the difference between an early prototype and final gameplay validation.
+
+#### Your Contribution
+
+I provided the level-design requirements and spatial objectives, organized the isolated prototype, and reviewed the local traversal preview. An AI assistant generated parts of the graybox scenes and setup material. The finished airplane model, production airport assets, multiplayer player-spawning and complete cargo interactions are team contributions, not work I claim to have independently produced.
+
+#### Supporting Evidence
+
+- [Level graybox branch](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/tree/feature/pranav-level-graybox) — the isolated airport and airplane design artifact.
+- [Level-design rationale and scene interfaces](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-level-graybox/docs/level_design/README.md) — spatial constraints and limits of the prototype.
+- [Walk-through scene](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-level-graybox/scenes/levels/level_walkthrough_preview.tscn) — route used for local traversal inspection.
+- [QA checklist](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-level-graybox/docs/level_design/TEST_CHECKLIST.md) — planned tests and clearly unverified cases.
+- [Loading-area guidance in PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/polish/airport_loading_decor.gd) — later, non-colliding visual cues.
+- [Initial project plan](docs/initial-plan.pdf) — cooperative flight and role context.
+
+### Competency Claim #3: Interaction Design — Mastered
+
+**GitHub Username:** [PranavKapoor123](https://github.com/PranavKapoor123)  
+**Relevant Game System(s):** Cutscene Director, loading introduction, live takeoff camera, HUD visibility, cargo-direction cues.
+
+#### Claim
+
+I am claiming **Mastered in Interaction Design** for diagnosing a player-facing communication problem in the loading and takeoff sequence and directing a revised presentation that separates cinematic guidance from active gameplay interaction. The problem was not simply that the scene needed a better-looking camera. Players needed to understand the loading objective, and interaction HUD elements were competing with the camera and captions during a period when normal controls were temporarily unavailable.
+
+#### Technical Approach
+
+The merged [Cutscene Director](scripts/cutscenes/cutscene_director.gd) uses sequential camera shots, motion callbacks, fades and captions. It saves the previous active camera and mouse mode, then restores them after playback. The takeoff runtime follows the team's real departure clock instead of moving a second, independently simulated plane. This keeps the visual sequence local to the player and does not change shared airplane physics.
+
+I considered the difference between placing more instructions directly on the gameplay HUD and using separate **cinematic** and **interactive** phases. The revised [cutscene runtime in PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/cutscenes/cutscene_runtime.gd) reacts to cinematic start/finish events to hide and restore gameplay overlays. The [cargo guidance scene](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/polish/airport_loading_decor.gd) adds visible directional treatment without making new gameplay obstacles. The intended result is to introduce the task through camera movement and captions, then return interaction prompts only when the player can act.
+
+#### Development and Iteration
+
+The first step was the reusable director and a live loading/takeoff presentation in [PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23). During local inspection, I noticed that cargo counters and **"Press E"** prompts could remain over the cutscene, and that the waiting/loading spaces lacked enough orientation cues. I requested a focused correction on the separate game-loop/polish branch. The iteration added HUD suppression/restoration tied to the director's events and local decoration around the lobby and cargo staging zone, while leaving the team-authored cargo interactions unchanged.
+
+I also distinguished cinematic landing/crash visualization from the game-state decision that causes a landing or crash. A camera animation should give feedback about an outcome; it should not become a second controller of the shared networked airplane.
+
+#### Testing and Evaluation
+
+The observed starting problem was HUD clutter over the loading/takeoff presentation. I used that observation to justify moving from always-visible prompts toward event-driven visibility and task-oriented scene cues. The branch passed targeted game-loop/cargo/takeoff automated tests, supporting the absence of the tested regressions. These tests do not directly measure player comprehension. A complete, recorded two-client before/after presentation and camera-restoration test was not part of the evidence available when this claim was prepared; it is not presented as passed.
+
+#### Your Contribution
+
+I reviewed the live cinematic, identified the prompt overlap and weak spatial guidance, set the revision constraints, requested targeted UI/camera and environment adjustments, installed changes, and carried out preliminary testing. AI assistance generated substantial implementation code for cutscene/HUD handling and decorative scene nodes. I am claiming my diagnosis, design choices and verification work, not independent authorship of every generated GDScript function. The multiplayer plane and cargo systems belong to the team members who implemented them.
+
+#### Supporting Evidence
+
+- [Merged cutscene PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23) — the initial reusable cinematic and live takeoff presentation.
+- [`cutscene_director.gd`](scripts/cutscenes/cutscene_director.gd) — camera shots, fade and restoration logic.
+- [HUD and local-camera revision](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/cutscenes/cutscene_runtime.gd) — event-driven gameplay UI changes.
+- [Cargo-area signs and staging accents](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/polish/airport_loading_decor.gd) — visual orientation cues.
+- [Lobby presentation](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/polish/lobby_environment.gd) — local-only environment polish.
+- [PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30) — iterative changes following the observed UI problem.
+
+### Competency Claim #4: Evaluation and Iteration — Mastered
+
+**GitHub Username:** [PranavKapoor123](https://github.com/PranavKapoor123)  
+**Relevant Game System(s):** Cutscene and game-loop validation, regression tests, level walk-through, integration/QA notes.
+
+#### Claim
+
+I am claiming **Mastered in Evaluation and Iteration** for using observed gameplay problems to guide successive revisions and applying repeatable tests to decide what the changes actually established. I did not assume that a successful installer, a visually convincing preview or a green CI badge meant the complete multiplayer round had been verified.
+
+#### Technical Approach
+
+I separated the work into successive, inspectable stages: the initial cutscene implementation, the game-loop branch, a landing-cinematic change, and a HUD/environment polish revision. This made it easier to connect a reported problem to a specific modification. I used the existing GdUnit4 framework for targeted verification, including a [small game-loop unit suite](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/test/unit/test_game_loop_manager.gd) checking the initial phase, phase labels and signal behavior, followed by cargo and takeoff regression tests to check adjacent game systems.
+
+For a networked game, the result must be assessed at more than one level. A phase-state unit test can catch duplicate signals, and a cargo regression suite can catch a broken shared scene, but neither proves that two players remain synchronized through an entire flight. I treated automated behavior and manual gameplay experience as distinct kinds of evidence.
+
+#### Development and Iteration
+
+I first inspected the loading intro and departure presentation and observed the HUD overlap and weak orientation discussed in Claim #3. I also saw that visual landing/crash previews existed separately from the live game phases. The follow-on patches added the explicit game-loop, connected local cinematics to phase events, and revised HUD visibility and decorative guidance. The [game-loop QA documentation](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/tree/feature/pranav-game-loop/docs/game_loop) recorded the intended checks and boundaries of the changes.
+
+The team's later results/payout merge exposed another integration problem: the branch's round-reset behavior differs from the merged results system's return-to-lobby behavior. I did not silently count one system's passing tests as validation of the two combined systems. That distinction informed my evaluation of what was ready to merge and what still needed coordination.
+
+#### Testing and Evaluation
+
+In a recorded local Windows validation run, I obtained:
+
+| Test suite | Observed result | What it establishes |
 | --- | --- | --- |
-| **Pranav Kapoor** | Level & World Designer / Gameplay Testing | [graybox prototype](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/tree/feature/pranav-level-graybox), [cutscene PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23), [game-loop/polish PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30) |
-| **Kushagra Sehgal** | User Interface & Input / Player Onboarding & Tutorial Design | [flight scenery PR #22](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/22), [transition PR #25](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/25), [results/payout PR #43](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/43) |
-| **Hishaan Rajwani** | Gameplay Programming / Multiplayer Networking | [passenger PR #26](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/26), [network tests PR #27](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/27), [Integrity/challenges PR #41](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/41), [director/timer PR #42](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/42) |
-| **Ralph Doria** | Network Programmer / UX Programmer | [airplane model PR #13](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/13), [core plane PR #16](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/16); add direct evidence of separate networking work if claimed |
-| **Aseel Lakadia** | Game Systems Designer / Network & Gameplay Programming | [lobby PR #4](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/4), [heavy cargo PR #11](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/11), [takeoff PR #21](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/21), [food requests PR #28](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/28), [escort PR #45](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/45) |
+| [`test_game_loop_manager.gd`](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/test/unit/test_game_loop_manager.gd) | **3/3 passed** | Initial state, readable phase names, and nonduplicate phase-change events |
+| [`test_cargo.gd`](test/scene/test_cargo.gd) | **19/19 passed** | Cargo scene regression checks on the tested branch |
+| [`test_takeoff.gd`](test/scene/test_takeoff.gd) | **14/14 passed** | Takeoff scene regression checks on the tested branch |
+| **Total** | **36/36 passed, zero failures, zero orphan nodes, exit code 0** | The scoped local test run; not proof of end-to-end multiplayer behavior |
 
-## 6. Pranav Kapoor — Individual competency claims (4 of 4)
+The [PR #30 GitHub Actions workflow](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/actions/runs/47216632990) also passed. I distinguished these results from cases not yet demonstrated: two-client landing and crash synchronization, correct camera restoration through every end-of-flight outcome, and integration with the results/payout and ready-up flow. This claim is about using a **diagnosis → revision → repeatable check → qualified conclusion** process. Claim #3 is about the underlying interaction-design decisions.
 
-**Main role:** Level & World Designer  
-**Sub-role:** Gameplay Testing  
-**Additional responsibilities:** Cutscene management, game-loop work, cinematic usability feedback and regression testing.
+#### Your Contribution
 
-| Claim | Syllabus competency | Domain | **Claimed level** |
-| --- | --- | --- | --- |
-| **#1** | **Versioning and Team Development** | Software Engineering | **Mastered** |
-| **#2** | **Design Context** | Design | **Developed** |
-| **#3** | **Interaction Design** | User Experience | **Mastered** |
-| **#4** | **Evaluation and Iteration** | User Experience | **Mastered** |
+I identified and reported the player-facing issues, directed the iteration scope, installed the changes, ran the Windows tests, inspected the results and identified the limits of their coverage. AI assistance generated portions of the scripts, test scaffolding, patch installers and QA instructions. Existing cargo and takeoff regression suites were authored as team work; I used them as tests but do not claim to have created all their code.
 
-### Claim #1 — Versioning and Team Development | **Mastered**
+#### Supporting Evidence
 
-**Competency:** Versioning and Team Development (Software Engineering)  
-**Claimed level:** **Mastered**
+- [Game-loop unit tests](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/test/unit/test_game_loop_manager.gd) — focused automated behavior checks.
+- [Cargo regression suite](test/scene/test_cargo.gd) — adjacent system checked for regressions.
+- [Takeoff regression suite](test/scene/test_takeoff.gd) — adjacent flight system checked for regressions.
+- [PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30) — documented implementation/test record and linked changes.
+- [PR #30 CI](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/actions/runs/47216632990) — passing automated workflow.
+- [QA checklist and implementation notes](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/tree/feature/pranav-game-loop/docs/game_loop) — explicit manual checks and development boundaries.
+- [Merged results PR #43](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/43) — system with which the game-loop work still needs to coordinate.
 
-**Problem and my contribution.** Antsy Airlines is a multiplayer game with interconnected lobby, cargo, airplane and flight systems that several people were changing in parallel. A cutscene implementation that edits the shared airport or networked airplane carelessly can break gameplay for everyone. I organized my work into a standalone cutscene feature and then a separate game-loop feature rather than making unreviewed changes to `main`. I used a dedicated Git worktree for game-loop changes, reviewed its file status before and after patch installation, and checked the staged scope to avoid including unrelated Godot-generated resource changes such as `walk.res`.
+## Kushagra Sehgal — GitHub: [@ks18062006](https://github.com/ks18062006)
 
-**Technical judgment and coordination.** I kept the reusable camera director and the later game-loop additions in different review units so each could be assessed independently. [PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23) was merged into `main`; [PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30) records the separate phase manager, lobby changes, landing/crash presentations, visual polish and tests. This division let the team integrate the working intro/takeoff cinematics without simultaneously accepting an untested end-of-round reset.
+### Main Role
 
-The coordination problem became more important when the team's results system landed in [PR #43](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/43). The two implementations currently take different approaches: PR #30 restarts an airport round automatically, while `FlightResults` shows payout and returns players to the lobby through a ready-up flow. I treated that as a real branch-integration risk, not a harmless implementation detail. The correct integration needs **one authority for ending the flight**, a defined ordering for the local cinematic and shared results, and a safe lobby transition. PR #30 remains open rather than being pushed directly into `main` while those behaviors compete.
+**User Interface & Input.** **[TO BE FILLED BY KUSHAGRA: describe actual work completed in this role, technical decisions, implementation links and evaluation.]**
 
-**Direct evidence.** [Merged cutscene PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23); [game-loop PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30); [`game_loop_manager.gd`](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/gameplay/game_loop_manager.gd); [my branch's lobby integration](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/levels/lobby.gd); [team's merged `flight_results.gd`](scripts/gameplay/flight_results.gd); [game-loop implementation and QA notes](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/tree/feature/pranav-game-loop/docs/game_loop).
+### Sub-Role
 
-**Evaluation and level rationale.** My local branch passed a scoped verification run of **3/3 game-loop**, **19/19 cargo**, and **14/14 takeoff** tests, with **0 failures**, **0 orphan nodes**, and process exit code **0**. [GitHub Actions also passed on PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/actions/runs/47216632990). I did not treat either result as proof that the newest merged systems work together. Keeping the game-loop PR separately reviewable, recognizing the conflicting ending policies and preventing a premature integration are the team-development decisions for which I am requesting the Mastered level. The resolution and combined multiplayer retest are still outstanding at the status date below.
+**Player Onboarding & Tutorial Design.** **[TO BE FILLED BY KUSHAGRA: describe contributions to this role, including exact code and tests.]**
 
-**Material assistance and attribution.** I used an AI assistant to generate substantial cutscene/game-loop code, installation scripts, test scaffolding and documentation drafts. My contribution includes setting feature constraints, inspecting live gameplay, requesting targeted changes, running the installers and tests, reviewing the resulting scope, and keeping the integration risk visible. I do not claim that all code in these PRs was independently handwritten or that the unmerged integration is already verified. Other teammates authored the original network, cargo, takeoff and payout systems.
+### Contributions outside of roles
 
-### Claim #2 — Design Context | **Developed**
+**[TO BE FILLED BY KUSHAGRA: identify and explain contributions outside the assigned roles; enter 'None' if there were none.]**
 
-**Competency:** Design Context (Design)  
-**Claimed level:** **Developed**
+### Joint contributions
 
-**Problem and design context.** The game is not a realistic flight simulator. It is a cooperative time-management game in which the airport, loading ramp, cabin and cockpit must support readable objectives and player cooperation. This changes how I evaluated space: the crucial questions were whether players could locate cargo and the airplane, fit through the access points, navigate around seats and props, and reach tasks without confusing the walkable path. The first-/third-person player camera and character collision also affect how a narrow cabin feels in practice.
+**[TO BE FILLED BY KUSHAGRA: identify genuinely shared work, describe your own part, and name collaborators.]**
 
-**My contribution and choices.** For early level-design work, I prepared an isolated airport-and-airplane graybox with a cargo staging zone, a rear plane entrance, passenger seating, an aisle, a galley/cockpit area, spawn markers and placeholder interaction locations. I kept it in a standalone walkthrough scene so I could examine space and collision before the team's networked loading and passenger systems were complete. Its source notes document the provisional dimensional choices (including an approximately **1.8 m aisle** and metric-scale space). Those were development assumptions to test, not a claim that a prototype should replace the final aircraft model.
+**Existing GitHub work to inspect while preparing these sections:** [Flight-environment visual work](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/22); [Flight transition presentation](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/25); [Results and payout UI](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/43).
 
-I used that separation deliberately: an independent graybox allowed early spatial iteration without changing other teammates' authoritative lobby, cargo and airplane functionality. As the production model and airport assets arrived, the prototype remained evidence of the design investigation rather than being presented as the source of the final production environment. The more recent [lobby environment](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/polish/lobby_environment.gd) and [loading-area guidance](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/polish/airport_loading_decor.gd) continue the same emphasis on visual orientation without adding new collision to a working multiplayer level.
+### Competency Claim #1: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
 
-**Direct evidence.** [Graybox branch](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/tree/feature/pranav-level-graybox); [design constraints and scene interfaces](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-level-graybox/docs/level_design/README.md); [walkthrough preview](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-level-graybox/scenes/levels/level_walkthrough_preview.tscn); [level QA checklist](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-level-graybox/docs/level_design/TEST_CHECKLIST.md); [original game design plan](docs/initial-plan.pdf); [visual scene-polish changes in PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30).
+**GitHub Username:** [ks18062006](https://github.com/ks18062006)  
+**Relevant Game System(s):** **[TO BE FILLED BY KUSHAGRA]**
 
-**Verification and level rationale.** I opened the walkthrough preview locally and confirmed that the player could enter the airplane. That observation established a useful initial traversal check; it does **not** mean every collision test passed. The accompanying archived checklist still records the broader test cases as not tested. I am claiming Developed for applying cooperative-game and player-camera constraints to an actual, changed design problem: making an airport-to-airplane route inspectable before full multiplayer integration, while explicitly preserving the distinction between a prototype and a production level.
+#### Claim
 
-**Material assistance and attribution.** AI-assisted tooling generated parts of the graybox scenes and setup documentation based on the level-design scope I provided. I reviewed the preview and spatial goals. The production airport assets, final plane model and broader networked interactions were implemented collaboratively or by other team members and are not claimed as my solo asset creation.
+**[TO BE FILLED BY KUSHAGRA: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
 
-### Claim #3 — Interaction Design | **Mastered**
+#### Technical Approach
 
-**Competency:** Interaction Design (User Experience)  
-**Claimed level:** **Mastered**
+**[TO BE FILLED BY KUSHAGRA: describe the problem, design/technical choices, alternatives and direct code links.]**
 
-**Problem and player-facing design.** At the beginning of a round, a player needs to understand where the crates are and where they must be delivered. During takeoff, the player should see a clear transition into flight rather than ordinary interaction prompts overlaid on a cinematic camera. In an early playable cutscene run, the cargo counters and **“Press E”** prompts remained visible over parts of the loading/takeoff presentation. The airport waiting/loading surroundings also offered limited visual guidance. These problems involved the clarity and timing of information, not just camera animation.
+#### Development and Iteration
 
-**My contribution and design reasoning.** I helped define the cinematic requirements and reviewed their presentation in the live game. The merged director provides camera-shot sequencing, captions, fade transitions, and restoration of the previous camera and mouse mode. After observing the HUD overlap and sparse guidance, I requested a scoped visual revision on the game-loop branch rather than changing the server-owned cargo or airplane logic. The revised [runtime](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/cutscenes/cutscene_runtime.gd) responds to cinematic start/finish events by hiding and restoring gameplay UI, and the [loading-area decor](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/polish/airport_loading_decor.gd) adds clearer signage and staging-area accents.
+**[TO BE FILLED BY KUSHAGRA: describe initial approach, issues, revisions and commits/PRs that show development.]**
 
-My design choice was to separate **task guidance** from **task interaction**. The camera and captions can communicate the loading objective; the non-colliding signs reinforce where to move; the interaction prompts belong to the moment when player control is restored. This avoids making a cutscene look like an interactive state when it is not, while reducing the chance that visual polish changes the cargo collision or network rules. The same principle informs the landing/crash presentations: they are local camera/visual sequences rather than a second implementation of the server's airplane physics.
+#### Testing and Evaluation
 
-**Direct evidence.** [Merged cutscene architecture, PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23); [`cutscene_director.gd`](scripts/cutscenes/cutscene_director.gd); [HUD/camera changes on PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/cutscenes/cutscene_runtime.gd); [cargo objective guides](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/polish/airport_loading_decor.gd); [waiting-room visual treatment](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/scripts/polish/lobby_environment.gd).
+**[TO BE FILLED BY KUSHAGRA: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
 
-**Evaluation and level rationale.** The interface change responds to **observed** problems with prompts and visual hierarchy, rather than adding effects without a gameplay purpose. I chose to preserve server-authoritative game state, use temporary visual cues that can be removed with the phase, and tie UI visibility to the director's existing start/finish signals. I am requesting Mastered for identifying a concrete usability problem, reasoning about different forms of player feedback and directing a focused revision that preserves the multiplayer architecture. The replacement branch passed its targeted automated tests, but the final two-client visual and camera-restoration check has not yet been recorded; the result of that check is not represented here as a verified success.
+#### Your Contribution
 
-**Material assistance and attribution.** An AI assistant generated substantial implementation code for the extra camera framing, HUD toggling and decorative scene nodes. My contribution was the user-experience diagnosis, stated design constraints, requested revision, installation and preliminary inspection. I am not claiming to have hand-authored all of those GDScript changes or independently measured a user-comprehension improvement.
+**[TO BE FILLED BY KUSHAGRA: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
 
-### Claim #4 — Evaluation and Iteration | **Mastered**
+#### Supporting Evidence
 
-**Competency:** Evaluation and Iteration (User Experience)  
-**Claimed level:** **Mastered**
+**[TO BE FILLED BY KUSHAGRA: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
 
-**Problem.** A cinematic can look acceptable when played in isolation but still damage the actual round by hiding information at the wrong time, leaving controls disabled, changing shared game objects, or resetting the airport while another subsystem is displaying results. I needed a repeatable way to compare what was expected with what actually happened and distinguish a patch that installed successfully from a feature that was proven to work.
+### Competency Claim #2: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
 
-**My testing and iteration process.** I inspected the live cargo introduction and takeoff presentation and reported the overlapping HUD and weak visual orientation. I also identified the absence of a live landing sequence from the current playable flow despite there being a standalone visual preview. The resulting work proceeded in scoped steps: a separate cutscene manager, a game-loop branch, a landing-cinematic patch and then a combined HUD/environment polish patch. I kept these changes isolated from `main` so errors could be traced to the appropriate change set rather than mixed with another teammate's new systems.
+**GitHub Username:** [ks18062006](https://github.com/ks18062006)  
+**Relevant Game System(s):** **[TO BE FILLED BY KUSHAGRA]**
 
-After installation, I ran an actual automated validation sequence instead of accepting the installer's success message as proof. The recorded Windows CMD output for that run was **3 of 3 game-loop unit tests, 19 of 19 cargo regression tests, and 14 of 14 takeoff scene tests passed**: **36 tests passed, 0 failures, 0 errors and 0 orphan nodes**, overall exit code **0**. The [game-loop tests](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/test/unit/test_game_loop_manager.gd) specifically check initial phase state, readable phase names and the `phase_changed` signal not firing twice for the same phase. [PR #30's GitHub CI run](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/actions/runs/47216632990) also passed.
+#### Claim
 
-**What I concluded from those results.** These checks establish that specific scene and state behavior did not regress in the tested branch. They do **not** establish that two player clients remain synchronized through landing or crashing, that the cinematic camera is restored after every transition, or that a payout screen and the next round can safely coexist. The merged [`flight_results.gd`](scripts/gameplay/flight_results.gd) takes a different end-of-flight path from PR #30; the final result needs a combined test with the actual latest `main` rather than treating separate passing PRs as proof of integration. Separating these levels of evidence changed what I considered “done” for the game loop.
+**[TO BE FILLED BY KUSHAGRA: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
 
-**Direct evidence.** [Local game-loop unit tests](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/test/unit/test_game_loop_manager.gd); [team's cargo regression suite](test/scene/test_cargo.gd); [team's takeoff regression suite](test/scene/test_takeoff.gd); [passing PR #30 CI](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/actions/runs/47216632990); [game-loop QA checklist](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/docs/game_loop/QA_CHECKLIST.md); [code updates in PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30).
+#### Technical Approach
 
-**Evaluation and level rationale.** I am requesting Mastered for using observed gameplay issues to drive successive changes, running repeatable regression checks and judging the **limits** of each form of evidence instead of equating a green test result with a good player experience. This claim is about the diagnosis–revision–verification process; Claim #3 focuses on the interface decisions themselves. A complete two-client success/crash/replay walkthrough is still a required integration test, not a result I have fabricated or marked as passed.
+**[TO BE FILLED BY KUSHAGRA: describe the problem, design/technical choices, alternatives and direct code links.]**
 
-**Material assistance and attribution.** AI assistance contributed generated scripts, tests, patch installers and draft QA procedures. I initiated the testing workflow, executed the Windows commands, inspected the output and distinguished the verified tests from unresolved multiplayer behavior. Tests authored by other team members are cited as regression coverage, not as code I claim to have written.
+#### Development and Iteration
 
-### Other project contributions (not extra final-project claims)
+**[TO BE FILLED BY KUSHAGRA: describe initial approach, issues, revisions and commits/PRs that show development.]**
 
-My [graybox level prototype](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/tree/feature/pranav-level-graybox), [cutscene PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23) and [game-loop PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30) also provide evidence of Engine Usage, Game Systems and Debugging and Testing. Those competencies are **not additional claims in this final-project submission**. A separate upgrade to Code Standards and Review, if pursued, must use another eligible course activity approved by the instructional team; it is not a fifth project claim.
+#### Testing and Evaluation
 
-## 7. Other team members: competency evidence
+**[TO BE FILLED BY KUSHAGRA: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
 
-**Each teammate may submit up to four individual claims, not four claims for the team as a whole.** Each person must select the exact syllabus competencies/levels, state their own contribution and judgment, link directly to the implementation or test, and disclose material assistance including AI. The evidence suggestions below are starting points, **not claims made on their behalf**.
+#### Your Contribution
 
-### Kushagra Sehgal
+**[TO BE FILLED BY KUSHAGRA: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
 
-**[KUSHAGRA TO ADD: up to four specific competency claims with levels, individual decisions, evaluation and assistance disclosure.]** Evidence candidates: [environment PR #22](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/22), [flight transition PR #25](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/25), [payout/results PR #43](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/43), [results UI script](scripts/ui/results_screen.gd). Add screenshots, usability decisions and relevant tests.
+#### Supporting Evidence
 
-### Hishaan Rajwani
+**[TO BE FILLED BY KUSHAGRA: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
 
-**[HISHAAN TO ADD: up to four specific competency claims with levels, independent design decisions, evaluation and assistance disclosure.]** Evidence candidates: [passenger PR #26](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/26), [network tests PR #27](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/27), [Integrity/emergencies PR #41](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/41), [challenge director/loading timer PR #42](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/42), [network test folder](test/net/).
+### Competency Claim #3: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
 
-### Ralph Doria
+**GitHub Username:** [ks18062006](https://github.com/ks18062006)  
+**Relevant Game System(s):** **[TO BE FILLED BY KUSHAGRA]**
 
-**[RALPH TO ADD: up to four specific competency claims with levels, individual design/implementation choices, evaluation and assistance disclosure.]** Evidence candidates: [plane model PR #13](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/13), [plane functionality PR #16](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/16), [`Plane.tscn`](scenes/Plane.tscn). Add direct evidence of networking/hosting work if those are claimed.
+#### Claim
 
-### Aseel Lakadia
+**[TO BE FILLED BY KUSHAGRA: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
 
-**[ASEEL TO ADD: up to four specific competency claims with levels, personal technical judgments, evaluation and assistance disclosure.]** Evidence candidates: [lobby PR #4](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/4), [heavy cargo PR #11](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/11), [takeoff PR #21](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/21), [food-service PR #28](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/28), [escort PR #45](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/45), [turbulence follow-on PR #46](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/46).
+#### Technical Approach
 
-## 8. Testing evidence
+**[TO BE FILLED BY KUSHAGRA: describe the problem, design/technical choices, alternatives and direct code links.]**
 
-### Recorded checks for Pranav's unmerged game-loop branch
+#### Development and Iteration
 
-| Suite | Actual observed result | Scope |
-| --- | --- | --- |
-| [`test_game_loop_manager.gd`](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/blob/feature/pranav-game-loop/test/unit/test_game_loop_manager.gd) | **3/3 passed**, 0 orphans | Initial state, phase labels, event emission |
-| [`test_cargo.gd`](test/scene/test_cargo.gd) | **19/19 passed** | Cargo scene regression |
-| [`test_takeoff.gd`](test/scene/test_takeoff.gd) | **14/14 passed** | Takeoff scene regression |
-| **Total** | **36/36 passed**, exit code 0 | Targeted local run; **not** combined end-to-end multiplayer verification |
+**[TO BE FILLED BY KUSHAGRA: describe initial approach, issues, revisions and commits/PRs that show development.]**
 
-The GitHub Actions checks for [PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/actions/runs/47216632990) and the subsequently merged gameplay PRs have reported success. Those checks do not establish smooth frame rates or correct ordering across every newly combined system.
+#### Testing and Evaluation
 
-## 9. Development record and credits
+**[TO BE FILLED BY KUSHAGRA: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
 
-- [Initial design and roles](docs/initial-plan.pdf) — original scope, challenges and allocation.
-- Core rooms/cargo: [PR #4](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/4), [PR #10](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/10), [PR #11](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/11), [PR #20](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/20).
-- Flight, visuals and cutscenes: [PR #21](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/21), [PR #22](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/22), [PR #23](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/23), [PR #25](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/25).
-- More recent challenges, scoring and results: [PR #31](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/31), [PR #41](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/41), [PR #42](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/42), [PR #43](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/43).
-- Outstanding integration: [game-loop PR #30](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/30), [escort PR #45](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/45), [room-logs PR #44](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/44).
+#### Your Contribution
 
-The project uses [Godot](https://godotengine.org/) and [GdUnit4](https://github.com/MikeSchulze/gdUnit4). The airport imports assets including an **Airport Pack Total** described in [PR #5](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/5). **[TEAM TO ADD]** Exact asset authors, source URLs, licenses and credit notices for all externally obtained aircraft, character, terrain, sound and environment assets. The individual competency sections must accurately credit collaborative and AI-assisted work, rather than treating all commits as evidence of independently handwritten code.
+**[TO BE FILLED BY KUSHAGRA: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY KUSHAGRA: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+### Competency Claim #4: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [ks18062006](https://github.com/ks18062006)  
+**Relevant Game System(s):** **[TO BE FILLED BY KUSHAGRA]**
+
+#### Claim
+
+**[TO BE FILLED BY KUSHAGRA: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY KUSHAGRA: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY KUSHAGRA: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY KUSHAGRA: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY KUSHAGRA: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY KUSHAGRA: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+## Hishaan Rajwani — GitHub: [@hrajwani-ucdavis](https://github.com/hrajwani-ucdavis)
+
+### Main Role
+
+**Gameplay Programming.** **[TO BE FILLED BY HISHAAN: describe actual work completed in this role, technical decisions, implementation links and evaluation.]**
+
+### Sub-Role
+
+**Multiplayer Networking.** **[TO BE FILLED BY HISHAAN: describe contributions to this role, including exact code and tests.]**
+
+### Contributions outside of roles
+
+**[TO BE FILLED BY HISHAAN: identify and explain contributions outside the assigned roles; enter 'None' if there were none.]**
+
+### Joint contributions
+
+**[TO BE FILLED BY HISHAAN: identify genuinely shared work, describe your own part, and name collaborators.]**
+
+**Existing GitHub work to inspect while preparing these sections:** [Passenger NPC system](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/26); [Network tests](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/27); [Integrity and emergency challenges](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/41); [Challenge director and loading timer](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/42).
+
+### Competency Claim #1: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [hrajwani-ucdavis](https://github.com/hrajwani-ucdavis)  
+**Relevant Game System(s):** **[TO BE FILLED BY HISHAAN]**
+
+#### Claim
+
+**[TO BE FILLED BY HISHAAN: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY HISHAAN: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY HISHAAN: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY HISHAAN: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY HISHAAN: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY HISHAAN: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+### Competency Claim #2: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [hrajwani-ucdavis](https://github.com/hrajwani-ucdavis)  
+**Relevant Game System(s):** **[TO BE FILLED BY HISHAAN]**
+
+#### Claim
+
+**[TO BE FILLED BY HISHAAN: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY HISHAAN: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY HISHAAN: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY HISHAAN: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY HISHAAN: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY HISHAAN: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+### Competency Claim #3: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [hrajwani-ucdavis](https://github.com/hrajwani-ucdavis)  
+**Relevant Game System(s):** **[TO BE FILLED BY HISHAAN]**
+
+#### Claim
+
+**[TO BE FILLED BY HISHAAN: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY HISHAAN: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY HISHAAN: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY HISHAAN: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY HISHAAN: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY HISHAAN: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+### Competency Claim #4: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [hrajwani-ucdavis](https://github.com/hrajwani-ucdavis)  
+**Relevant Game System(s):** **[TO BE FILLED BY HISHAAN]**
+
+#### Claim
+
+**[TO BE FILLED BY HISHAAN: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY HISHAAN: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY HISHAAN: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY HISHAAN: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY HISHAAN: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY HISHAAN: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+## Ralph Doria — GitHub: [@ralphDoria](https://github.com/ralphDoria)
+
+### Main Role
+
+**Network Programmer.** **[TO BE FILLED BY RALPH: describe actual work completed in this role, technical decisions, implementation links and evaluation.]**
+
+### Sub-Role
+
+**UX Programmer.** **[TO BE FILLED BY RALPH: describe contributions to this role, including exact code and tests.]**
+
+### Contributions outside of roles
+
+**[TO BE FILLED BY RALPH: identify and explain contributions outside the assigned roles; enter 'None' if there were none.]**
+
+### Joint contributions
+
+**[TO BE FILLED BY RALPH: identify genuinely shared work, describe your own part, and name collaborators.]**
+
+**Existing GitHub work to inspect while preparing these sections:** [Plane mesh import](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/13); [Core airplane model/functionality](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/16).
+
+### Competency Claim #1: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [ralphDoria](https://github.com/ralphDoria)  
+**Relevant Game System(s):** **[TO BE FILLED BY RALPH]**
+
+#### Claim
+
+**[TO BE FILLED BY RALPH: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY RALPH: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY RALPH: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY RALPH: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY RALPH: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY RALPH: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+### Competency Claim #2: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [ralphDoria](https://github.com/ralphDoria)  
+**Relevant Game System(s):** **[TO BE FILLED BY RALPH]**
+
+#### Claim
+
+**[TO BE FILLED BY RALPH: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY RALPH: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY RALPH: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY RALPH: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY RALPH: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY RALPH: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+### Competency Claim #3: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [ralphDoria](https://github.com/ralphDoria)  
+**Relevant Game System(s):** **[TO BE FILLED BY RALPH]**
+
+#### Claim
+
+**[TO BE FILLED BY RALPH: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY RALPH: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY RALPH: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY RALPH: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY RALPH: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY RALPH: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+### Competency Claim #4: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [ralphDoria](https://github.com/ralphDoria)  
+**Relevant Game System(s):** **[TO BE FILLED BY RALPH]**
+
+#### Claim
+
+**[TO BE FILLED BY RALPH: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY RALPH: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY RALPH: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY RALPH: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY RALPH: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY RALPH: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+## Aseel Lakadia — GitHub: [@aseel332](https://github.com/aseel332)
+
+### Main Role
+
+**Game Systems Designer.** **[TO BE FILLED BY ASEEL: describe actual work completed in this role, technical decisions, implementation links and evaluation.]**
+
+### Sub-Role
+
+**Network & Gameplay Programming.** **[TO BE FILLED BY ASEEL: describe contributions to this role, including exact code and tests.]**
+
+### Contributions outside of roles
+
+**[TO BE FILLED BY ASEEL: identify and explain contributions outside the assigned roles; enter 'None' if there were none.]**
+
+### Joint contributions
+
+**[TO BE FILLED BY ASEEL: identify genuinely shared work, describe your own part, and name collaborators.]**
+
+**Existing GitHub work to inspect while preparing these sections:** [Lobby and join codes](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/4); [Heavy cargo cooperation](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/11); [Takeoff and flight loop](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/21); [Passenger food/water requests](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/28); [Passenger escort](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/45); [Turbulence follow-on](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/46).
+
+### Competency Claim #1: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [aseel332](https://github.com/aseel332)  
+**Relevant Game System(s):** **[TO BE FILLED BY ASEEL]**
+
+#### Claim
+
+**[TO BE FILLED BY ASEEL: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY ASEEL: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY ASEEL: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY ASEEL: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY ASEEL: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY ASEEL: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+### Competency Claim #2: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [aseel332](https://github.com/aseel332)  
+**Relevant Game System(s):** **[TO BE FILLED BY ASEEL]**
+
+#### Claim
+
+**[TO BE FILLED BY ASEEL: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY ASEEL: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY ASEEL: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY ASEEL: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY ASEEL: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY ASEEL: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+### Competency Claim #3: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [aseel332](https://github.com/aseel332)  
+**Relevant Game System(s):** **[TO BE FILLED BY ASEEL]**
+
+#### Claim
+
+**[TO BE FILLED BY ASEEL: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY ASEEL: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY ASEEL: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY ASEEL: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY ASEEL: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY ASEEL: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
+
+### Competency Claim #4: [TO BE FILLED — Exact Syllabus Competency] — [TO BE FILLED — Unlocked / Developed / Mastered]
+
+**GitHub Username:** [aseel332](https://github.com/aseel332)  
+**Relevant Game System(s):** **[TO BE FILLED BY ASEEL]**
+
+#### Claim
+
+**[TO BE FILLED BY ASEEL: what competency and level are you claiming, and what specific work demonstrates it? If you are making fewer than four claims, delete unused claim blocks.]**
+
+#### Technical Approach
+
+**[TO BE FILLED BY ASEEL: describe the problem, design/technical choices, alternatives and direct code links.]**
+
+#### Development and Iteration
+
+**[TO BE FILLED BY ASEEL: describe initial approach, issues, revisions and commits/PRs that show development.]**
+
+#### Testing and Evaluation
+
+**[TO BE FILLED BY ASEEL: give real test/playtest evidence, observed results and limitations; do not assume unrun tests passed.]**
+
+#### Your Contribution
+
+**[TO BE FILLED BY ASEEL: distinguish personal vs. joint work; disclose substantial code, tutorials, libraries and AI assistance, and what you personally verified or changed.]**
+
+#### Supporting Evidence
+
+**[TO BE FILLED BY ASEEL: provide precise links to relevant functions, scenes, test results, commits, PRs, issue discussions or demos, each with a short explanation.]**
