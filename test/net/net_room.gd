@@ -73,9 +73,37 @@ func _run(parts: PackedStringArray) -> bool:
 			_sent = seats[0] if not seats.is_empty() else ""
 		"away": # the last passenger sent out walks a few rows from their own along the aisle, and stays there
 			_walk_away(_sent)
+		"quick": # quick: a short loading countdown and takeoff, challenges every second, short cinematics
+			_quick()
+		"land": # land: the flight lands now (like the host's F8)
+			_loop().finish_flight(true)
+		"crash": # crash: Integrity drops to 0, which crashes the plane
+			current_scene.get_node("Airport/Integrity").damage(1000.0)
 		"quit":
 			return true
 	return false
+
+
+func _quick() -> void:
+	## This function speeds a round up for the tests: takeoff in a moment, a challenge every second
+	var airport = current_scene.get_node("Airport")
+	var takeoff = airport.get_node("Takeoff")
+	takeoff.roll_time = 0.5
+	takeoff.climb_time = 0.5
+	airport.get_node("LoadingTimer").time_left = 0.5
+	var director = airport.get_node("ChallengeDirector")
+	director.first_delay = 0.5
+	director._next_in = 0.5
+	director.gap_start = 1.0
+	director.gap_end = 1.0
+	var loop = _loop()
+	loop.landing_seconds = 1.0
+	loop.game_over_seconds = 1.0
+
+
+func _loop() -> Node:
+	## This function gives the game loop next to the airport
+	return current_scene.get_node("GameLoop")
 
 
 func _walk_away(seat_name: String) -> void:
@@ -120,6 +148,9 @@ func _answer(num: int) -> void:
 func _state() -> Dictionary:
 	## This function collects what the tests look at on the server
 	var s = {"started": _net.is_started, "sent": _sent, "out": {}}
+	var loop = current_scene.get_node_or_null("GameLoop") if current_scene != null else null
+	s["phase"] = loop.phase if loop != null else -1
+	s["round"] = loop.round_number if loop != null else 0
 	# Guard case for no airport yet
 	if _plane() == null:
 		return s

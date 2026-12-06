@@ -195,7 +195,8 @@ func _make_warning() -> void:
 	_warning.modulate = WARNING_COLOR
 	_warning.outline_size = 12
 	_warning.font_size = 48
-	_warning.pixel_size = 0.003
+	_warning.fixed_size = true # the same size on screen near or far, so it reads from across the cabin
+	_warning.pixel_size = 0.0008
 	_warning.position = warning_spot
 	_warning.visible = false
 	add_child(_warning)

@@ -13,7 +13,7 @@ const CODE_LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" # no 0/O or 1/I, so cod
 const CODE_LEN := 5 # letters in a lobby code
 const ASK_TIMEOUT := 5.0 # seconds a player waits for the front desk
 const START_TIMEOUT := 10.0 # seconds a new room gets to say READY
-const SILENT_TIMEOUT := 10.0 # seconds without ALIVE before the front desk forgets a room
+const SILENT_TIMEOUT := 25.0 # seconds without ALIVE before the front desk stops a room (long enough to ride out a hitch)
 const CHECK_TIME := 2.0 # seconds between front desk cleanups
 
 # Declaring tracking variables

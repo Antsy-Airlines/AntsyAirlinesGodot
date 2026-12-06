@@ -123,6 +123,10 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_at_row()
 		"leave": # leave the lobby on purpose
 			_net.leave_lobby()
+		"ready": # press Back to Lobby on the results screen
+			var results = current_scene.get_node_or_null("Airport/FlightResults")
+			if results != null:
+				results.ready_up()
 		"quit":
 			return true
 	return false
@@ -275,6 +279,13 @@ func _state() -> Dictionary:
 		"prompt": "",
 		"speed": 1.0,
 	}
+
+	# where the round is, and whether the results are showing
+	var loop = current_scene.get_node_or_null("GameLoop") if current_scene != null else null
+	s["phase"] = loop.phase if loop != null else -1
+	s["round"] = loop.round_number if loop != null else 0
+	var flight = current_scene.get_node_or_null("Airport/FlightResults") if current_scene != null else null
+	s["results"] = flight.results if flight != null else {}
 
 	# every player we can see: name and where they stand
 	if current_scene != null:

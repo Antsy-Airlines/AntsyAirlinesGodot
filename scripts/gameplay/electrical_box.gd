@@ -212,7 +212,8 @@ func _make_box() -> void:
 	_warning.modulate = WARNING_COLOR
 	_warning.outline_size = 12
 	_warning.font_size = 40
-	_warning.pixel_size = 0.004
+	_warning.fixed_size = true # the same size on screen near or far, so it reads from across the cabin
+	_warning.pixel_size = 0.0008
 	_warning.position = Vector3(0, BOX_SIZE.y / 2.0 + 0.35, 0.2)
 	_warning.visible = false
 	add_child(_warning)
