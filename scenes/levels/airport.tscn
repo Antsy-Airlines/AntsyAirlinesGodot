@@ -531,11 +531,13 @@ script = ExtResource("55_electrical_box")
 toolkit = NodePath("../Toolkit")
 integrity = NodePath("../../Integrity")
 
-[node name="Turbulence" type="Node3D" parent="Plane" unique_id=1166477785 node_paths=PackedStringArray("integrity", "rating")]
+[node name="Turbulence" type="Node3D" parent="Plane" unique_id=1166477785 node_paths=PackedStringArray("integrity", "rating", "escort", "director")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0.12, 12.5)
 script = ExtResource("57_turbulence")
 integrity = NodePath("../../Integrity")
 rating = NodePath("../../PassengerRating")
+escort = NodePath("../PassengerEscort")
+director = NodePath("../../ChallengeDirector")
 
 [node name="PassengerEscort" type="Node3D" parent="Plane" unique_id=1166477788 node_paths=PackedStringArray("passengers", "integrity", "rating", "cargo")]
 script = ExtResource("60_escort")
