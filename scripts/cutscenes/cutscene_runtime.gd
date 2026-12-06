@@ -149,6 +149,7 @@ func _lock_local_player() -> void:
 		_interaction_input_was_on = interactor.is_processing_unhandled_input()
 		interactor.set_process(false)
 		interactor.set_process_unhandled_input(false)
+		interactor.clear_prompt() # it stops updating the hint, so the last one would stay on screen
 
 
 func _unlock_local_player() -> void:
