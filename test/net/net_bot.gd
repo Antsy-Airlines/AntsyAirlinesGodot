@@ -332,7 +332,38 @@ func _state() -> Dictionary:
 		s["prompt"] = me.get_node("Interactor").prompt # the E hint our screen shows
 		s["speed"] = me.speed_mul
 		s["held_item"] = me.held_item
+
+	_add_passengers(s, me)
 	return s
+
+
+func _add_passengers(s: Dictionary, me: Node3D) -> void:
+	## This function adds the NPC passengers as this computer sees them, and which seats would let our player sit
+	# s: the state being collected
+	# me: our own player (or null)
+	var boarding = current_scene.get_node_or_null("Airport/Plane/Passengers")
+	# Guard case for no passengers in this airport
+	if boarding == null:
+		return
+
+	s["boarding_time"] = boarding.time
+	s["passengers"] = {}
+	s["order"] = [] # seat names in boarding order
+	for p in boarding.passengers:
+		s["order"].append(str(p.seat.name))
+		s["passengers"][str(p.seat.name)] = {
+			"state": p.state,
+			"pos": _vec(p.global_position),
+			"talking": p.is_talking(),
+			"text": p.bubble.text,
+		}
+
+	# Guard case for no player of our own to ask the seats about
+	if me == null:
+		return
+	s["can_sit"] = {}
+	for seat in boarding.seats.get_children():
+		s["can_sit"][str(seat.name)] = seat.get_prompt(me) != ""
 
 
 func _vec(v: Vector3) -> Array:
