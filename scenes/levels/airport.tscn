@@ -56,6 +56,8 @@
 [ext_resource type="Script" path="res://scripts/gameplay/emergency_door.gd" id="54_emergency_door"]
 [ext_resource type="Script" path="res://scripts/gameplay/electrical_box.gd" id="55_electrical_box"]
 [ext_resource type="Script" path="res://scripts/props/toolkit.gd" id="56_toolkit"]
+[ext_resource type="Script" path="res://scripts/gameplay/flight_results.gd" id="57_flight_results"]
+[ext_resource type="PackedScene" path="res://scenes/ui/results_screen.tscn" id="58_results_screen"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -562,3 +564,14 @@ script = ExtResource("52_integrity")
 takeoff = NodePath("../Takeoff")
 
 [node name="IntegrityHud" parent="Integrity" unique_id=1166477784 instance=ExtResource("53_integrity_hud")]
+
+[node name="FlightResults" type="Node" parent="." node_paths=PackedStringArray("takeoff", "cargo", "food", "rating", "integrity", "fixables")]
+script = ExtResource("57_flight_results")
+takeoff = NodePath("../Takeoff")
+cargo = NodePath("../Cargo")
+food = NodePath("../Plane/FoodService")
+rating = NodePath("../PassengerRating")
+integrity = NodePath("../Integrity")
+fixables = [NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox")]
+
+[node name="ResultsScreen" parent="FlightResults" instance=ExtResource("58_results_screen")]
