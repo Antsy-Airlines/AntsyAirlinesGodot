@@ -6,8 +6,12 @@ extends Node3D
 ## boarding clock, and each computer poses the passenger from that clock itself (see pose_at).
 ## The body is the player's own character (mesh, skeleton and animations), borrowed from the player scene so
 ## passengers always look and sit exactly like players do.
+## In flight a passenger can be out of their seat (see passenger_escort.gd). Then the clock no longer poses them:
+## they get up, walk where they are told, follow whoever leads them, and walk back and sit down by themselves,
+## each computer moving them from what the server told it.
 
-enum State { WAITING, WALKING, SITTING_DOWN, SEATED }
+enum State { WAITING, WALKING, SITTING_DOWN, SEATED, OUT }
+enum OutStep { GETTING_UP, ROAMING, LED, GOING_BACK } # what a passenger out of their seat is doing
 
 # Declaring Default/Const variables
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn") # where the body is borrowed from
@@ -19,6 +23,10 @@ const BUBBLE_TIME := 3.5 # seconds a speech bubble stays up
 const BUBBLE_FADE := 0.5 # seconds of that the bubble spends fading out
 const BUBBLE_HEIGHT := 2.05 # metres above the feet for the bottom of the bubble while standing
 const SEATED_BUBBLE_HEIGHT := 1.4 # metres above the seated origin, low enough to stay under the overhead bins
+const OUT_BUBBLE_RAISE := 0.35 # extra metres for the speech bubble out of the seat, so it clears the "!" warning
+const LED_CATCH_UP := 6.0 # how fast a led passenger closes the gap (per second, times the gap), so they keep up with a player
+const ARRIVE_DIST := 0.02 # metres from a spot that counts as there
+const MAX_STEP := 0.25 # longest step (seconds) a passenger out of their seat moves at once, so a jump in the clock never teleports them
 
 # controls for the food and water thought cloud
 const CLOUD_ICONS := {
@@ -35,6 +43,7 @@ const CLOUD_LATE := Color(1.0, 0.35, 0.3) # red when time is almost up
 @onready var _cloud: Sprite3D = $Request/Cloud # the cloud itself (changes colour as time runs out)
 @onready var _icon: Sprite3D = $Request/Icon # food or water picture inside the cloud
 @onready var _time_label: Label3D = $Request/Time # seconds left
+@onready var warning: Label3D = $Warning # the "!" over a passenger who left their seat, seen through the seats
 
 # Declaring tracking variables
 var seat: Seat = null # the seat this passenger walks to
@@ -45,6 +54,16 @@ var _sit: Transform3D # where the seated pose goes, in the parent's space
 var _anim: AnimationPlayer # the borrowed animations
 var _tint_color: Color = Color.WHITE # colour multiplied over the clothes
 var _bubble_tween: Tween # the bubble's fade, if one is playing
+var _last_time: float = 0.0 # the clock at the last update, so out of the seat we know how much time went by
+
+# tracking a passenger out of their seat
+var _out: bool = false # true from getting up until they are back in the seat
+var _step: int = OutStep.GETTING_UP # what they are doing while out
+var _path: PackedVector3Array = [] # spots still to walk to, in the parent's space (the first one next)
+var _eased: float = 0.0 # 0 to 1 through getting up or sitting down
+var _ease_from: Transform3D # where sitting back down starts from
+var _lead_spot: Vector3 # while led: where they should be, in the parent's space
+var _lead_look: Vector3 # while led: who they face (the leader), in the parent's space
 
 
 # Called when the node enters the scene tree for the first time.
@@ -52,6 +71,7 @@ func _ready() -> void:
 	_borrow_body()
 	bubble.visible = false
 	request.visible = false
+	warning.visible = false
 	visible = false
 
 
@@ -103,9 +123,8 @@ func pose_at(time: float) -> Transform3D:
 	# sitting down: easing from the standing spot in the row into the seat
 	var walk = walk_time()
 	if t >= walk:
-		var standing = Transform3D(Basis(Vector3.UP, _leg_yaw(_route.size() - 2)), _route[_route.size() - 1])
 		var amount = clampf((t - walk) / SIT_TIME, 0.0, 1.0)
-		return standing.interpolate_with(_sit, smoothstep(0.0, 1.0, amount))
+		return standing_pose().interpolate_with(_sit, smoothstep(0.0, 1.0, amount))
 
 	# walking: finding the leg of the route we are on
 	var leg = 0
@@ -127,11 +146,30 @@ func pose_at(time: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, yaw), pos)
 
 
+func standing_pose() -> Transform3D:
+	## This function gives standing in the row in front of the seat, facing it, in the parent's space
+	return Transform3D(Basis(Vector3.UP, _leg_yaw(_route.size() - 2)), _route[_route.size() - 1])
+
+
+func row_spot() -> Vector3:
+	## This function gives the spot in the aisle beside this passenger's row, in the parent's space
+	return _route[_route.size() - 2]
+
+
 func update(time: float) -> void:
 	## This function poses the passenger and picks the animation for a moment of the boarding clock
 	# time: boarding-clock seconds
+	var delta = clampf(time - _last_time, 0.0, MAX_STEP)
+	_last_time = time
+
+	# out of the seat they move by themselves, not from the clock
+	if _out:
+		_update_out(delta)
+		return
+
 	state = state_at(time)
 	visible = state != State.WAITING
+	warning.visible = false
 
 	# Guard case for a passenger who hasn't reached the door yet
 	if state == State.WAITING:
@@ -195,6 +233,154 @@ func clear_request() -> void:
 func has_request() -> bool:
 	## This function says if they are waiting for food or water
 	return request.visible
+
+
+# ---------------- out of their seat ----------------
+
+func get_up() -> void:
+	## This function has the passenger stand up out of their seat into their row (runs on every computer)
+	_out = true
+	state = State.OUT
+	_step = OutStep.GETTING_UP
+	_path = PackedVector3Array()
+	_eased = 0.0
+	transform = _sit
+	visible = true
+
+
+func walk_to(from: Vector3, to: Vector3) -> void:
+	## This function has a passenger out of their seat walk from one spot to another, then stand there
+	# from: where they start, as the server sees it (so every computer agrees again)
+	# to: where they stop, in the parent's space
+	# Guard case for a passenger in their seat
+	if not _out:
+		return
+	position = from
+	_path = PackedVector3Array([to])
+	_step = OutStep.ROAMING
+
+
+func stand_at(pos: Vector3) -> void:
+	## This function has a passenger out of their seat stop and stand at a spot (when they are let go)
+	# pos: where they stand, as the server sees it, in the parent's space
+	# Guard case for a passenger in their seat
+	if not _out:
+		return
+	position = pos
+	_path = PackedVector3Array()
+	_step = OutStep.ROAMING
+
+
+func follow(spot: Vector3, look: Vector3) -> void:
+	## This function has a passenger out of their seat be led: they move to a spot and face their leader (call every frame)
+	# spot: where they should be, in the parent's space
+	# look: the leader, in the parent's space
+	# Guard case for a passenger in their seat
+	if not _out:
+		return
+	_step = OutStep.LED
+	_lead_spot = spot
+	_lead_look = look
+
+
+func sit_back() -> void:
+	## This function has a passenger out of their seat walk into their row and sit down again
+	# Guard case for a passenger in their seat
+	if not _out:
+		return
+	_path = PackedVector3Array([row_spot(), standing_pose().origin])
+	_step = OutStep.GOING_BACK
+	_eased = 0.0
+
+
+func is_out() -> bool:
+	## This function says if the passenger is out of their seat (sitting back down counts until they are in it)
+	return _out
+
+
+func is_led() -> bool:
+	## This function says if someone is leading the passenger right now
+	return _out and _step == OutStep.LED
+
+
+func is_wandering() -> bool:
+	## This function says if the passenger is up and about on their own (not getting up, led or sitting back down)
+	return _out and _step == OutStep.ROAMING
+
+
+func _update_out(delta: float) -> void:
+	## This function moves a passenger out of their seat on by one frame, and shows the warning while nobody helps them
+	# delta: seconds since the last update
+	match _step:
+		OutStep.GETTING_UP:
+			# easing up out of the seat into the row, then they are up and about
+			_eased = minf(_eased + delta / SIT_TIME, 1.0)
+			transform = _sit.interpolate_with(standing_pose(), smoothstep(0.0, 1.0, _eased))
+			_play("sit", 1.0)
+			if _eased >= 1.0:
+				_step = OutStep.ROAMING
+		OutStep.ROAMING:
+			_walk_path(delta)
+		OutStep.LED:
+			# keeping up with the leader: the further behind, the faster they go
+			var gap = position.distance_to(_lead_spot)
+			position = position.move_toward(_lead_spot, maxf(WALK_SPEED, gap * LED_CATCH_UP) * delta)
+			_turn_toward(_lead_look, delta)
+			_play("Walk" if gap > ARRIVE_DIST else "Idle", 1.0)
+		OutStep.GOING_BACK:
+			_go_back(delta)
+
+	bubble.position.y = BUBBLE_HEIGHT + OUT_BUBBLE_RAISE
+	warning.visible = _step == OutStep.GETTING_UP or _step == OutStep.ROAMING
+
+
+func _go_back(delta: float) -> void:
+	## This function walks a passenger into their row, then eases them down into the seat and ends their time out
+	# delta: seconds since the last update
+	# walking into the row first
+	if not _path.is_empty():
+		_walk_path(delta)
+		if _path.is_empty():
+			_ease_from = transform
+		return
+
+	# sitting down, then the clock poses them again (they are past their boarding, so seated)
+	_eased = minf(_eased + delta / SIT_TIME, 1.0)
+	transform = _ease_from.interpolate_with(_sit, smoothstep(0.0, 1.0, _eased))
+	_play("sit", 1.0)
+	if _eased >= 1.0:
+		_out = false
+		state = State.SEATED
+		warning.visible = false
+		bubble.position.y = SEATED_BUBBLE_HEIGHT
+
+
+func _walk_path(delta: float) -> void:
+	## This function walks toward the next spot of the path at the boarding walk speed, or stands still with none left
+	# delta: seconds since the last update
+	# Guard case for having arrived
+	if _path.is_empty():
+		_play("Idle", 1.0)
+		return
+
+	var next = _path[0]
+	_turn_toward(next, delta)
+	position = position.move_toward(next, WALK_SPEED * delta)
+	_play("Walk", WALK_ANIM_SPEED)
+	if position.distance_to(next) <= ARRIVE_DIST:
+		_path.remove_at(0)
+
+
+func _turn_toward(point: Vector3, delta: float) -> void:
+	## This function turns the passenger a little toward a spot on the floor (the rig faces +Z)
+	# point: what to face, in the parent's space
+	# delta: seconds since the last update
+	var dir = point - position
+	# Guard case for standing on the spot already (no direction to face)
+	if Vector2(dir.x, dir.z).length() < ARRIVE_DIST:
+		return
+	var yaw = lerp_angle(transform.basis.get_euler().y, atan2(dir.x, dir.z), clampf(delta / TURN_TIME, 0.0, 1.0))
+	transform.basis = Basis(Vector3.UP, yaw)
 
 
 func _leg_yaw(leg: int) -> float:

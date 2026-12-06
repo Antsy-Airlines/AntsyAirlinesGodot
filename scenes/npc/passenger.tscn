@@ -17,6 +17,20 @@ vertical_alignment = 2
 autowrap_mode = 3
 width = 640.0
 
+[node name="Warning" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.15, 0)
+visible = false
+pixel_size = 0.006
+billboard = 1
+no_depth_test = true
+render_priority = 6
+outline_render_priority = 5
+modulate = Color(1, 0.35, 0.25, 1)
+outline_modulate = Color(0.04, 0.06, 0.12, 1)
+text = "!"
+font_size = 64
+outline_size = 16
+
 [node name="Request" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
 visible = false
