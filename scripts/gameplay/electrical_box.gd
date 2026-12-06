@@ -6,6 +6,8 @@ extends Interactable
 ## The server picks when it fails, keeps the repair going and decides who repairs; every computer shows the result.
 ## The box's front faces its +z.
 
+signal fixed(ids: Array, seconds: float) # server: these players fixed the box after it was broken this long
+
 # Declaring Default/Const variables
 const REPAIR_SLACK := 0.75 # extra metres a repairer can drift before the repair pauses
 const BOX_SIZE := Vector3(0.5, 0.6, 0.18) # width, height, depth (metres)
@@ -29,6 +31,7 @@ var broken: bool = false # true while it needs repairing, on every computer
 var progress: float = 0.0 # seconds of repair done, on every computer
 var repairer_id: int = 0 # who is repairing it (0 = nobody), on every computer
 var time_flying: float = 0.0 # server: seconds the plane has been flying
+var broken_for: float = 0.0 # server: seconds the box has been broken this time
 var _next_in: float = 0.0 # server: seconds until the next failure
 var _light_mat: StandardMaterial3D # the light on the front, green or red
 var _warning: Label3D # text over the box while it is broken
@@ -112,6 +115,7 @@ func fail() -> void:
 	# Guard case for a box already broken
 	if broken:
 		return
+	broken_for = 0.0
 	_set_broken.rpc(true)
 
 
@@ -133,6 +137,7 @@ func _spawn(delta: float) -> void:
 func _while_broken(delta: float) -> void:
 	## This function drains integrity, pauses a repairer who walked off, and fixes the box when done (server only)
 	# delta: seconds since the last frame
+	broken_for += delta
 	if integrity != null:
 		integrity.damage(drain_per_sec * delta)
 
@@ -145,6 +150,7 @@ func _while_broken(delta: float) -> void:
 		_set_repairer.rpc(0, progress)
 		return
 	if progress >= repair_time:
+		fixed.emit([repairer_id], broken_for)
 		_set_broken.rpc(false)
 
 
