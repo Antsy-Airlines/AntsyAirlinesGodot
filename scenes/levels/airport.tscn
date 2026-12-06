@@ -537,10 +537,11 @@ script = ExtResource("57_turbulence")
 integrity = NodePath("../../Integrity")
 rating = NodePath("../../PassengerRating")
 
-[node name="PassengerEscort" type="Node3D" parent="Plane" unique_id=1166477788 node_paths=PackedStringArray("passengers", "integrity", "cargo")]
+[node name="PassengerEscort" type="Node3D" parent="Plane" unique_id=1166477788 node_paths=PackedStringArray("passengers", "integrity", "rating", "cargo")]
 script = ExtResource("60_escort")
 passengers = NodePath("../Passengers")
 integrity = NodePath("../../Integrity")
+rating = NodePath("../../PassengerRating")
 cargo = NodePath("../../Cargo")
 
 [node name="RunwayStart" type="Marker3D" parent="." unique_id=1166477750]

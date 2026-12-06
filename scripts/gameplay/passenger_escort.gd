@@ -4,6 +4,9 @@ extends Interactable
 ## A player holds left click on them to lead them: they follow close behind at the player's pace (always on the
 ## side away from their row, so they are pulled toward it), and once the player reaches the row they sit back down
 ## by themselves. Letting go of the button lets go of them, and they wander on.
+## Turbulence can also throw passengers out of their seats (knock_out). They land a few rows away in the aisle and
+## stay there dazed instead of wandering, and while nobody helps them the scared passengers lower the rating
+## instead of the plane taking damage. Putting them back is the same: lead them to their row.
 ## While leading, the player's hands are full (no crates, food or toolkit).
 ## The server decides who gets up, where they walk, who leads them and when they are back; every computer moves
 ## the passenger itself from what the server said (passengers aren't networked, see passenger.gd), and the
@@ -22,6 +25,15 @@ const PAUSE_MIN := 1.0 # shortest stop (seconds) between two walks while wanderi
 const PAUSE_MAX := 3.0 # longest stop
 const WANDER_MIN := 1.5 # shortest walk (metres) up or down the aisle
 const WANDER_MAX := 5.0 # longest walk
+const THROW_MIN := 1.5 # shortest distance (metres) along the aisle from their row a knocked-out passenger lands
+const THROW_MAX := 3.0 # longest
+const RATING_STEP := 0.05 # the rating is lowered in steps this big, since it only keeps two decimals
+const KNOCKED_LINES: Array[String] = [
+	"Whoa!",
+	"Aaah!",
+	"My drink!",
+	"Hold on to something!",
+]
 const UP_LINES: Array[String] = [
 	"I need to stretch my legs!",
 	"Where's the bathroom?",
@@ -38,13 +50,16 @@ const THANKS_LINES: Array[String] = [
 
 @export var passengers: Node3D # the boarding manager: who is on the plane, and where the aisle is
 @export var integrity: Node # the integrity it drains while someone wanders
+@export var rating: Node # the passenger rating it lowers while someone is knocked out
 @export var cargo: Node3D # the cargo manager: a player carrying a crate can't lead anyone
-@export var max_out: int = 2 # most passengers out of their seats at once
+@export var max_out: int = 2 # most passengers out of their seats for the director to send another one (turbulence can knock out more)
 @export var drain_per_sec: float = 0.75 # integrity lost every second for each passenger wandering (not while led)
+@export var scare_per_sec: float = 0.05 # rating lost every second for each passenger knocked out (not while led)
 
 # Declaring tracking variables
-var out: Dictionary = {} # seat name -> {"leader": peer id (0 = nobody), "target": where they walk to, "time": seconds out}, on every computer
-var _walk_in: Dictionary = {} # server: seat name -> seconds until they walk somewhere new
+var out: Dictionary = {} # seat name -> {"leader": peer id (0 = nobody), "target": where they walk to, "time": seconds out, "knocked": thrown out by turbulence}, on every computer
+var _walk_in: Dictionary = {} # server: seat name -> seconds until they walk somewhere new (knocked-out passengers walk once, to where they land)
+var _rating_owed: float = 0.0 # server: rating lost so far that is still under one RATING_STEP
 var _ends: Vector2 = Vector2.ZERO # the back and front rows' z along the aisle (worked out once)
 
 
@@ -109,6 +124,9 @@ func interact(id: int) -> void:
 	if p == null:
 		return
 
+	# a knocked-out passenger caught before they landed doesn't get thrown again after
+	if out[p.seat.name].knocked:
+		_walk_in.erase(p.seat.name)
 	_set_leader.rpc(p.seat.name, id, p.position)
 
 
@@ -187,9 +205,22 @@ func send_out(seat_name: String = "") -> String:
 	# Guard case for a passenger already out
 	if out.has(seat_name):
 		return ""
-	_get_up.rpc(seat_name, UP_LINES.pick_random())
+	_get_up.rpc(seat_name, UP_LINES.pick_random(), false)
 	_walk_in[seat_name] = Passenger.SIT_TIME + randf_range(PAUSE_MIN, PAUSE_MAX) / 2.0
 	return seat_name
+
+
+func knock_out(count: int) -> Array:
+	## This function throws random seated passengers out of their seats into the aisle (server only, for the turbulence)
+	# count: how many at most
+	# returns: the seat names of who was thrown out
+	var free = _free_seats()
+	free.shuffle()
+	var knocked = free.slice(0, maxi(count, 0))
+	for seat_name in knocked:
+		_get_up.rpc(seat_name, KNOCKED_LINES.pick_random(), true)
+		_walk_in[seat_name] = Passenger.SIT_TIME
+	return knocked
 
 
 func _free_seats() -> Array:
@@ -207,9 +238,10 @@ func _free_seats() -> Array:
 # ---------------- while they are out (server) ----------------
 
 func _while_out(delta: float) -> void:
-	## This function drains integrity for everyone wandering, walks them about, lets go when a leader is gone,
-	## and sits a led passenger down once their leader reaches their row (server only)
+	## This function drains integrity for everyone wandering and the rating for everyone knocked out, walks them
+	## about, lets go when a leader is gone, and sits a led passenger down once their leader reaches their row (server only)
 	# delta: seconds since the last frame
+	var scared = 0 # knocked-out passengers nobody helps yet
 	for seat_name in out.keys():
 		var p = _passenger_at(seat_name)
 		# Guard case for a passenger that isn't there (should not happen on the server)
@@ -229,14 +261,57 @@ func _while_out(delta: float) -> void:
 				_put_back(seat_name)
 			continue
 
-		# wandering: the plane takes damage, and now and then they walk somewhere new
-		if integrity != null:
+		# knocked out: the scared passengers lower the rating; wandering: the plane takes damage
+		var knocked = out[seat_name].knocked
+		if knocked:
+			scared += 1
+		elif integrity != null:
 			integrity.damage(drain_per_sec * delta)
+
+		# Guard case for nowhere to walk (a knocked-out passenger who already landed)
+		if not _walk_in.has(seat_name):
+			continue
 		_walk_in[seat_name] -= delta
-		if _walk_in[seat_name] <= 0.0:
-			var to = _wander_spot(p)
+		if _walk_in[seat_name] > 0.0:
+			continue
+
+		# landing a few rows away once, or walking somewhere new now and then
+		var to = _throw_spot(p) if knocked else _wander_spot(p)
+		if knocked:
+			_walk_in.erase(seat_name)
+		else:
 			_walk_in[seat_name] = p.position.distance_to(to) / Passenger.WALK_SPEED + randf_range(PAUSE_MIN, PAUSE_MAX)
-			_walk_to.rpc(seat_name, p.position, to)
+		_walk_to.rpc(seat_name, p.position, to)
+
+	_scare(scared, delta)
+
+
+func _scare(scared: int, delta: float) -> void:
+	## This function lowers the rating for the knocked-out passengers, in RATING_STEP steps (server only)
+	# scared: how many are knocked out with nobody helping them
+	# delta: seconds since the last frame
+	_rating_owed += scare_per_sec * scared * delta
+	# Guard case for less than a step owed so far
+	if _rating_owed < RATING_STEP:
+		return
+	if rating != null:
+		rating.change(-_rating_owed)
+	_rating_owed = 0.0
+
+
+func _throw_spot(p: Passenger) -> Vector3:
+	## This function picks where a knocked-out passenger lands: in the aisle a few rows from their own, inside the cabin
+	# p: the passenger
+	# returns: the spot, in plane space
+	var ends = _aisle_ends()
+	var row = p.row_spot().z
+	var dist = randf_range(THROW_MIN, THROW_MAX) * (1.0 if randf() < 0.5 else -1.0)
+
+	# the other way if that would be past an end of the aisle
+	var z = row + dist
+	if z < ends.x or z > ends.y:
+		z = row - dist
+	return Vector3(passengers.aisle_x, passengers.floor_y, clampf(z, ends.x, ends.y))
 
 
 func _wander_spot(p: Passenger) -> Vector3:
@@ -253,10 +328,12 @@ func _wander_spot(p: Passenger) -> Vector3:
 
 
 func _let_go(seat_name: String) -> void:
-	## This function lets go of a led passenger where they stand; they wander on after a short stop (server only)
+	## This function lets go of a led passenger where they stand; they wander on after a short stop, or stay
+	## there if they were knocked out (server only)
 	# seat_name: whose seat
 	var p = _passenger_at(seat_name)
-	_walk_in[seat_name] = randf_range(PAUSE_MIN, PAUSE_MAX)
+	if not out[seat_name].knocked:
+		_walk_in[seat_name] = randf_range(PAUSE_MIN, PAUSE_MAX)
 	_set_leader.rpc(seat_name, 0, p.position if p != null else Vector3.ZERO)
 
 
@@ -272,11 +349,12 @@ func _put_back(seat_name: String) -> void:
 # ---------------- telling everyone ----------------
 
 @rpc("authority", "call_local", "reliable")
-func _get_up(seat_name: String, line: String) -> void:
-	## This function runs on everyone when a passenger gets up out of their seat
+func _get_up(seat_name: String, line: String, knocked: bool) -> void:
+	## This function runs on everyone when a passenger gets up out of their seat, or is thrown out of it
 	# seat_name: whose seat
 	# line: what they say about it ("" for nothing)
-	out[seat_name] = {"leader": 0, "target": Vector3.ZERO, "time": 0.0}
+	# knocked: true if turbulence threw them out (they stay where they land)
+	out[seat_name] = {"leader": 0, "target": Vector3.ZERO, "time": 0.0, "knocked": knocked}
 	var p = _passenger_at(seat_name)
 	# Guard case for a passenger this computer doesn't have yet
 	if p == null:
@@ -355,17 +433,18 @@ func _request_state() -> void:
 	for seat_name in out:
 		var p = _passenger_at(seat_name)
 		var pos = p.position if p != null else Vector3.ZERO
-		list.append([seat_name, out[seat_name].leader, pos, out[seat_name].target, out[seat_name].time])
+		var info = out[seat_name]
+		list.append([seat_name, info.leader, pos, info.target, info.time, info.knocked])
 	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), list)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _apply_state(list: Array) -> void:
 	## This function runs on a client with everyone out of their seat as the server sees them
-	# list: [seat name, leader id, position, walk target, seconds out] for each
+	# list: [seat name, leader id, position, walk target, seconds out, knocked out] for each
 	for entry in list:
 		var seat_name = entry[0]
-		_get_up(seat_name, "")
+		_get_up(seat_name, "", entry[5])
 		out[seat_name].time = entry[4]
 		_set_leader(seat_name, entry[1], entry[2])
 
