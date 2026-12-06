@@ -4,6 +4,9 @@ extends Node
 ## and asks the server to use it when E is pressed. The server checks again before anything happens.
 ## Galley counters use Q instead (they stand next to the front doors), so the nearest Q thing is found
 ## on its own, and when both are in reach the hint shows both lines.
+## Things you drag (a passenger out of their seat) use the left mouse button: pressing it asks the server to grab
+## the nearest one and letting go asks it to let go. Holding is checked every frame, so a release we never got
+## (the window lost focus, the Esc menu opened) still lets go.
 
 signal prompt_changed(text: String) # this computer: what the E hint should say ("" hides it)
 
@@ -17,6 +20,9 @@ const SERVER_SLACK := 0.75 # extra metres the server allows, since it sees our p
 var prompt: String = "" # what the E hint says right now
 var target: Interactable = null # what pressing E would use right now (null if nothing)
 var pick_target: Interactable = null # what pressing Q would use right now (null if nothing)
+var drag_target: Interactable = null # what holding left click would grab right now (null if nothing)
+var dragging: Interactable = null # what we asked to grab and haven't let go of yet (null if nothing)
+var _mouse_was_in_game: bool = false # if the mouse was captured last frame, so the click that takes it back never grabs
 
 
 # Called when the node enters the scene tree for the first time.
@@ -31,10 +37,16 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	target = _nearest_usable(&"interact")
 	pick_target = _nearest_usable(&"pick_up")
+	drag_target = _nearest_usable(&"drag")
 
-	# one line for E and one for Q, when there is something for each
+	# letting go when the button isn't held any more, or the mouse left the game (Esc menu, focus lost)
+	if dragging != null and (not Input.is_action_pressed("drag") or not _mouse_in_game()):
+		_let_go()
+	_mouse_was_in_game = _mouse_in_game()
+
+	# one line for E, one for Q and one for the mouse, when there is something for each
 	var lines = []
-	for thing in [target, pick_target]:
+	for thing in [target, pick_target, drag_target]:
 		if thing != null:
 			lines.append(thing.get_prompt(_player))
 	var text = "
@@ -45,12 +57,22 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# E uses the E thing, Q the Q thing; other keys don't matter here
+	# letting go of the mouse button lets go of what we drag
+	if event.is_action_released("drag"):
+		if dragging != null:
+			get_viewport().set_input_as_handled()
+			_let_go()
+		return
+
+	# E uses the E thing, Q the Q thing, left click grabs the drag thing; other keys don't matter here
 	var thing: Interactable = null
 	if event.is_action_pressed("interact"):
 		thing = target
 	elif event.is_action_pressed("pick_up"):
 		thing = pick_target
+	elif event.is_action_pressed("drag") and _mouse_was_in_game:
+		thing = drag_target
+		dragging = thing
 
 	# Guard case for nothing to use
 	if thing == null:
@@ -62,7 +84,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _nearest_usable(action: StringName) -> Interactable:
 	## This function finds the closest Interactable our player can use right now with a key (or null)
-	# action: "interact" (E) or "pick_up" (Q)
+	# action: "interact" (E), "pick_up" (Q) or "drag" (left click)
 	var best: Interactable = null
 	var best_dist = INF
 	for node in get_tree().get_nodes_in_group(Interactable.GROUP):
@@ -76,6 +98,23 @@ func _nearest_usable(action: StringName) -> Interactable:
 			best = thing
 			best_dist = dist
 	return best
+
+
+func _mouse_in_game() -> bool:
+	## This function says if the mouse is captured by the game, not free for a menu
+	## (a headless game has no mouse at all, like the test bots, so there it always counts as in the game)
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless"
+
+
+func _let_go() -> void:
+	## This function asks the server to let go of what we drag
+	var thing = dragging
+	dragging = null
+
+	# Guard case for something that was taken out of the scene meanwhile
+	if not is_instance_valid(thing) or not thing.is_inside_tree():
+		return
+	_request_release.rpc_id(1, thing.get_path())
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -97,3 +136,20 @@ func _request_interact(target_path: NodePath) -> void:
 		return
 
 	thing.interact(get_multiplayer_authority())
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_release(target_path: NodePath) -> void:
+	## This function runs on the server when this player lets go of the left mouse button on something they drag
+	# target_path: what they were dragging
+	# Guard case for someone letting go for a player that isn't theirs
+	var sender = multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != get_multiplayer_authority():
+		return
+
+	# Guard case for a path that isn't something usable (letting go needs no range check)
+	var thing = get_node_or_null(target_path) as Interactable
+	if thing == null:
+		return
+
+	thing.release(get_multiplayer_authority())
