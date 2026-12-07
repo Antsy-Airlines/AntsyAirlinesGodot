@@ -34,6 +34,7 @@ var time_flying: float = 0.0 # seconds since the flight started (the takeoff set
 var quiet_sounds: Array = [] # sound players that fade with the clouds (the takeoff gives it the engines)
 var _loud_db: Array = [] # each quiet sound's volume before the clouds
 var _islands: Array[Node3D] = [] # the terrain copies still ahead of or beside the plane
+var clear_from: float = -1.0 # time_flying when the clouds started clearing for the landing (-1 = not clearing)
 var _env: Environment # our own copy of the sky settings, so the clouds never leak into the next game
 
 
@@ -122,7 +123,16 @@ func skip_ahead(seconds: float) -> void:
 
 func cloud_cover() -> float:
 	## This function says how much the clouds cover right now (0 = clear, 1 = only clouds outside)
-	return clampf((time_flying - cloud_delay) / cloud_fade_time, 0.0, 1.0)
+	var cover = clampf((time_flying - cloud_delay) / cloud_fade_time, 0.0, 1.0)
+	if clear_from >= 0.0:
+		cover *= 1.0 - clampf((time_flying - clear_from) / cloud_fade_time, 0.0, 1.0)
+	return cover
+
+
+func clear_clouds() -> void:
+	## This function starts clearing the clouds, so the crew can see the runway on the final approach
+	if clear_from < 0.0:
+		clear_from = time_flying
 
 
 func island_spots() -> Array:

@@ -23,6 +23,7 @@ const MIN_GAP := 2.0 # seconds to wait before trying again when nothing could st
 var time_flying: float = 0.0 # seconds the plane has been flying
 var _next_in: float = 0.0 # seconds until the next challenge
 var stopped: bool = false # true once the flight is over (landed or crashed): no more challenges
+var held: bool = false # true during the final approach: no new challenges, the ones going stay
 
 
 # Called when the node enters the scene tree for the first time.
@@ -35,7 +36,7 @@ func _process(delta: float) -> void:
 	# Guard case for clients, the plane not flying, or a plane already down
 	if not multiplayer.is_server() or takeoff == null or takeoff.phase != takeoff.Phase.FLYING:
 		return
-	if stopped or (integrity != null and integrity.has_crashed):
+	if stopped or held or (integrity != null and integrity.has_crashed):
 		return
 
 	time_flying += delta
@@ -50,6 +51,12 @@ func _process(delta: float) -> void:
 func stop() -> void:
 	## This function stops new challenges for good, once the flight is over (the game loop calls it)
 	stopped = true
+
+
+func hold(on: bool) -> void:
+	## This function holds new challenges back (or lets them come again), e.g. while the crew flies the approach
+	# on: true to hold
+	held = on
 
 
 func difficulty(flying: float) -> float:
