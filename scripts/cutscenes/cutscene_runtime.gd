@@ -10,6 +10,7 @@ extends Node3D
 @onready var director: CutsceneDirector = $CutsceneDirector
 @onready var takeoff: Node = airport.get_node("Takeoff")
 @onready var plane: Node3D = airport.get_node("Plane")
+@onready var loading_timer: Node = airport.get_node_or_null("LoadingTimer")
 
 var _locked_player: CharacterBody3D
 var _player_physics_was_on := true
@@ -30,7 +31,16 @@ func _ready() -> void:
 	var game_loop := get_parent().get_parent().get_node_or_null("GameLoop") as GameLoopManager
 	if game_loop != null:
 		game_loop.phase_changed.connect(_on_game_loop_phase)
-	_wait_for_player_and_intro.call_deferred()
+	_intro_with_timer_waiting.call_deferred()
+
+
+func _intro_with_timer_waiting() -> void:
+	# the loading countdown waits for the intro, so it starts when the cutscene is over
+	if play_loading_intro and loading_timer != null:
+		loading_timer.set_watching_cutscene(true)
+	await _wait_for_player_and_intro()
+	if play_loading_intro and loading_timer != null and is_inside_tree():
+		loading_timer.set_watching_cutscene(false)
 
 
 func _wait_for_player_and_intro() -> void:
@@ -43,7 +53,7 @@ func _wait_for_player_and_intro() -> void:
 		if _my_player() != null and get_viewport().get_camera_3d() != null:
 			await get_tree().create_timer(0.25).timeout
 			if is_inside_tree() and int(takeoff.get("phase")) == 0:
-				_play_intro()
+				await _play_intro()
 			return
 		await get_tree().create_timer(0.1).timeout
 
@@ -149,6 +159,7 @@ func _lock_local_player() -> void:
 		_interaction_input_was_on = interactor.is_processing_unhandled_input()
 		interactor.set_process(false)
 		interactor.set_process_unhandled_input(false)
+		interactor.clear_prompt() # it stops updating the hint, so the last one would stay on screen
 
 
 func _unlock_local_player() -> void:

@@ -15,7 +15,7 @@ const TERRAIN_SCENE := preload("res://assets/terrain/mountain3D.glb") # Kushagra
 @export var island_side: float = 700.0 # metres left or right of the plane each island passes
 @export var first_island: float = 900.0 # metres ahead of the plane the first island starts
 @export var terrain_scale: float = 10.0 # same scale as flight.tscn
-@export var drop: float = 400.0 # metres below the plane the terrain sits (same as flight.tscn)
+@export var drop: float = 80.0 # metres below the plane the water and islands sit (close enough to see from the emergency door)
 @export var speed: float = 45.0 # metres per second the scenery slides past (the plane's speed)
 @export var haze_begin: float = 700.0 # metres from the plane where the haze starts
 @export var haze_end: float = 1600.0 # metres from the plane where only haze shows (hides the next island and the ocean's edge)
@@ -40,6 +40,7 @@ var _env: Environment # our own copy of the sky settings, so the clouds never le
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	visible = false
+	$Water.position.y = -drop # keep the ocean at the same height as the island bases
 
 	# laying the islands out ahead of the plane, one every island_gap metres, alternating sides
 	for i in island_count:
