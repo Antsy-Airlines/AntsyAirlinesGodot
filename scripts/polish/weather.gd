@@ -8,6 +8,8 @@ extends Node3D
 ## The server picks the forecast when the round's airport loads (storm_chance; or set_forecast(), which the
 ## route uses), and every computer asks it, so the whole crew flies the same weather. How strong the storm is
 ## comes from how long the plane has been flying, so a late joiner sees the same storm as everyone else.
+## The plane's windows get wet too: drops bead and run down the glass on the ground and stream back (and up over
+## the windscreen) once the plane is rolling.
 ## The look, rain and sounds are local: skipped on a headless server. Lightning timing is local too.
 
 signal forecast_changed # everyone: the server told us this round's weather
@@ -15,6 +17,7 @@ signal forecast_changed # everyone: the server told us this round's weather
 # Declaring Default/Const variables
 const SOUNDS := preload("res://scripts/polish/weather_sounds.gd")
 const SKY_SHADER := preload("res://assets/env/weather_sky.gdshader")
+const GLASS_SHADER := preload("res://assets/plane/glass.gdshader")
 const AIRPORT_LEVEL := 0.35 # how stormy it is on the ground before takeoff (overcast, drizzle, no lightning)
 const LIGHTNING_START := 0.6 # storm level from which lightning strikes
 const AISLE_X := -1.32 # plane space: the middle of the cabin
@@ -50,6 +53,8 @@ var ground_rain: GPUParticles3D # rain falling around the camera on the ground
 var bolt: MeshInstance3D # the last lightning bolt (hidden between strikes)
 var rain_sound: AudioStreamPlayer
 var thunder_sounds: Array[AudioStreamPlayer] = []
+var windows: Array[GeometryInstance3D] = [] # the plane's glass, wet in the rain
+var window_flow: float = 0.0 # 0 = drops run down the glass, 1 = the airflow pushes them (eased in on takeoff)
 var _visual: bool = false # there is a screen to show it on
 var _built: bool = false
 var _env: Environment # our own copy of the sky settings, so the storm never leaks into the next round
@@ -88,6 +93,7 @@ func _process(delta: float) -> void:
 		return
 
 	var flying = flight_loop != null and flight_loop.get("running") == true
+	_update_windows(delta)
 	_update_env()
 	_update_rain(flying)
 	_update_lightning(delta, flying)
@@ -328,6 +334,29 @@ func _play_thunder(power: float) -> void:
 			return
 
 
+func _update_windows(delta: float) -> void:
+	## This function wets the plane's windows as hard as it rains; once the plane rolls, the airflow takes the drops
+	var moving = takeoff != null and int(takeoff.get("phase")) > 0
+	window_flow = move_toward(window_flow, 1.0 if moving else 0.0, delta / 6.0)
+	var back := -plane.global_basis.z if plane != null else Vector3.BACK
+	for glass in windows:
+		glass.set_instance_shader_parameter("rain", storm_level)
+		glass.set_instance_shader_parameter("flow", window_flow)
+		glass.set_instance_shader_parameter("back_dir", back)
+
+
+func _find_windows() -> void:
+	## This function finds every pane of glass on the plane (meshes using the glass shader)
+	if plane == null:
+		return
+	for mesh in plane.find_children("*", "MeshInstance3D", true, false):
+		for i in mesh.mesh.get_surface_count():
+			var mat = mesh.get_active_material(i)
+			if mat is ShaderMaterial and mat.shader == GLASS_SHADER:
+				windows.append(mesh)
+				break
+
+
 # ---------------- building it (once, when the forecast first says storm) ----------------
 
 func _build() -> void:
@@ -373,6 +402,7 @@ func _build() -> void:
 	_rain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_make_ground_rain()
 	_make_flight_rain()
+	_find_windows()
 
 	rain_sound = AudioStreamPlayer.new()
 	rain_sound.name = "RainSound"

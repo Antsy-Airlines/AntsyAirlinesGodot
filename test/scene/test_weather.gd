@@ -96,3 +96,23 @@ func test_storm_sounds_are_made_from_noise() -> void:
 	assert_int(rain.loop_mode).is_equal(AudioStreamWAV.LOOP_FORWARD)
 	assert_int(rain.data.size()).is_greater(20000)
 	assert_int(sounds.thunder().size()).is_equal(3)
+
+
+func test_windows_get_wet_and_the_drops_blow_back_in_flight() -> void:
+	await _load(1)
+	await await_millis(100)
+	assert_int(_weather.windows.size()).is_greater(3)
+	var pane = _weather.windows[0]
+	assert_float(pane.get_instance_shader_parameter("rain")).is_equal_approx(Weather.AIRPORT_LEVEL, 0.01)
+	assert_float(_weather.window_flow).is_equal(0.0)
+	await _fly(_weather.storm_delay + _weather.storm_build + 1.0)
+	_weather.window_flow = 0.99
+	await await_millis(100)
+	assert_float(pane.get_instance_shader_parameter("rain")).is_equal(1.0)
+	assert_float(pane.get_instance_shader_parameter("flow")).is_equal(1.0)
+
+
+func test_dry_weather_leaves_the_windows_dry() -> void:
+	await _load(0)
+	await await_millis(100)
+	assert_array(_weather.windows).is_empty()
