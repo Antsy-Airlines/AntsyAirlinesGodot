@@ -2,8 +2,8 @@ class_name GameLoopManager
 extends Node
 ## Game loop: the round from start to finish, and the one place that decides when the flight ends.
 ## LOADING -> TAKEOFF -> FLYING, then the flight ends one of two ways:
-##   landed: the plane has flown flight_seconds (or the host pressed F8 in a debug run)
-##   crashed: Integrity hit 0 (this listens for its `crashed` signal), or F9 in a debug run
+##   landed: the plane has flown flight_seconds (or the host pressed Land now on the debug panel)
+##   crashed: Integrity hit 0 (this listens for its `crashed` signal), or Crash now on the debug panel
 ## The moment it ends the server freezes the payout (FlightResults.end_flight), stops new challenges and stops
 ## Integrity draining. Everyone sees the landing or crash cinematic (LANDING / GAME_OVER), then the results
 ## screen (RESULTS). Back to Lobby on that screen sends the crew to the waiting room, and this goes back to LOBBY
@@ -60,6 +60,8 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	HighLevelNetworkHandler.game_started.connect(_on_game_started)
 	HighLevelNetworkHandler.game_ended.connect(_on_game_ended)
+	DebugPanel.add_action(self, "Land now", func() -> void: _request_debug_finish.rpc_id(1, true), _can_debug_finish)
+	DebugPanel.add_action(self, "Crash now", func() -> void: _request_debug_finish.rpc_id(1, false), _can_debug_finish)
 	if DisplayServer.get_name() != "headless":
 		_make_transition_screen()
 
@@ -92,23 +94,9 @@ func _process(delta: float) -> void:
 			_show_results()
 
 
-# Called for input nothing else used.
-func _unhandled_input(event: InputEvent) -> void:
-	# F8 / F9 only work for the host in a debug run, after the takeoff
-	# Guard case for a release build, or not flying
-	if not OS.is_debug_build() or phase != Phase.FLYING:
-		return
-
-	# Guard case for anything but a fresh key press from the host
-	if not event is InputEventKey or not event.pressed or event.echo:
-		return
-	if not HighLevelNetworkHandler.is_host():
-		return
-
-	if event.keycode == KEY_F8:
-		_request_debug_finish.rpc_id(1, true)
-	elif event.keycode == KEY_F9:
-		_request_debug_finish.rpc_id(1, false)
+func _can_debug_finish() -> bool:
+	## This function says if the debug panel's Land now / Crash now can be used: only the host, while flying
+	return phase == Phase.FLYING and HighLevelNetworkHandler.is_host()
 
 
 # ---------------- binding to the airport ----------------
@@ -370,7 +358,7 @@ func _apply_state(server_phase: int, server_round: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_debug_finish(success: bool) -> void:
-	## This function runs on the server when the host presses F8 (land) or F9 (crash) in a debug run
+	## This function runs on the server when the host presses Land now or Crash now on the debug panel
 	# success: true to land, false to crash
 	# Guard case for not being the server, or someone other than the host asking
 	if not multiplayer.is_server():
