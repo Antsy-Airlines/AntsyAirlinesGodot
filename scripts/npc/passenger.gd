@@ -9,9 +9,14 @@ extends Node3D
 ## In flight a passenger can be out of their seat (see passenger_escort.gd). Then the clock no longer poses them:
 ## they get up, walk where they are told, follow whoever leads them, and walk back and sit down by themselves,
 ## each computer moving them from what the server told it.
+## Speech types itself out a letter at a time with a short blip in the passenger's own voice (a pitch picked
+## from their name, so every computer hears the same voice). That runs locally on each computer from the same
+## say() call; a dedicated server shows the whole line at once and stays quiet.
 
 enum State { WAITING, WALKING, SITTING_DOWN, SEATED, OUT }
 enum OutStep { GETTING_UP, ROAMING, LED, GOING_BACK } # what a passenger out of their seat is doing
+
+signal blipped(character: String) # a blip played for this letter of a line being typed out
 
 # Declaring Default/Const variables
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn") # where the body is borrowed from
@@ -19,7 +24,7 @@ const WALK_SPEED := 1.6 # metres per second down the aisle (players walk at 5)
 const WALK_ANIM_SPEED := 0.6 # walk animation playback scale, so the steps match the slower walk
 const TURN_TIME := 0.3 # seconds to turn to face a new direction at a corner of the route
 const SIT_TIME := 0.6 # seconds to lower from standing in the row into the seat
-const BUBBLE_TIME := 3.5 # seconds a speech bubble stays up
+const BUBBLE_TIME := 3.5 # seconds a speech bubble stays up once the line is fully typed out
 const BUBBLE_FADE := 0.5 # seconds of that the bubble spends fading out
 const BUBBLE_HEIGHT := 2.05 # metres above the feet for the bottom of the bubble while standing
 const SEATED_BUBBLE_HEIGHT := 1.4 # metres above the seated origin, low enough to stay under the overhead bins
@@ -27,6 +32,24 @@ const OUT_BUBBLE_RAISE := 0.35 # extra metres for the speech bubble out of the s
 const LED_CATCH_UP := 6.0 # how fast a led passenger closes the gap (per second, times the gap), so they keep up with a player
 const ARRIVE_DIST := 0.02 # metres from a spot that counts as there
 const MAX_STEP := 0.25 # longest step (seconds) a passenger out of their seat moves at once, so a jump in the clock never teleports them
+
+# controls for typing a line out
+const CHAR_TIME := 0.035 # seconds between letters
+const SPACE_TIME := 0.01 # seconds after a space (no blip either)
+const COMMA_PAUSE := 0.15 # seconds after a comma, semicolon or colon
+const STOP_PAUSE := 0.3 # seconds after a full stop, "!" or "?"
+const BLIP_GAP := 0.03 # seconds at least between two blips, so a slow frame doesn't stack them
+const PITCH_MIN := 0.8 # lowest voice (pitch scale)
+const PITCH_MAX := 1.35 # highest voice (pitch scale)
+const VOICE_VOLUME := -8.0 # dB for the blips
+const VOICE_RANGE := 18.0 # metres the blips can be heard from
+
+# controls for the generated blip sound (until it comes from a sound file)
+const BLIP_RATE := 22050 # samples per second
+const BLIP_LENGTH := 0.045 # seconds per blip
+const BLIP_TONE := 520.0 # Hz of the pulse wave at pitch scale 1
+const BLIP_DUTY := 0.35 # 0 to 1: how much of each wave is high (0.5 = plain square)
+const BLIP_LOUDNESS := 0.35 # 0 to 1 of full scale at the start (fades to 0 by the end)
 
 # controls for the food and water thought cloud
 const CLOUD_ICONS := {
@@ -56,6 +79,14 @@ var _tint_color: Color = Color.WHITE # colour multiplied over the clothes
 var _bubble_tween: Tween # the bubble's fade, if one is playing
 var _last_time: float = 0.0 # the clock at the last update, so out of the seat we know how much time went by
 
+# tracking speech
+static var _blip_stream: AudioStreamWAV = null # the blip sound, made once and shared by every passenger
+var line: String = "" # the whole line being said (the bubble may still be typing it out)
+var _voice: AudioStreamPlayer3D = null # plays the blips (none on a dedicated server)
+var _shown: int = 0 # letters of the line in the bubble so far
+var _type_wait: float = 0.0 # seconds until the next letter
+var _last_blip: int = -1000000 # msec (engine ticks) of the last blip, for BLIP_GAP
+
 # tracking a passenger out of their seat
 var _out: bool = false # true from getting up until they are back in the seat
 var _step: int = OutStep.GETTING_UP # what they are doing while out
@@ -73,6 +104,37 @@ func _ready() -> void:
 	request.visible = false
 	warning.visible = false
 	visible = false
+	set_process(false)
+
+	# Guard case for a dedicated server, which nobody listens to
+	if HighLevelNetworkHandler.is_server_launch():
+		return
+	_voice = AudioStreamPlayer3D.new()
+	_voice.name = "Voice"
+	_voice.stream = blip_sound()
+	_voice.pitch_scale = voice_pitch()
+	_voice.volume_db = VOICE_VOLUME
+	_voice.max_distance = VOICE_RANGE
+	add_child(_voice)
+
+
+# Called every frame while a line is being typed out.
+func _process(delta: float) -> void:
+	## This function types the line on by however many letters are due this frame
+	# delta: seconds since the last frame
+	_type_wait -= delta
+	while _type_wait <= 0.0 and _shown < line.length():
+		var character = line[_shown]
+		_shown += 1
+		bubble.text = line.left(_shown)
+		_type_wait += char_time(character)
+		if makes_blip(character):
+			_blip(character)
+
+	# typed out: the bubble's time starts now
+	if _shown >= line.length():
+		set_process(false)
+		_start_fade()
 
 
 func setup(new_seat: Seat, route: PackedVector3Array, sit: Transform3D, start: float, tint: Color) -> void:
@@ -185,14 +247,112 @@ func update(time: float) -> void:
 
 
 func say(text: String) -> void:
-	## This function shows a line in the speech bubble for a few seconds, then fades it out
-	# text: what the passenger says
-	bubble.text = text
+	## This function types a line out in the speech bubble, keeps it up for a few seconds, then fades it out
+	# text: what the passenger says (replaces a line still being typed)
+	line = text
 	bubble.visible = true
 	bubble.modulate.a = 1.0
 	bubble.outline_modulate.a = 1.0
 
-	# starting the fade over, if they were already talking
+	# starting over, if they were already talking
+	if _bubble_tween != null:
+		_bubble_tween.kill()
+		_bubble_tween = null
+
+	# Guard case for a dedicated server (nobody watches it type) or nothing to type
+	if HighLevelNetworkHandler.is_server_launch() or text.is_empty():
+		bubble.text = text
+		_shown = text.length()
+		set_process(false)
+		_start_fade()
+		return
+
+	bubble.text = ""
+	_shown = 0
+	_type_wait = 0.0
+	set_process(true)
+
+
+func is_typing() -> bool:
+	## This function says if the bubble is still typing its line out
+	return is_processing()
+
+
+func voice_pitch() -> float:
+	## This function gives this passenger's voice pitch (from their name, so it is the same on every computer)
+	return pitch_for(name)
+
+
+static func pitch_for(seed_text: String) -> float:
+	## This function turns a name into a voice pitch between PITCH_MIN and PITCH_MAX
+	# seed_text: the passenger's name
+	var amount = float(posmod(seed_text.hash(), 1000)) / 999.0
+	return lerpf(PITCH_MIN, PITCH_MAX, amount)
+
+
+static func char_time(character: String) -> float:
+	## This function gives the seconds to wait after typing a letter (longer after punctuation)
+	# character: the letter just typed
+	match character:
+		" ":
+			return SPACE_TIME
+		",", ";", ":":
+			return COMMA_PAUSE
+		".", "!", "?":
+			return STOP_PAUSE
+	return CHAR_TIME
+
+
+static func makes_blip(character: String) -> bool:
+	## This function says if typing a letter makes a blip (spaces and line breaks don't)
+	# character: the letter typed
+	return not character.strip_edges().is_empty()
+
+
+static func type_time(text: String) -> float:
+	## This function gives the seconds a line takes to type out, up to its last letter
+	# text: the line
+	var total = 0.0
+	for i in maxi(text.length() - 1, 0):
+		total += char_time(text[i])
+	return total
+
+
+static func blip_sound() -> AudioStream:
+	## This function gives the blip sound: a short fading pulse wave, made in code once and shared
+	# Guard case for already having made it
+	if _blip_stream != null:
+		return _blip_stream
+	var count = int(BLIP_RATE * BLIP_LENGTH)
+	var data = PackedByteArray()
+	data.resize(count * 2)
+	for i in count:
+		var phase = fmod(i * BLIP_TONE / BLIP_RATE, 1.0)
+		var high = 1.0 if phase < BLIP_DUTY else -1.0
+		var fade = 1.0 - float(i) / count
+		data.encode_s16(i * 2, int(high * fade * BLIP_LOUDNESS * 32767.0))
+	_blip_stream = AudioStreamWAV.new()
+	_blip_stream.format = AudioStreamWAV.FORMAT_16_BITS
+	_blip_stream.mix_rate = BLIP_RATE
+	_blip_stream.stereo = false
+	_blip_stream.data = data
+	return _blip_stream
+
+
+func _blip(character: String) -> void:
+	## This function plays one blip for a typed letter (the one player restarts), unless one played too recently
+	# character: the letter typed
+	var now = Time.get_ticks_msec()
+	# Guard case for no voice (dedicated server) or a blip too soon after the last one
+	if _voice == null or now - _last_blip < int(BLIP_GAP * 1000.0):
+		return
+	_last_blip = now
+	_voice.play()
+	blipped.emit(character)
+
+
+func _start_fade() -> void:
+	## This function keeps the finished line up for BUBBLE_TIME, fading out over the end of it
 	if _bubble_tween != null:
 		_bubble_tween.kill()
 	_bubble_tween = create_tween()

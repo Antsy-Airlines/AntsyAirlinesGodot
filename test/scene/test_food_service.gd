@@ -233,7 +233,7 @@ func test_giving_the_right_item_serves_them() -> void:
 	var p = _passenger(seat_name)
 	assert_bool(p.has_request()).is_false()
 	assert_bool(p.is_talking()).is_true()
-	assert_bool(_service.THANKS_LINES.has(p.bubble.text)).is_true()
+	assert_bool(_service.THANKS_LINES.has(p.line)).is_true()
 
 
 func test_the_wrong_item_does_nothing() -> void:
@@ -267,7 +267,7 @@ func test_running_out_of_time_closes_it_with_a_complaint() -> void:
 
 	var p = _passenger(seat_name)
 	assert_bool(p.has_request()).is_false()
-	assert_bool(_service.MISSED_LINES.has(p.bubble.text)).is_true()
+	assert_bool(_service.MISSED_LINES.has(p.line)).is_true()
 
 
 # ---------------- the thought cloud ----------------
