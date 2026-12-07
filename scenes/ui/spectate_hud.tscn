@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/spectate_hud.gd" id="1_spectate"]
+
+[node name="SpectateHud" type="CanvasLayer"]
+script = ExtResource("1_spectate")
+
+[node name="SpectatePanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -200.0
+offset_top = -112.0
+offset_right = 200.0
+offset_bottom = -48.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Rows" type="VBoxContainer" parent="SpectatePanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SpectateLabel" type="Label" parent="SpectatePanel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+text = "Spectating"
+horizontal_alignment = 1
+
+[node name="SpectateHint" type="Label" parent="SpectatePanel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Click for next"
+horizontal_alignment = 1

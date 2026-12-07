@@ -8,6 +8,7 @@ extends Node
 ## the nearest one and letting go asks it to let go. Holding is checked every frame, so a release we never got
 ## (the window lost focus, the Esc menu opened) still lets go.
 ## G drops whatever our hands hold: it asks the server, which hands the item back to the system it came from (Carry.drop).
+## A dead player (Life) uses nothing: no prompt, no keys, and the server ignores their requests.
 
 signal prompt_changed(text: String) # this computer: what the E hint should say ("" hides it)
 
@@ -37,6 +38,12 @@ func _ready() -> void:
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(_delta: float) -> void:
+	# Guard case for a dead player: nothing to use, and nothing held to drag
+	if Life.is_dead(_player):
+		dragging = null
+		clear_prompt()
+		return
+
 	target = _nearest_usable(&"interact")
 	pick_target = _nearest_usable(&"pick_up")
 	drag_target = _nearest_usable(&"drag")
@@ -65,6 +72,7 @@ func clear_prompt() -> void:
 	## This function drops what we were about to use and hides the E hint (for when this stops looking, like in a cutscene)
 	target = null
 	pick_target = null
+	drag_target = null
 	if prompt != "":
 		prompt = ""
 		prompt_changed.emit("")
@@ -81,6 +89,10 @@ func drop_prompt() -> String:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Guard case for a dead player: the keys do nothing
+	if Life.is_dead(_player):
+		return
+
 	# G drops what we hold (the server checks again)
 	if event.is_action_pressed("drop"):
 		var hands = Carry.of(_player)
@@ -158,9 +170,9 @@ func _request_interact(target_path: NodePath) -> void:
 	if sender != 0 and sender != get_multiplayer_authority():
 		return
 
-	# Guard case for a path that isn't something usable
+	# Guard case for a dead player, or a path that isn't something usable
 	var thing = get_node_or_null(target_path) as Interactable
-	if thing == null:
+	if Life.is_dead(_player) or thing == null:
 		return
 
 	# Guard case for being out of reach or nothing to do, as the server sees it
@@ -200,8 +212,8 @@ func drop_for(sender: int) -> void:
 	if sender != 0 and sender != get_multiplayer_authority():
 		return
 
-	# Guard case for empty hands (nothing to drop)
+	# Guard case for a dead player (death already dropped it), or empty hands (nothing to drop)
 	var hands = Carry.of(_player)
-	if hands == null or hands.is_empty():
+	if Life.is_dead(_player) or hands == null or hands.is_empty():
 		return
 	hands.drop()
