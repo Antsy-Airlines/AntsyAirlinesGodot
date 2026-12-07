@@ -1,11 +1,13 @@
 [gd_resource type="Environment" format=3]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
-ground_bottom_color = Color(0.66, 0.7, 0.76, 1)
-ground_horizon_color = Color(0.66, 0.7, 0.76, 1)
+[sub_resource type="PhysicalSkyMaterial" id="PhysicalSkyMaterial_sky"]
+rayleigh_coefficient = 1.8
+turbidity = 6.0
+ground_color = Color(0.04, 0.2, 0.32, 1)
+energy_multiplier = 4.0
 
 [sub_resource type="Sky" id="Sky_sky"]
-sky_material = SubResource("ProceduralSkyMaterial_sky")
+sky_material = SubResource("PhysicalSkyMaterial_sky")
 
 [resource]
 background_mode = 2

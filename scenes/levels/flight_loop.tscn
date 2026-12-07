@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/levels/flight_loop.gd" id="1_loop"]
 [ext_resource type="Material" path="res://assets/terrain/ocean_water.tres" id="2_water"]
+[ext_resource type="Script" path="res://scripts/flight/cloud_field.gd" id="3_clouds"]
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_water"]
 size = Vector2(8000, 8000)
@@ -13,3 +14,6 @@ script = ExtResource("1_loop")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -80, 0)
 material_override = ExtResource("2_water")
 mesh = SubResource("PlaneMesh_water")
+
+[node name="CloudField" type="Node3D" parent="."]
+script = ExtResource("3_clouds")

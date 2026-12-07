@@ -2,15 +2,18 @@
 
 [ext_resource type="Script" path="res://scripts/flight/flight_sky.gd" id="1_sky"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_flight"]
-sky_top_color = Color(0.2, 0.42, 0.8, 1)
-sky_horizon_color = Color(0.6, 0.75, 0.92, 1)
-ground_bottom_color = Color(0.04, 0.24, 0.42, 1)
-ground_horizon_color = Color(0.6, 0.75, 0.92, 1)
+[sub_resource type="PhysicalSkyMaterial" id="PhysicalSkyMaterial_flight"]
+rayleigh_coefficient = 1.8
+mie_coefficient = 0.004
+turbidity = 6.0
+sun_disk_scale = 1.4
+ground_color = Color(0.04, 0.2, 0.32, 1)
+energy_multiplier = 4.0
 
 [sub_resource type="Sky" id="Sky_flight"]
-sky_material = SubResource("ProceduralSkyMaterial_flight")
+sky_material = SubResource("PhysicalSkyMaterial_flight")
 
 [node name="FlightSky" type="Node"]
 script = ExtResource("1_sky")
 flight_sky = SubResource("Sky_flight")
+fog_color = Color(0.72, 0.8, 0.88, 1)
