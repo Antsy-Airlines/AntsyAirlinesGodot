@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 HighLevelNetworkHandler="*uid://0x5k7hcmcu2"
 LobbyDirectory="*res://scripts/network/lobby_directory.gd"
 SceneTransition="*res://scenes/transitions/scene_transition.tscn"
+DebugPanel="*res://scripts/debug/debug_panel.gd"
 UiStyles="*res://scripts/ui/ui_styles.gd"
 Sfx="*res://scripts/audio/sfx.gd"
 
