@@ -60,6 +60,10 @@ func seated_eye_position() -> Vector3:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Guard case for being dead: the Spectator has the view (Esc still frees the mouse)
+	if Life.is_dead(player) and not event.is_action_pressed("ui_cancel"):
+		return
+
 	if event.is_action_pressed("switch_camera"):
 		camera_index = (camera_index + 1) % cameras.size()
 		cameras[camera_index].make_current()
@@ -74,6 +78,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			player.rotate_y(-event.relative.x * mouse_sensitivity) # yaw turns the body (synced via rotation)
 		else:
 			look_seated(-event.relative.x * mouse_sensitivity)
+
+
+func use_own_view() -> void:
+	## This function makes our own chosen camera the one we look through again (after spectating)
+	cameras[camera_index].make_current()
 
 
 func look_seated(yaw_change: float) -> void:
