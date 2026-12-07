@@ -19,7 +19,6 @@ var _cargo # the cargo manager
 func before_test() -> void:
 	_world = TestWorld.new()
 	_timer = _world.airport.get_node("LoadingTimer")
-	_timer._delay_left = 0.0 # skipping the wait for the intro cinematic (test_waits_while_the_intro_plays covers it)
 	_cargo = _world.cargo()
 	_hud = _cargo.get_node("CargoHud")
 	_takeoff = _world.airport.get_node("Takeoff")
@@ -62,15 +61,6 @@ func test_counts_down_while_parked() -> void:
 	assert_float(_timer.time_left).is_less(before - 0.2)
 
 
-func test_waits_while_the_intro_plays() -> void:
-	_timer._delay_left = 0.5
-	var before = _timer.time_left
-	await await_millis(300)
-	assert_float(_timer.time_left).is_equal(before) # still the intro: the clock holds
-	await await_millis(500)
-	assert_float(_timer.time_left).is_less(before) # the intro is over: counting down
-
-
 func test_turns_red_near_the_end() -> void:
 	var clock = _hud.get_node("%Clock")
 	await await_idle_frame()
@@ -101,6 +91,36 @@ func test_stops_and_hides_once_the_plane_leaves() -> void:
 func test_a_late_joiner_gets_the_count() -> void:
 	_timer._apply_state(93.0)
 	assert_float(_timer.time_left).is_equal(93.0)
+
+
+func test_waits_while_a_player_is_in_a_cutscene() -> void:
+	_timer.set_watching_cutscene(true)
+	var left = _timer.time_left
+	await await_millis(200)
+	assert_float(_timer.time_left).is_equal(left)
+	_timer.set_watching_cutscene(false)
+	await await_millis(200)
+	assert_float(_timer.time_left).is_less(left - 0.1)
+
+
+func test_waits_until_every_player_is_out_of_the_cutscene() -> void:
+	_timer._set_watching(1, true)
+	_timer._set_watching(2, true)
+	_timer._set_watching(1, false)
+	var left = _timer.time_left
+	await await_millis(200)
+	assert_float(_timer.time_left).is_equal(left)
+	_timer._set_watching(2, false)
+	await await_millis(200)
+	assert_float(_timer.time_left).is_less(left - 0.1)
+
+
+func test_a_player_leaving_in_a_cutscene_lets_the_count_go_on() -> void:
+	_timer._set_watching(2, true)
+	_timer._on_peer_disconnected(2)
+	var left = _timer.time_left
+	await await_millis(200)
+	assert_float(_timer.time_left).is_less(left - 0.1)
 
 
 # ---------------- cargo value ----------------

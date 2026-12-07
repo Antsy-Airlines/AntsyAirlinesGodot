@@ -6,7 +6,7 @@ extends Interactable
 ## E presses and the prompt come through each player's Interactor, like every other Interactable.
 
 signal cargo_changed(loaded: int, total: int) # everyone: how many crates are inside the plane
-signal crate_loaded(crate_name: String, ids: Array) # server: a crate was put down inside the plane by these players
+signal crate_loaded(crate_name: String, ids: Array)
 
 # Declaring Default/Const variables
 const PICK_RANGE := 2.5 # metres a player can reach a crate from
@@ -158,7 +158,6 @@ func _place_at(crate: Node3D, spot: Transform3D) -> void:
 	# spot: where it sits (origin is the crate's bottom)
 	var in_plane = _in_plane(spot.origin)
 
-	# telling the crew stats who loaded it (read before _set_placed lets go of the crate)
 	if in_plane:
 		crate_loaded.emit(crate.name, [crate.holder_id, crate.helper_id].filter(func(id): return id != 0))
 	_set_placed.rpc(crate.name, spot, in_plane)

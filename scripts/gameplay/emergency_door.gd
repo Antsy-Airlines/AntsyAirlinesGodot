@@ -6,7 +6,7 @@ extends Interactable
 ## The server keeps the countdown and decides who is pushing; every computer shows the result.
 ## This node sits under the plane with no offset, like the food service.
 
-signal fixed(ids: Array, seconds: float) # server: these players shut the door after it was open this long
+signal fixed(ids: Array, seconds: float)
 
 # Declaring Default/Const variables
 const PUSH_SLACK := 0.75 # extra metres a pusher can drift before they stop pushing
@@ -24,7 +24,7 @@ const WARNING_COLOR := Color(1.0, 0.3, 0.25) # the countdown over the door
 var active: bool = false # true while the door is burst open, on every computer
 var time_left: float = 0.0 # seconds until the next big hit, on every computer
 var pushers: Array[int] = [] # peer ids pushing the door, on every computer
-var open_for: float = 0.0 # server: seconds the door has been open this time (the countdown restarts, this doesn't)
+var open_for: float = 0.0
 var _warning: Label3D # the countdown over the door
 
 

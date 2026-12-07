@@ -10,6 +10,6 @@ size = Vector2(8000, 8000)
 script = ExtResource("1_loop")
 
 [node name="Water" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -400, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -80, 0)
 material_override = ExtResource("2_water")
 mesh = SubResource("PlaneMesh_water")

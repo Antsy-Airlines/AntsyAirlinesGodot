@@ -56,6 +56,15 @@ func _process(_delta: float) -> void:
 		prompt_changed.emit(text)
 
 
+func clear_prompt() -> void:
+	## This function drops what we were about to use and hides the E hint (for when this stops looking, like in a cutscene)
+	target = null
+	pick_target = null
+	if prompt != "":
+		prompt = ""
+		prompt_changed.emit("")
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	# letting go of the mouse button lets go of what we drag
 	if event.is_action_released("drag"):

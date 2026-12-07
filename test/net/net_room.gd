@@ -91,7 +91,6 @@ func _quick() -> void:
 	takeoff.roll_time = 0.5
 	takeoff.climb_time = 0.5
 	airport.get_node("LoadingTimer").time_left = 0.5
-	airport.get_node("LoadingTimer")._delay_left = 0.0
 	var director = airport.get_node("ChallengeDirector")
 	director.first_delay = 0.5
 	director._next_in = 0.5

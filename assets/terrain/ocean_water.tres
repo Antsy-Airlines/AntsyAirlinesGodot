@@ -1,6 +1,6 @@
-[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bsioxqm46apf"]
 
-[ext_resource type="Shader" path="res://assets/terrain/water.gdshader" id="1_water"]
+[ext_resource type="Shader" uid="uid://oskf7pniqi1w" path="res://assets/terrain/water.gdshader" id="1_water"]
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_water"]
 
