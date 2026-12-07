@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UiStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/ui_style.gd" id="1_style"]
+[ext_resource type="Theme" path="res://assets/ui/theme/antsy_theme.tres" id="2_theme"]
+[ext_resource type="FontFile" path="res://assets/ui/fonts/Silkscreen-Regular.ttf" id="3_font"]
+[ext_resource type="Material" path="res://assets/ui/shaders/dither_fade_material.tres" id="4_fade"]
+
+[resource]
+script = ExtResource("1_style")
+style_name = &"pixel"
+theme = ExtResource("2_theme")
+world_font = ExtResource("3_font")
+pixel_snap = true
+fade_material = ExtResource("4_fade")
