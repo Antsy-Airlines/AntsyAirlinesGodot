@@ -6,7 +6,7 @@
 [node name="SeatHint" type="CanvasLayer"]
 script = ExtResource("1_hint")
 
-[node name="HintPanel" type="PanelContainer" parent="."]
+[node name="HintPanel" type="PanelContainer" parent="." groups=["hud_panel"]]
 unique_name_in_owner = true
 anchors_preset = 5
 anchor_left = 0.5

@@ -439,9 +439,10 @@ func _build_panel() -> void:
 	_panel.add_theme_stylebox_override("panel", PANEL_STYLE)
 	_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_panel.offset_left = 16.0
-	_panel.offset_top = 276.0 # under the rating and integrity bars
+	_panel.offset_top = 276.0 # under the plane diagram (10 to 266)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
+	_panel.add_to_group("hud_panel") # edge arrows keep clear of it
 	layer.add_child(_panel)
 	var rows = VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 6)

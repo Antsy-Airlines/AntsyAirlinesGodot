@@ -6,7 +6,7 @@
 [node name="InteractionPrompt" type="CanvasLayer"]
 script = ExtResource("1_prompt")
 
-[node name="PromptPanel" type="PanelContainer" parent="."]
+[node name="PromptPanel" type="PanelContainer" parent="." groups=["hud_panel"]]
 unique_name_in_owner = true
 anchors_preset = 7
 anchor_left = 0.5

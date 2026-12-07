@@ -2,8 +2,8 @@ extends Node
 ## Integrity: how much more the plane can take, out of 100. Crash-type challenges (the emergency door, the
 ## electrical box) call damage() while they go unfixed. At 0 the plane crashes: `crashed` fires on every computer
 ## and the server tells the game loop (anything in the current scene with finish_flight()) that the flight failed.
-## The server keeps the exact number; everyone gets it in whole points and shows it in the bar (the IntegrityHud
-## under this node), so a slow drain doesn't flood the network.
+## The server keeps the exact number; everyone gets it in whole points and shows it in the top bar
+## (scripts/ui/top_bar.gd), so a slow drain doesn't flood the network.
 
 signal integrity_changed(value: float, dif: float) # everyone: the new integrity and how much it just moved
 signal crashed # everyone: integrity hit 0

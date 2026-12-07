@@ -6,12 +6,12 @@ extends GdUnitTestSuite
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
 const TimerScript := preload("res://scripts/gameplay/loading_timer.gd") # the clock text
-const HudScript := preload("res://scripts/ui/cargo_hud.gd") # the countdown colours
+const HudScript := preload("res://scripts/ui/top_bar.gd") # the countdown colours
 
 # Declaring tracking variables
 var _world # fresh airport for each test
 var _timer # the loading timer
-var _hud # the cargo overlay
+var _hud # the top bar
 var _takeoff # the takeoff
 var _cargo # the cargo manager
 
@@ -21,7 +21,7 @@ func before_test() -> void:
 	_timer = _world.airport.get_node("LoadingTimer")
 	_timer._delay_left = 0.0 # skipping the wait for the intro cinematic (test_waits_while_the_intro_plays covers it)
 	_cargo = _world.cargo()
-	_hud = _cargo.get_node("CargoHud")
+	_hud = _world.airport.get_node("TopBar")
 	_takeoff = _world.airport.get_node("Takeoff")
 	await await_millis(50)
 
@@ -51,9 +51,9 @@ func test_clock_text() -> void:
 func test_starts_with_the_whole_loading_time_in_the_overlay() -> void:
 	assert_float(_timer.time_left).is_less_equal(_timer.loading_time)
 	assert_float(_timer.time_left).is_greater(_timer.loading_time - 1.0)
-	var clock = _hud.get_node("%Clock")
-	assert_bool(clock.visible).is_true()
-	assert_str(clock.text).is_equal("Takeoff in 4:00")
+	await await_idle_frame()
+	assert_str(_hud.clock_caption.text).is_equal("DEPARTS IN")
+	assert_str(_hud.clock_label.text).is_equal("4:00")
 
 
 func test_counts_down_while_parked() -> void:
@@ -72,7 +72,7 @@ func test_waits_while_the_intro_plays() -> void:
 
 
 func test_turns_red_near_the_end() -> void:
-	var clock = _hud.get_node("%Clock")
+	var clock = _hud.clock_label
 	await await_idle_frame()
 	assert_bool(clock.get_theme_color("font_color").is_equal_approx(HudScript.CLOCK_COLOR)).is_true()
 	_timer.time_left = 20.0
@@ -95,7 +95,8 @@ func test_stops_and_hides_once_the_plane_leaves() -> void:
 	var left = _timer.time_left
 	await await_millis(200)
 	assert_float(_timer.time_left).is_equal(left)
-	assert_bool(_hud.get_node("%Clock").visible).is_false()
+	assert_str(_hud.clock_caption.text).is_equal("TAKING OFF") # the departure countdown is gone
+	assert_bool(_hud.cargo_segment.visible).is_false()
 
 
 func test_a_late_joiner_gets_the_count() -> void:
@@ -112,8 +113,10 @@ func test_heavy_crates_are_worth_more() -> void:
 
 func test_value_of_what_is_loaded_shows_in_the_overlay() -> void:
 	assert_int(_cargo.loaded_value()).is_equal(0)
-	assert_str(_hud.get_node("%Value").text).is_equal("Value $0")
+	await await_idle_frame()
+	assert_str(_hud.payout_label.text).is_equal("$0")
 	_load("Crate1")
 	_load("HeavyCrate1")
 	assert_int(_cargo.loaded_value()).is_equal(350)
-	assert_str(_hud.get_node("%Value").text).is_equal("Value $350")
+	await await_idle_frame()
+	assert_str(_hud.payout_label.text).is_equal("$350")
