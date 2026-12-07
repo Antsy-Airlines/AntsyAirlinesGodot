@@ -64,6 +64,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/results_screen.tscn" id="61_results_screen"]
 [ext_resource type="Script" uid="uid://cfi6u6xjn0fbv" path="res://scripts/ui/alert_hud.gd" id="62_alert_hud"]
 [ext_resource type="Script" path="res://scripts/ui/hint_hud.gd" id="63_hint_hud"]
+[ext_resource type="Script" path="res://scripts/ui/objective_hud.gd" id="64_objective_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -619,3 +620,9 @@ escort = NodePath("../Plane/PassengerEscort")
 [node name="HintHud" type="CanvasLayer" parent="." unique_id=1166477791 node_paths=PackedStringArray("takeoff")]
 script = ExtResource("63_hint_hud")
 takeoff = NodePath("../Takeoff")
+
+[node name="ObjectiveHud" type="CanvasLayer" parent="." unique_id=1166477792 node_paths=PackedStringArray("takeoff", "cargo", "plane")]
+script = ExtResource("64_objective_hud")
+takeoff = NodePath("../Takeoff")
+cargo = NodePath("../Cargo")
+plane = NodePath("../Plane")

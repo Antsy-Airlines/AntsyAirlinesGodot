@@ -151,7 +151,7 @@ func test_nothing_is_locked_while_parked() -> void:
 	assert_int(_takeoff.phase).is_equal(_takeoff.Phase.PARKED)
 	assert_bool(_plane.shift_handle.locked).is_false()
 	assert_str(_plane.shift_handle.get_prompt(me)).is_equal("Press E to start the engines")
-	assert_str(_plane.get_door("CargoDoor").get_prompt(me)).is_equal("Press E to lower the cargo ramp")
+	assert_str(_plane.get_door("CargoDoor").get_prompt(me)).is_equal("Press E to raise the cargo ramp") # it starts lowered for loading
 
 
 # ---------------- rolling and climbing ----------------
