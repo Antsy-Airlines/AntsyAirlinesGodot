@@ -34,6 +34,8 @@ nothing.
 | `cabin_noise` | loop | Cabin white noise while the plane is flying (the engines are paused then) | real (`airplane_white_noise_loop.ogg`, imported with Loop on) |
 | `electrical_failure` | positional | The electrical box fails | real (`short_circuit`) |
 | `electrical_repair` | loop | Crackling at the electrical box while a player repairs it with the toolkit (stops on pause, fix or reset) | real (`electricity_sound`) |
+| `toolkit_pickup` | positional | A player takes the toolkit from its spot | real (`clothes_rustle`) |
+| `toolkit_dropoff` | positional | The toolkit goes back on its spot (put back, dropped, or its holder left) | real (`clothes_rustle`) |
 | `door_burst` | positional | The emergency door bursts open | temporary lever copy |
 | `turbulence_start` | UI | The plane hits rough air | temporary lever copy |
 | `altitude_switch` | positional | A player takes or lets go of the altitude lever on the cockpit console (turbulence) | temporary lever copy |
