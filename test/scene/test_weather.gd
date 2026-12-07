@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
-## Storms in the real airport without a network: the forecast stays clear in tests unless forced, a storm is
-## overcast on the ground and builds once the plane is flying, lightning flashes and fades, and the airport's
-## own sky settings are never changed.
+## Storms and night flights in the real airport without a network: the forecast stays clear in tests unless
+## forced, a storm is overcast on the ground and builds once the plane is flying, lightning flashes and fades,
+## a night round swaps in moonlight and night lights, and the airport's own sky settings are never changed.
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
@@ -13,8 +13,9 @@ var _takeoff
 var _weather
 
 
-func _load(storm: int) -> void:
+func _load(storm: int, night: int = 0) -> void:
 	Weather.forced_storm = storm
+	Weather.forced_night = night
 	_world = TestWorld.new()
 	_takeoff = _world.airport.get_node("Takeoff")
 	_weather = _world.airport.get_node("Weather")
@@ -23,6 +24,7 @@ func _load(storm: int) -> void:
 
 func after_test() -> void:
 	Weather.forced_storm = -1
+	Weather.forced_night = -1
 	if _world != null:
 		_world.close()
 		_world = null
@@ -41,7 +43,9 @@ func _fly(seconds: float) -> void:
 func test_tests_stay_clear_unless_forced() -> void:
 	await _load(-1)
 	assert_bool(_weather.storm).is_false()
+	assert_bool(_weather.night).is_false()
 	assert_float(_weather.storm_level).is_equal(0.0)
+	assert_object(_weather.night_lights).is_null()
 
 
 func test_storm_is_overcast_on_the_ground_without_touching_the_airport_sky() -> void:
@@ -116,3 +120,44 @@ func test_dry_weather_leaves_the_windows_dry() -> void:
 	await _load(0)
 	await await_millis(100)
 	assert_array(_weather.windows).is_empty()
+
+
+func test_night_has_moonlight_stars_and_lights() -> void:
+	var day_energy := 1.25 # the airport's golden-hour sun (airport.tscn)
+	await _load(0, 1)
+	await await_millis(100)
+	var sun = _world.airport.get_node("Sun")
+	var env = _world.airport.get_node("WorldEnvironment").environment
+	assert_bool(_weather.night).is_true()
+	assert_float(sun.light_energy).is_less(day_energy * 0.5)
+	assert_float(sun.light_color.b).is_greater(sun.light_color.r)
+	assert_float(env.sky.sky_material.get_shader_parameter("night")).is_equal(1.0)
+	assert_object(_weather.ground_rain).is_null() # no storm: nothing rain-related is made
+	var lights = _weather.night_lights
+	assert_int(lights.floodlights.size()).is_equal(3)
+	assert_int(lights.strobes.size()).is_equal(2)
+	assert_bool(lights.runway_lights.is_empty()).is_false()
+	# the strobes only flash once the plane is rolling
+	await await_millis(1300)
+	for strobe in lights.strobes:
+		assert_bool(strobe.visible).is_false()
+
+
+func test_night_carries_into_the_flight() -> void:
+	await _load(0, 1)
+	await _fly(30.0)
+	var env = _world.airport.get_node("WorldEnvironment").environment
+	assert_object(env.sky.sky_material).is_instanceof(ShaderMaterial)
+	assert_float(env.fog_light_color.v).is_less(0.2)
+	# the floodlights stayed behind with the airport, the plane's lights came along
+	assert_bool(_weather.night_lights.floodlights[0].is_visible_in_tree()).is_false()
+	assert_bool(_weather.night_lights.beacon.is_visible_in_tree()).is_true()
+
+
+func test_night_storm_together() -> void:
+	await _load(1, 1)
+	await _fly(_weather.storm_delay + _weather.storm_build + 1.0)
+	var sky = _world.airport.get_node("WorldEnvironment").environment.sky.sky_material
+	assert_float(sky.get_shader_parameter("night")).is_equal(1.0)
+	assert_float(sky.get_shader_parameter("storm")).is_equal(1.0)
+	assert_bool(_weather.flight_rain[0].emitting).is_true()

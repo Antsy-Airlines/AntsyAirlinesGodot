@@ -656,10 +656,12 @@ takeoff = NodePath("../Takeoff")
 integrity = NodePath("../Integrity")
 turbulence = NodePath("../Plane/Turbulence")
 
-[node name="Weather" type="Node3D" parent="." node_paths=PackedStringArray("takeoff", "flight_loop", "world_env", "sun", "plane")]
+[node name="Weather" type="Node3D" parent="." node_paths=PackedStringArray("takeoff", "flight_loop", "world_env", "sun", "plane", "runways", "ground")]
 script = ExtResource("96_weather")
 takeoff = NodePath("../Takeoff")
 flight_loop = NodePath("../FlightLoop")
 world_env = NodePath("../WorldEnvironment")
 sun = NodePath("../Sun")
 plane = NodePath("../Plane")
+runways = NodePath("../Runways")
+ground = NodePath("../Ground")

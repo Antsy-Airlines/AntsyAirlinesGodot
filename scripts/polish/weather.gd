@@ -10,12 +10,17 @@ extends Node3D
 ## comes from how long the plane has been flying, so a late joiner sees the same storm as everyone else.
 ## The plane's windows get wet too: drops bead and run down the glass on the ground and stream back (and up over
 ## the windscreen) once the plane is rolling.
+##
+## Night flights: some rounds fly at night (night_chance). The sun becomes cold moonlight, the sky goes deep
+## blue with stars and a moon, floodlights light the loading area, the runway edges light up for the takeoff,
+## and the plane shows its navigation lights and strobes (see night_lights.gd). Night and storm can come together.
 ## The look, rain and sounds are local: skipped on a headless server. Lightning timing is local too.
 
 signal forecast_changed # everyone: the server told us this round's weather
 
 # Declaring Default/Const variables
 const SOUNDS := preload("res://scripts/polish/weather_sounds.gd")
+const NIGHT_LIGHTS := preload("res://scripts/polish/night_lights.gd")
 const SKY_SHADER := preload("res://assets/env/weather_sky.gdshader")
 const GLASS_SHADER := preload("res://assets/plane/glass.gdshader")
 const AIRPORT_LEVEL := 0.35 # how stormy it is on the ground before takeoff (overcast, drizzle, no lightning)
@@ -26,6 +31,9 @@ const NOSE_Z := 15.5 # plane space: the tip of the nose
 const DAY_FOG := Color(0.72, 0.8, 0.88) # clear haze (what the flight sky uses)
 const STORM_FOG := Color(0.27, 0.3, 0.35) # haze inside the storm
 const STORM_SUN := Color(0.62, 0.68, 0.78) # what little sun gets through
+const NIGHT_FOG := Color(0.03, 0.045, 0.08) # haze at night
+const MOONLIGHT := Color(0.6, 0.7, 1.0)
+const NIGHT_AMBIENT := Color(0.3, 0.37, 0.55) # moonlit blue, bright enough to see crates and faces by
 const FLASH_COLOR := Color(0.82, 0.87, 1.0)
 const SOUND_SPEED := 343.0 # metres per second
 const THUNDER_SCALE := 0.6 # thunder comes a little sooner than real life, so it still feels tied to the flash
@@ -34,17 +42,24 @@ const THUNDER_SCALE := 0.6 # thunder comes a little sooner than real life, so it
 @export var flight_loop: Node3D # .running, .time_flying
 @export var world_env: WorldEnvironment
 @export var sun: DirectionalLight3D
-@export var plane: Node3D # rain streaks ride with it in flight
+@export var plane: Node3D # rain streaks and navigation lights ride with it
+@export var runways: Node3D # night: edge lights go along these (they slide away with the airport on takeoff)
+@export var ground: Node3D # night: the floodlight poles stand on it (hidden with the airport in flight)
 @export_range(0.0, 1.0) var storm_chance: float = 0.25 # chance a round flies into a storm
+@export_range(0.0, 1.0) var night_chance: float = 0.3 # chance a round flies at night
 @export var storm_delay: float = 8.0 # seconds after levelling off before the storm starts to build
 @export var storm_build: float = 25.0 # seconds from drizzle to full storm
 @export var lightning_gap: Vector2 = Vector2(3.5, 10.0) # seconds between strikes at full storm (min, max)
 
 ## Tests and tools: -1 lets the server roll the forecast, 0 never storms, 1 always storms.
 static var forced_storm: int = -1
+## Tests and tools: -1 lets the server roll, 0 never night, 1 always night.
+static var forced_night: int = -1
 
 # Declaring tracking variables
 var storm: bool = false # this round flies into a storm (the same on every computer)
+var night: bool = false # this round flies at night (the same on every computer)
+var night_lights: Node3D # the lights that only come on at night
 var storm_level: float = 0.0 # how stormy it is right now (0 = clear, 1 = full storm)
 var flash: float = 0.0 # how bright the lightning is right now (0..1)
 var strikes: int = 0 # lightning strikes so far, for tests
@@ -57,6 +72,7 @@ var windows: Array[GeometryInstance3D] = [] # the plane's glass, wet in the rain
 var window_flow: float = 0.0 # 0 = drops run down the glass, 1 = the airflow pushes them (eased in on takeoff)
 var _visual: bool = false # there is a screen to show it on
 var _built: bool = false
+var _storm_built: bool = false
 var _env: Environment # our own copy of the sky settings, so the storm never leaks into the next round
 var _original_env: Environment # what the airport had before the storm
 var _base: Dictionary = {} # settings from before the storm, to blend from
@@ -78,7 +94,8 @@ var _was_flying: bool = false
 func _ready() -> void:
 	_visual = DisplayServer.get_name() != "headless"
 	if multiplayer.is_server():
-		storm = _roll()
+		storm = _roll(forced_storm, storm_chance)
+		night = _roll(forced_night, night_chance)
 		if takeoff != null:
 			takeoff.phase_changed.connect(_on_phase_changed)
 		_apply_forecast()
@@ -89,14 +106,15 @@ func _ready() -> void:
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta: float) -> void:
 	storm_level = level_at_time()
-	if not _visual or not _built or not storm:
+	if not _visual or not _built or not (storm or night):
 		return
 
 	var flying = flight_loop != null and flight_loop.get("running") == true
-	_update_windows(delta)
 	_update_env()
-	_update_rain(flying)
-	_update_lightning(delta, flying)
+	if storm:
+		_update_windows(delta)
+		_update_rain(flying)
+		_update_lightning(delta, flying)
 
 
 static func flash_curve(t: float) -> float:
@@ -129,60 +147,76 @@ func rain_amount() -> float:
 
 # ---------------- the forecast (the server decides, everyone follows) ----------------
 
-func set_forecast(now_storm: bool) -> void:
+func set_forecast(now_storm: bool, now_night: bool = night) -> void:
 	## This function sets this round's weather (server only; the route calls it when the round starts)
 	# now_storm: true to fly into a storm
+	# now_night: true to fly at night (left out: keeps what was rolled)
 	if not multiplayer.is_server():
 		return
 	storm = now_storm
+	night = now_night
 	_apply_forecast()
 
 
-func _roll() -> bool:
-	## This function rolls this round's forecast (server only). Only real games roll; tests stay clear.
-	if forced_storm >= 0:
-		return forced_storm == 1
+func _roll(forced: int, chance: float) -> bool:
+	## This function rolls one part of this round's forecast (server only). Only real games roll; tests stay clear.
+	# forced: -1 to roll, 0 for no, 1 for yes
+	# chance: how likely a yes is
+	if forced >= 0:
+		return forced == 1
 	var network = get_node_or_null("/root/HighLevelNetworkHandler")
 	if network == null or network.get("is_started") != true:
 		return false
-	return randf() < storm_chance
+	return randf() < chance
 
 
 func _on_phase_changed(phase: int) -> void:
 	## This function tells everyone the forecast again as the takeoff starts, in case it changed after they asked
 	if phase == 1:
-		_sync.rpc(storm)
+		_sync.rpc(storm, night)
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_state() -> void:
-	_sync.rpc_id(multiplayer.get_remote_sender_id(), storm)
+	_sync.rpc_id(multiplayer.get_remote_sender_id(), storm, night)
 
 
 @rpc("authority", "call_local", "reliable")
-func _sync(now_storm: bool) -> void:
+func _sync(now_storm: bool, now_night: bool) -> void:
 	## This function runs on everyone when the server says what the weather is
 	storm = now_storm
+	night = now_night
 	_apply_forecast()
 
 
 func _apply_forecast() -> void:
-	## This function shows (or clears) the storm the forecast says
+	## This function shows (or clears) the storm and the night the forecast says
 	storm_level = level_at_time()
 	forecast_changed.emit()
 	if not _visual:
 		return
-	if storm and not _built:
+	var active := storm or night
+	if active and not _built:
 		_build()
 	if not _built:
 		return
+	if storm and not _storm_built:
+		_make_storm()
 
-	# swapping in our own copy of the airport's sky settings, so the storm never leaks into the next round
-	if storm and _env == null and world_env != null:
+	if night and night_lights == null:
+		night_lights = NIGHT_LIGHTS.new()
+		night_lights.name = "NightLights"
+		night_lights.setup(plane, runways, ground, takeoff)
+		add_child(night_lights)
+	if night_lights != null:
+		night_lights.set_on(night)
+
+	# swapping in our own copy of the airport's sky settings, so the weather never leaks into the next round
+	if active and _env == null and world_env != null:
 		_original_env = world_env.environment
 		_env = _original_env.duplicate()
 		world_env.environment = _env
-	elif not storm and _env != null and world_env != null:
+	elif not active and _env != null and world_env != null:
 		if world_env.environment == _env:
 			world_env.environment = _original_env
 		_env = null
@@ -190,9 +224,12 @@ func _apply_forecast() -> void:
 			sun.light_energy = _base.sun_energy
 			sun.light_color = _base.sun_color
 
+	if not _storm_built:
+		return
 	for rain in flight_rain:
 		rain.emitting = false
 	ground_rain.emitting = storm
+	_was_flying = false
 	if storm:
 		rain_sound.play()
 	else:
@@ -204,7 +241,7 @@ func _apply_forecast() -> void:
 # ---------------- the look ----------------
 
 func _update_env() -> void:
-	## This function darkens the sky, haze and sun as the storm grows, and lights them up in a flash
+	## This function darkens the sky, haze and sun as the storm grows (or for the night), and lights them up in a flash
 	if world_env == null:
 		return
 	# the flight loop swaps in its own copy when the plane levels off: from then on that is the one we darken
@@ -214,21 +251,27 @@ func _update_env() -> void:
 	_env = env
 	var s := storm_level
 	var gloom := minf(s * 1.8, 1.0) # even the drizzle on the ground is properly overcast
+	var dark := 1.0 if night else 0.0
 
 	env.sky = _sky
 	_sky_mat.set_shader_parameter("storm", gloom)
+	_sky_mat.set_shader_parameter("night", dark)
 	_sky_mat.set_shader_parameter("flash", flash)
 	_sky_mat.set_shader_parameter("flash_dir", _strike_dir)
 
-	# the cloud puffs outside turn storm grey, and light up with the flash
+	# the cloud puffs outside turn storm grey (or night dark), and light up with the flash
 	var clouds = flight_loop.get_node_or_null("CloudField") if flight_loop != null else null
 	if clouds != null and clouds.has_method("set_weather_tint"):
 		var lit := Color(1.0, 0.98, 0.95).lerp(Color(0.5, 0.53, 0.58), gloom)
 		var shade := Color(0.66, 0.7, 0.78).lerp(Color(0.2, 0.22, 0.26), gloom)
+		if night:
+			lit = Color(0.1, 0.12, 0.17).lerp(lit * 0.25, gloom) # moonlit tops
+			shade = Color(0.03, 0.04, 0.07).lerp(shade * 0.2, gloom)
 		clouds.set_weather_tint(lit.lerp(FLASH_COLOR * 1.4, flash), shade.lerp(FLASH_COLOR, flash * 0.7), lerpf(1.0, 1.15, s))
 
 	env.fog_enabled = true
-	env.fog_light_color = DAY_FOG.lerp(STORM_FOG, gloom).lerp(FLASH_COLOR, flash * 0.5)
+	var haze := DAY_FOG.lerp(STORM_FOG, gloom).lerp(NIGHT_FOG * lerpf(1.0, 0.7, gloom), dark)
+	env.fog_light_color = haze.lerp(FLASH_COLOR, flash * 0.5)
 	env.fog_sky_affect = 0.25 * s
 	var thick := lerpf(4000.0, 650.0, s) # metres where only haze shows at this storm level
 	if flight_loop != null and flight_loop.get("running") == true:
@@ -237,11 +280,18 @@ func _update_env() -> void:
 	else:
 		env.fog_depth_end = minf(_base.fog_end, thick)
 		env.fog_depth_begin = minf(_base.fog_begin, thick * 0.25)
-	env.ambient_light_energy = _base.ambient * lerpf(1.0, 0.6, s) + flash * 0.9
+	if night:
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = NIGHT_AMBIENT
+		env.ambient_light_energy = 0.55 * lerpf(1.0, 0.7, s) + flash * 0.9
+	else:
+		env.ambient_light_energy = _base.ambient * lerpf(1.0, 0.6, s) + flash * 0.9
 
 	if sun != null:
-		sun.light_energy = _base.sun_energy * lerpf(1.0, 0.18, gloom)
-		sun.light_color = _base.sun_color.lerp(STORM_SUN, gloom)
+		var energy: float = _base.sun_energy * (0.3 if night else 1.0)
+		var color: Color = MOONLIGHT if night else _base.sun_color
+		sun.light_energy = energy * lerpf(1.0, 0.18, gloom)
+		sun.light_color = color.lerp(STORM_SUN * (0.6 if night else 1.0), gloom)
 
 
 func _update_rain(flying: bool) -> void:
@@ -256,7 +306,9 @@ func _update_rain(flying: bool) -> void:
 	for rain in flight_rain:
 		rain.amount_ratio = clampf(s, 0.05, 1.0)
 	ground_rain.amount_ratio = clampf(s * 1.4, 0.05, 1.0)
-	_rain_mat.albedo_color.a = 0.22 + 0.25 * flash
+	# at night the streaks only catch a little light, until lightning shows every drop
+	var shade := lerpf(0.45 if night else 1.0, 1.0, flash)
+	_rain_mat.albedo_color = Color(0.78 * shade, 0.83 * shade, 0.92 * shade, (0.14 if night else 0.22) + 0.25 * flash)
 
 	# the ground rain falls around whoever is looking, and the roofs above (the plane's too) keep it off them
 	var cam := get_viewport().get_camera_3d()
@@ -357,10 +409,10 @@ func _find_windows() -> void:
 				break
 
 
-# ---------------- building it (once, when the forecast first says storm) ----------------
+# ---------------- building it (once, when the forecast first says storm or night) ----------------
 
 func _build() -> void:
-	## This function makes the sky, rain, lightning and sounds
+	## This function makes the sky (the storm parts come later, only if a storm is forecast)
 	_built = true
 
 	# remembering how things looked before the storm, to blend from
@@ -378,6 +430,10 @@ func _build() -> void:
 	_sky = Sky.new()
 	_sky.sky_material = _sky_mat
 
+
+func _make_storm() -> void:
+	## This function makes the rain, lightning and storm sounds (once, when a storm is forecast)
+	_storm_built = true
 	_flash_light = DirectionalLight3D.new()
 	_flash_light.name = "LightningFlash"
 	_flash_light.light_color = FLASH_COLOR
