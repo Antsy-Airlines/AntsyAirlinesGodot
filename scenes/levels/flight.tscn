@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://cyy5prda1nmqx" path="res://assets/plane/antsy-airplane.glb" id="2_plane"]
 [ext_resource type="Shader" uid="uid://oskf7pniqi1w" path="res://assets/terrain/water.gdshader" id="3_water"]
 [ext_resource type="Shader" uid="uid://d2gk7apch7nke" path="res://assets/terrain/clouds.gdshader" id="4_clouds"]
-[ext_resource type="Script" uid="uid://crtywxms46k34" path="res://scripts/levels/island_spawner.gd" id="5_islands"]
+[ext_resource type="Script" uid="uid://crtywxms46k34" path="res://scripts/flight/island_spawner.gd" id="5_islands"]
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_water"]
 

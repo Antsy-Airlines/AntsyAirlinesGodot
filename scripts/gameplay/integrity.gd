@@ -1,3 +1,4 @@
+class_name Integrity
 extends Node
 ## Integrity: how much more the plane can take, out of 100. Crash-type challenges (the emergency door, the
 ## electrical box) call damage() while they go unfixed. At 0 the plane crashes: `crashed` fires on every computer
@@ -11,7 +12,7 @@ signal crashed # everyone: integrity hit 0
 # Declaring Default/Const variables
 const MAX_INTEGRITY := 100.0 # a plane in one piece
 
-@export var takeoff: Node # the bar shows from takeoff on
+@export var takeoff: Takeoff # the bar shows from takeoff on
 
 # Declaring tracking variables
 var integrity: float = MAX_INTEGRITY # what everyone shows, in whole points (rounded up, so 0 only at a real 0)

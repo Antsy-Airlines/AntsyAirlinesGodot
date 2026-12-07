@@ -12,7 +12,7 @@ const CASE_SIZE := Vector3(0.42, 0.16, 0.26) # case width, height, depth (metres
 const CASE_COLOR := Color(0.8, 0.15, 0.12) # red case
 const ITEM := "toolkit" # what the player holds, for other systems that check held_item
 
-@export var cargo: Node3D # the cargo manager: a player carrying a crate can't take it
+@export var cargo: CargoManager # the cargo manager: a player carrying a crate can't take it
 
 # Declaring tracking variables
 var holder_id: int = 0 # who holds it (0 = on its spot), on every computer

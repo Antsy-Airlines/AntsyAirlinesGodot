@@ -74,4 +74,4 @@ func _show_rating(value: float, dif: float) -> void:
 func _on_phase_changed(phase: int) -> void:
 	## This function shows the bar from the takeoff on
 	# phase: the takeoff's phase
-	_panel.visible = phase != _rating.takeoff.Phase.PARKED
+	_panel.visible = phase != Takeoff.Phase.PARKED

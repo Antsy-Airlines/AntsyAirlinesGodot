@@ -4,12 +4,11 @@ extends CanvasLayer
 ## (The "Press E" hint is the shared InteractionPrompt on our own player.)
 
 # Declaring Default/Const variables
-const LoadingTimer := preload("res://scripts/gameplay/loading_timer.gd") # for the clock text
 const HURRY_TIME := 30.0 # seconds left when the countdown turns red
 const CLOCK_COLOR := Color(0.92, 0.94, 0.98) # the countdown normally
 const HURRY_COLOR := Color(1.0, 0.35, 0.3) # the countdown near the end
 
-@export var loading_timer: Node # the countdown to show (optional)
+@export var loading_timer: LoadingTimer # the countdown to show (optional)
 
 # Getting References for everyone in the scene
 @onready var _cargo: Node = get_parent() # the cargo manager

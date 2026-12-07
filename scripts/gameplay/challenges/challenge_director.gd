@@ -1,16 +1,18 @@
+class_name ChallengeDirector
 extends Node
 ## Challenge director: decides when the next challenge starts during the flight and which one. Challenges come
 ## more often and more of them can be going at once as the flight goes on, so the end of a flight is the hardest.
-## Each challenge (food and water, emergency door, electrical box, turbulence) has can_start(), start() and
-## active_count(); the director only calls those and picks among the ones that can start, by weight.
+## Each challenge (food and water, emergency door, electrical box, turbulence, passenger escort) extends Challenge
+## (challenge.gd); the director only calls can_start(), start() and active_count() and picks among the ones
+## that can start, by weight.
 ## The server alone runs it; the challenges themselves tell every computer what happened.
 
 # Declaring Default/Const variables
 const MIN_GAP := 2.0 # seconds to wait before trying again when nothing could start
 
-@export var takeoff: Node # challenges only come while the plane is flying
-@export var integrity: Node # no more challenges once the plane crashed
-@export var challenges: Array[Node] = [] # every challenge it can start
+@export var takeoff: Takeoff # challenges only come while the plane is flying
+@export var integrity: Integrity # no more challenges once the plane crashed
+@export var challenges: Array[Challenge] = [] # every challenge it can start
 @export var weights: Array[float] = [] # how likely each challenge is picked (same order; missing = 1)
 @export var first_delay: float = 15.0 # seconds of flying before the first challenge
 @export var gap_start: float = 30.0 # seconds between challenges at the start of the flight
@@ -33,7 +35,7 @@ func _ready() -> void:
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta: float) -> void:
 	# Guard case for clients, the plane not flying, or a plane already down
-	if not multiplayer.is_server() or takeoff == null or takeoff.phase != takeoff.Phase.FLYING:
+	if not multiplayer.is_server() or takeoff == null or takeoff.phase != Takeoff.Phase.FLYING:
 		return
 	if stopped or (integrity != null and integrity.has_crashed):
 		return

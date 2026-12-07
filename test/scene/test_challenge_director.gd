@@ -8,7 +8,7 @@ extends GdUnitTestSuite
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
 
 
-class FakeChallenge extends Node:
+class FakeChallenge extends Challenge:
 	## Stands in for a challenge: can be going cap times at once, and counts how often it was started
 	var cap: int = 1 # most at once
 	var going: int = 0 # going right now
@@ -53,7 +53,7 @@ func _fakes(count: int, weights: Array[float] = []) -> Array:
 	# count: how many
 	# weights: their weights (empty = all 1)
 	var fakes = []
-	var nodes: Array[Node] = []
+	var nodes: Array[Challenge] = []
 	for i in count:
 		var f = FakeChallenge.new()
 		_world.root.add_child(f)

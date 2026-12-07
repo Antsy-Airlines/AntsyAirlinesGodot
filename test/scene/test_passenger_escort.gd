@@ -8,7 +8,7 @@ extends GdUnitTestSuite
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
-const EscortScript := preload("res://scripts/gameplay/passenger_escort.gd") # the constants and lead_spot
+const EscortScript := preload("res://scripts/gameplay/challenges/passenger_escort.gd") # the constants and lead_spot
 
 # Declaring Default/Const variables
 const UP_TIME := 800 # milliseconds for a passenger to finish getting up (SIT_TIME is 0.6 s)

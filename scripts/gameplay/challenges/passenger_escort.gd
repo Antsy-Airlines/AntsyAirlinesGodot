@@ -1,4 +1,5 @@
-extends Interactable
+class_name PassengerEscort
+extends Challenge
 ## Passenger escort: now and then in flight (when the challenge director says) a seated passenger gets up and
 ## wanders up and down the aisle, and the plane takes damage while they do (Integrity drains).
 ## A player holds left click on them to lead them: they follow close behind at the player's pace (always on the
@@ -13,7 +14,6 @@ extends Interactable
 ## leaders are players, who are synced already.
 ## This node sits under the plane with no offset, like the passengers, so every spot is in the plane's own space.
 
-signal fixed(ids: Array, seconds: float) # server: a passenger is back in their seat (who led them, seconds they were out)
 
 # Declaring Default/Const variables
 const HELD_ITEM := "passenger" # what a leader holds, for other systems that check held_item (hands full)
@@ -48,10 +48,10 @@ const THANKS_LINES: Array[String] = [
 	"Thanks for the help!",
 ]
 
-@export var passengers: Node3D # the boarding manager: who is on the plane, and where the aisle is
-@export var integrity: Node # the integrity it drains while someone wanders
-@export var rating: Node # the passenger rating it lowers while someone is knocked out
-@export var cargo: Node3D # the cargo manager: a player carrying a crate can't lead anyone
+@export var passengers: Boarding # the boarding manager: who is on the plane, and where the aisle is
+@export var integrity: Integrity # the integrity it drains while someone wanders
+@export var rating: PassengerRating # the passenger rating it lowers while someone is knocked out
+@export var cargo: CargoManager # the cargo manager: a player carrying a crate can't lead anyone
 @export var max_out: int = 2 # most passengers out of their seats for the director to send another one (turbulence can knock out more)
 @export var drain_per_sec: float = 0.75 # integrity lost every second for each passenger wandering (not while led)
 @export var scare_per_sec: float = 0.05 # rating lost every second for each passenger knocked out (not while led)

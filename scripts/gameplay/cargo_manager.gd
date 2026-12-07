@@ -1,3 +1,4 @@
+class_name CargoManager
 extends Interactable
 ## Cargo loading: players press E to pick up a crate, carry it into the plane and put it down anywhere inside.
 ## A crate counts as loaded while it sits inside the plane; picking it back up takes it out of the count.

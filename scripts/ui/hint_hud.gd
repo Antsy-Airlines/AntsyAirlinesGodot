@@ -9,7 +9,7 @@ const FADE_TIME := 0.6 # seconds to fade in or out
 const LOADING_HINT := "Carry the crates into the plane before the timer runs out.\nHEAVY crates need two players. The cockpit lever leaves early."
 const FLYING_HINT := "Keep the plane in one piece and the passengers happy.\nProblems show up in the top right: split up and fix them."
 
-@export var takeoff: Node # which phase the plane is in
+@export var takeoff: Takeoff # which phase the plane is in
 
 # Declaring tracking variables
 var _label: Label # the hint
@@ -34,9 +34,9 @@ func _process(_delta: float) -> void:
 		_label.visible = false
 		return
 	_label.visible = true
-	if takeoff.phase == takeoff.Phase.PARKED:
+	if takeoff.phase == Takeoff.Phase.PARKED:
 		show_hint(LOADING_HINT)
-	elif takeoff.phase == takeoff.Phase.FLYING:
+	elif takeoff.phase == Takeoff.Phase.FLYING:
 		show_hint(FLYING_HINT)
 
 

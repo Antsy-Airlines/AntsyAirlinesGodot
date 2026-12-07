@@ -1,3 +1,4 @@
+class_name FlightLoop
 extends Node3D
 ## The scenery outside the plane in flight: Kushagra's mountain terrain (from flight.tscn), copied into a few
 ## islands that come one at a time, alternating left and right of the plane. Haze thickens toward the horizon

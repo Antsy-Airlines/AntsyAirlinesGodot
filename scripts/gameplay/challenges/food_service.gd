@@ -1,4 +1,5 @@
-extends Interactable
+class_name FoodService
+extends Challenge
 ## Food and water requests: once the plane is flying, the challenge director now and then has a seated passenger
 ## want food or water.
 ## A thought cloud with a countdown shows over their head. A player takes the item from the galley counters at
@@ -29,9 +30,9 @@ const MISSED_LINES: Array[String] = [
 	"Never flying Antsy again.",
 ]
 
-@export var passengers: Node3D # the boarding manager: who is on the plane
-@export var takeoff: Node # requests only come while the plane is flying
-@export var cargo: Node3D # the cargo manager: a player carrying a crate can't take an item
+@export var passengers: Boarding # the boarding manager: who is on the plane
+@export var takeoff: Takeoff # requests only come while the plane is flying
+@export var cargo: CargoManager # the cargo manager: a player carrying a crate can't take an item
 @export var time_limit: float = 35.0 # seconds a passenger waits before giving up
 @export var max_open: int = 3 # most requests waiting at once
 

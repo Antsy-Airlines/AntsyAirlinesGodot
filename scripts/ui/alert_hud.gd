@@ -11,12 +11,12 @@ const PASSENGER_COLOR := Color(0.98, 0.66, 0.22) # passenger problems, like the 
 const DETAIL_COLOR := Color(0.78, 0.81, 0.88) # where to go and what to do
 const FLYING := 3 # GameLoopManager.Phase.FLYING
 
-@export var takeoff: Node # alerts only show while flying
-@export var door: Node # the emergency door
-@export var box: Node # the electrical box
-@export var turbulence: Node # the turbulence
-@export var food: Node # the food and water requests
-@export var escort: Node # the passengers out of their seats
+@export var takeoff: Takeoff # alerts only show while flying
+@export var door: EmergencyDoor # the emergency door
+@export var box: ElectricalBox # the electrical box
+@export var turbulence: Turbulence # the turbulence
+@export var food: FoodService # the food and water requests
+@export var escort: PassengerEscort # the passengers out of their seats
 
 # Declaring tracking variables
 var _panel: PanelContainer # the whole list
@@ -104,7 +104,7 @@ func _flying() -> bool:
 	var loop = get_tree().current_scene.get_node_or_null("GameLoop") if get_tree().current_scene != null else null
 	if loop != null:
 		return loop.phase == FLYING
-	return takeoff != null and takeoff.phase == takeoff.Phase.FLYING
+	return takeoff != null and takeoff.phase == Takeoff.Phase.FLYING
 
 
 func _build() -> void:

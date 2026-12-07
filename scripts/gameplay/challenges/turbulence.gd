@@ -1,4 +1,5 @@
-extends Interactable
+class_name Turbulence
+extends Challenge
 ## Turbulence: now and then in flight (when the challenge director says) the plane hits rough air. Every screen
 ## shakes, Integrity drains a little, and every so often the scared passengers lower the rating. A player fixes it
 ## at the altitude control on the cockpit console: E starts climbing out of it (E again stops) and they stay there
@@ -20,10 +21,10 @@ const BASE_COLOR := Color(0.18, 0.2, 0.24)
 const WARNING_COLOR := Color(1.0, 0.55, 0.2) # the warning text
 const LATE_FROM := 0.5 # director difficulty (0 to 1) from which turbulence throws out knock_late passengers
 
-@export var integrity: Node # the integrity it drains
-@export var rating: Node # the passenger rating it lowers
-@export var escort: Node # the passenger escort: who gets thrown out of their seat
-@export var director: Node # the challenge director: how far into the flight we are
+@export var integrity: Integrity # the integrity it drains
+@export var rating: PassengerRating # the passenger rating it lowers
+@export var escort: PassengerEscort # the passenger escort: who gets thrown out of their seat
+@export var director: ChallengeDirector # the challenge director: how far into the flight we are
 @export var knock_early: int = 1 # passengers thrown out early in the flight
 @export var knock_late: int = 2 # passengers thrown out later on
 @export var climb_time: float = 3.0 # seconds at the control to climb out of it

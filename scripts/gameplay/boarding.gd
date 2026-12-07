@@ -1,3 +1,4 @@
+class_name Boarding
 extends Node3D
 ## Boarding: NPC passengers come in through the front door one after another, back rows first, walk down the
 ## aisle and sit in their seats. Seated passengers chat now and then in speech bubbles.
@@ -44,7 +45,7 @@ const TINTS: Array[Color] = [
 ]
 
 @export var seats: Node3D # the plane's Seats node: every Seat under it that isn't a pilot seat can get a passenger
-@export var takeoff: Node # the takeoff (passengers still walking sit down when it starts)
+@export var takeoff: Takeoff # the takeoff (passengers still walking sit down when it starts)
 @export var passenger_count: int = 8 # how many cabin seats get a passenger
 @export var first_delay: float = 2.0 # seconds after the airport loads before the first passenger comes in
 @export var board_gap: float = 4.0 # seconds between passengers coming in
@@ -204,9 +205,9 @@ func _say(index: int, text: String) -> void:
 func _on_phase_changed(phase: int) -> void:
 	## This function sits everyone down when the takeoff starts, and switches to flight talk once airborne
 	# phase: the takeoff's new phase
-	if phase == takeoff.Phase.TAKEOFF:
+	if phase == Takeoff.Phase.TAKEOFF:
 		seat_everyone()
-	flying = phase == takeoff.Phase.FLYING
+	flying = phase == Takeoff.Phase.FLYING
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -227,5 +228,5 @@ func _apply_state(seat_names: PackedStringArray, server_time: float) -> void:
 	build(seat_names)
 
 	# a takeoff that already started here (its catch-up can arrive first) keeps everyone seated
-	if takeoff != null and takeoff.phase != takeoff.Phase.PARKED:
+	if takeoff != null and takeoff.phase != Takeoff.Phase.PARKED:
 		seat_everyone()

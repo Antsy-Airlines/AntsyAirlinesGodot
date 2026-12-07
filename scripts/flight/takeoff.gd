@@ -1,3 +1,4 @@
+class_name Takeoff
 extends Node
 ## The takeoff: starting the engines in the cockpit (the shift handle) moves every player into the cockpit, lines
 ## the plane up on the runway, rolls down the runway, lifts off and climbs. Then the flight loop slides Kushagra's
@@ -16,10 +17,10 @@ enum Phase { PARKED, TAKEOFF, FLYING }
 const FADE_TIME := 0.6 # seconds for the screen to go black and come back
 
 @export var plane: Airplane # the plane that takes off
-@export var cargo: Node3D # the cargo manager (loaded crates go along, the rest stay at the airport)
+@export var cargo: CargoManager # the cargo manager (loaded crates go along, the rest stay at the airport)
 @export var runway_start: Node3D # where the plane lines up, facing down the runway (+z)
 @export var cockpit_spots: Node3D # one Marker3D per player slot, where players stand in the cockpit
-@export var flight_loop: Node3D # the scenery that slides past in flight
+@export var flight_loop: FlightLoop # the scenery that slides past in flight
 @export var airport_parts: Array[Node3D] = [] # everything outside the plane that slides past (and hides in flight)
 @export var sun: Node3D # the light, turned with the airport so shadows stay right
 @export var roll_time: float = 14.0 # seconds rolling down the runway before liftoff
