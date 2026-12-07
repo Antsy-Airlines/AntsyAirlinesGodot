@@ -1,3 +1,4 @@
+class_name PassengerRating
 extends Node
 ## Passenger Rating: how happy the passengers are, out of 5 (the payout is cargo value x rating / 5).
 ## It starts at 5. A food or water request that runs out costs MISS_COST; one that is served gives a little
@@ -12,8 +13,8 @@ const MISS_COST := 0.5 # lost when a passenger gives up waiting
 const SERVED_GAIN := 0.1 # won back for serving them
 const FAST_GAIN := 0.2 # won back for serving them in the first half of the wait
 
-@export var food: Node # the food service: its requests move the rating
-@export var takeoff: Node # the bar shows from takeoff on
+@export var food: FoodService # the food service: its requests move the rating
+@export var takeoff: Takeoff # the bar shows from takeoff on
 
 # Declaring tracking variables
 var rating: float = MAX_RATING # the passenger rating right now, 0 to 5

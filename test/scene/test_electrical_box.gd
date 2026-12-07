@@ -52,12 +52,12 @@ func test_q_takes_and_puts_back_the_toolkit() -> void:
 	_kit.interact(1)
 	await await_idle_frame()
 	assert_bool(_kit.holds(1)).is_true()
-	assert_str(me.held_item).is_equal("toolkit")
+	assert_str(me.carry.item).is_equal("toolkit")
 	assert_str(_kit.get_prompt(me)).is_equal("Press Q to put the toolkit back")
 
 	_kit.interact(1)
 	assert_bool(_kit.holds(1)).is_false()
-	assert_str(me.held_item).is_equal("")
+	assert_str(me.carry.item).is_equal("")
 
 
 func test_the_toolkit_has_a_sign_that_hides_while_held() -> void:

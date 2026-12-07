@@ -1,3 +1,4 @@
+class_name FlightResults
 extends Node
 ## The game loop decides when the flight ends: end_flight() freezes the numbers the moment it ends, and
 ## show_results() shows them once the landing or crash cinematic is over. finish_flight() does both at once.
@@ -11,11 +12,11 @@ const FAST_FIX_BONUS := 25
 const DAMAGE_COST := 2
 const CRATE_VALUE := 100
 
-@export var cargo: Node3D
-@export var food: Node
-@export var rating: Node
-@export var integrity: Node # the integrity: damage taken
-@export var fixables: Array[Node] = []
+@export var cargo: CargoManager
+@export var food: FoodService
+@export var rating: PassengerRating
+@export var integrity: Integrity # the integrity: damage taken
+@export var fixables: Array[Challenge] = []
 
 var results: Dictionary = {} # what the results screen shows, on every computer (empty until it is shown)
 var final: Dictionary = {} # server: the numbers frozen when the flight ended (empty while still flying)

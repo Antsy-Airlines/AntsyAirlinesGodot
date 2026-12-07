@@ -1,10 +1,12 @@
-extends Interactable
+class_name FoodService
+extends Challenge
 ## Food and water requests: once the plane is flying, the challenge director now and then has a seated passenger
 ## want food or water.
 ## A thought cloud with a countdown shows over their head. A player takes the item from the galley counters at
 ## the front of the cabin, against the cockpit wall (this node's children), carries it over (one item at a time, never with a crate) and
 ## gives it to them with E before the time runs out. If it runs out, they give up and complain.
 ## The server picks who asks and when, keeps the timers and decides who holds what. Every computer shows the result.
+## What a player holds goes through their Carry, so full hands (a crate, the toolkit, a passenger) can't take an item.
 ## This node sits under the plane with no offset, like the passengers.
 
 signal request_closed(served: bool, time_left: float, time_limit: float) # server: a request was served or ran out
@@ -29,9 +31,8 @@ const MISSED_LINES: Array[String] = [
 	"Never flying Antsy again.",
 ]
 
-@export var passengers: Node3D # the boarding manager: who is on the plane
-@export var takeoff: Node # requests only come while the plane is flying
-@export var cargo: Node3D # the cargo manager: a player carrying a crate can't take an item
+@export var passengers: Boarding # the boarding manager: who is on the plane
+@export var takeoff: Takeoff # requests only come while the plane is flying
 @export var time_limit: float = 35.0 # seconds a passenger waits before giving up
 @export var max_open: int = 3 # most requests waiting at once
 
@@ -106,7 +107,7 @@ func interact(id: int) -> void:
 	if p == null or held.get(id, "") != requests[p.seat.name].item:
 		return
 
-	_set_held.rpc(id, "")
+	_hand(id, "")
 	request_served.emit(id)
 	_finish(p.seat.name, true)
 
@@ -117,21 +118,16 @@ func counter_prompt(player: Node3D, item: String) -> String:
 	## This function says what pressing Q at a galley counter would do for a player ("" if nothing)
 	# player: the player asking
 	# item: what that counter gives
-	var id = player.name.to_int()
+	var hands = Carry.of(player)
 
-	# Guard case for a seated player or hands full with a crate
-	if player.get("seat") != null or (cargo != null and cargo.holds_crate(id)):
+	# Guard case for a seated player, or a node without hands
+	if hands == null or player.get("seat") != null:
 		return ""
 
-	# Guard case for hands full with something that isn't ours (the toolkit)
-	var have = held.get(id, "")
-	if have == "" and player.get("held_item"):
-		return ""
-
-	# empty hands take one; the same item goes back; the other item can't be swapped here
-	if have == "":
+	# empty hands take one; the same item goes back; anything else (the other item, a crate...) can't be swapped here
+	if hands.can_pick_up():
 		return "Press Q to take %s" % item
-	if have == item:
+	if held.get(player.name.to_int(), "") == item:
 		return "Press Q to put the %s back" % item
 	return ""
 
@@ -141,9 +137,36 @@ func use_counter(id: int, item: String) -> void:
 	# id: the player who pressed Q
 	# item: what that counter gives
 	if held.get(id, "") == item:
-		_set_held.rpc(id, "")
+		_hand(id, "")
+		return
+
+	# Guard case for hands that can't take it (checked again here: the prompt may be a frame old)
+	var hands = Carry.of(_player(id))
+	if hands == null or not hands.can_pick_up():
+		return
+	_hand(id, item)
+
+
+func drop_held(id: int) -> void:
+	## This function sends a player's food or water back to the galley (server only, for Carry.drop)
+	# id: the player
+	_hand(id, "")
+
+
+func _hand(id: int, item: String) -> void:
+	## This function puts an item in a player's hands or empties them, for everyone (server only)
+	# id: the player
+	# item: "food", "water" or "" for empty hands
+	_set_held.rpc(id, item)
+
+	# Guard case for a player who is gone (left the game)
+	var hands = Carry.of(_player(id))
+	if hands == null:
+		return
+	if item == "":
+		hands.release(self)
 	else:
-		_set_held.rpc(id, item)
+		hands.pick_up(item, self)
 
 
 # ---------------- opening and closing requests (server) ----------------
@@ -260,7 +283,6 @@ func _place_items() -> void:
 			continue
 		shown.visible = true
 		shown.global_transform = Transform3D(player.global_basis, player.global_transform * HAND_OFF)
-		player.set("held_item", held[id]) # a late joiner's players may arrive after the item
 
 
 @rpc("authority", "call_local", "reliable")
@@ -274,11 +296,8 @@ func _set_held(id: int, item: String) -> void:
 		_shown.erase(id)
 
 	# empty hands: nothing more to show
-	var player = _player(id)
 	if item == "":
 		held.erase(id)
-		if player != null:
-			player.set("held_item", "")
 		return
 
 	held[id] = item
@@ -293,7 +312,7 @@ func _on_player_left(id: int) -> void:
 	## This function empties the hands of a player who left (server only)
 	# id: the player who left
 	if held.has(id):
-		_set_held.rpc(id, "")
+		_hand(id, "")
 
 
 @rpc("any_peer", "call_remote", "reliable")

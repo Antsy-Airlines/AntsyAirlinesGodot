@@ -9,14 +9,13 @@ const PANEL_STYLE := preload("res://scenes/ui/hud_panel_style.tres") # like the 
 const DANGER_COLOR := Color(1.0, 0.42, 0.36) # crash threats
 const PASSENGER_COLOR := Color(0.98, 0.66, 0.22) # passenger problems, like the HUD amber
 const DETAIL_COLOR := Color(0.78, 0.81, 0.88) # where to go and what to do
-const FLYING := 3 # GameLoopManager.Phase.FLYING
 
-@export var takeoff: Node # alerts only show while flying
-@export var door: Node # the emergency door
-@export var box: Node # the electrical box
-@export var turbulence: Node # the turbulence
-@export var food: Node # the food and water requests
-@export var escort: Node # the passengers out of their seats
+@export var takeoff: Takeoff # alerts only show while flying
+@export var door: EmergencyDoor # the emergency door
+@export var box: ElectricalBox # the electrical box
+@export var turbulence: Turbulence # the turbulence
+@export var food: FoodService # the food and water requests
+@export var escort: PassengerEscort # the passengers out of their seats
 
 # Declaring tracking variables
 var _panel: PanelContainer # the whole list
@@ -102,10 +101,11 @@ func _line(color: Color, title: String, detail: String) -> String:
 
 func _flying() -> bool:
 	## This function says if the plane is flying and the flight hasn't ended yet
-	var loop = get_tree().current_scene.get_node_or_null("GameLoop") if get_tree().current_scene != null else null
+	var loop := get_tree().get_first_node_in_group(GameLoopManager.GROUP) as GameLoopManager
+	# the game loop knows when the flight ended; without one (a test or tool scene) only the takeoff is there to ask
 	if loop != null:
-		return loop.phase == FLYING
-	return takeoff != null and takeoff.phase == takeoff.Phase.FLYING
+		return loop.phase == GameLoopManager.Phase.FLYING
+	return takeoff != null and takeoff.phase == Takeoff.Phase.FLYING
 
 
 func _build() -> void:

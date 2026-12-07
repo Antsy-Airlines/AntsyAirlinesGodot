@@ -8,7 +8,7 @@ extends GdUnitTestSuite
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
-const EscortScript := preload("res://scripts/gameplay/passenger_escort.gd") # the constants and lead_spot
+const EscortScript := preload("res://scripts/gameplay/challenges/passenger_escort.gd") # the constants and lead_spot
 
 # Declaring Default/Const variables
 const UP_TIME := 800 # milliseconds for a passenger to finish getting up (SIT_TIME is 0.6 s)
@@ -193,7 +193,7 @@ func test_hold_left_click_to_lead_them_back() -> void:
 	_escort.interact(1)
 	await await_idle_frame()
 	assert_int(_escort.out[p.seat.name].leader).is_equal(1)
-	assert_str(me.held_item).is_equal(EscortScript.HELD_ITEM)
+	assert_str(me.carry.item).is_equal(EscortScript.HELD_ITEM)
 	assert_str(_escort.get_prompt(me)).is_equal("Leading them back to their seat")
 	assert_bool(p.is_led()).is_true()
 	assert_bool(p.warning.visible).is_false()
@@ -220,7 +220,8 @@ func test_full_hands_cannot_lead() -> void:
 	var p = await _up()
 	var me = _beside(p)
 	for item in ["food", "water", "toolkit"]:
-		me.held_item = item
+		me.carry.reset()
+		me.carry.pick_up(item, null)
 		assert_str(_escort.get_prompt(me)).is_equal("")
 		_escort.interact(1)
 		assert_int(_escort.out[p.seat.name].leader).is_equal(0)
@@ -333,7 +334,7 @@ func test_reaching_their_row_sits_them_back_down() -> void:
 	_world.place(me, _plane.to_global(Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, row)))
 	await await_millis(1500)
 	assert_bool(_escort.out.has(p.seat.name)).is_false()
-	assert_str(me.held_item).is_equal("")
+	assert_str(me.carry.item).is_equal("")
 	assert_bool(EscortScript.THANKS_LINES.has(p.bubble.text)).is_true()
 	assert_int(_fixed.size()).is_equal(1)
 	assert_array(_fixed[0][0]).contains_exactly([1])
@@ -371,7 +372,7 @@ func test_letting_go_leaves_them_wandering() -> void:
 	_escort.release(1)
 	await await_idle_frame()
 	assert_int(_escort.out[p.seat.name].leader).is_equal(0)
-	assert_str(me.held_item).is_equal("")
+	assert_str(me.carry.item).is_equal("")
 	assert_bool(p.is_wandering()).is_true()
 	assert_bool(p.warning.visible).is_true()
 	assert_str(_escort.get_prompt(me)).is_equal("Hold left click to lead them back")

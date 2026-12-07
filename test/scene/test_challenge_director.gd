@@ -8,7 +8,7 @@ extends GdUnitTestSuite
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
 
 
-class FakeChallenge extends Node:
+class FakeChallenge extends Challenge:
 	## Stands in for a challenge: can be going cap times at once, and counts how often it was started
 	var cap: int = 1 # most at once
 	var going: int = 0 # going right now
@@ -53,7 +53,7 @@ func _fakes(count: int, weights: Array[float] = []) -> Array:
 	# count: how many
 	# weights: their weights (empty = all 1)
 	var fakes = []
-	var nodes: Array[Node] = []
+	var nodes: Array[Challenge] = []
 	for i in count:
 		var f = FakeChallenge.new()
 		_world.root.add_child(f)
@@ -78,7 +78,8 @@ func test_starts_a_real_challenge_in_flight() -> void:
 	_director._next_in = 0.0
 	_takeoff.phase = _takeoff.Phase.FLYING
 	await await_millis(100)
-	assert_int(_director.active_count()).is_equal(1)
+	# at least one: turbulence also throws passengers out of their seats, which starts the escort too
+	assert_int(_director.active_count()).is_greater_equal(1)
 
 
 # ---------------- when ----------------

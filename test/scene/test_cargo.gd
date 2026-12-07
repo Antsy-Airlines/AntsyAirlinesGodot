@@ -276,7 +276,7 @@ func test_heavy_crate_cannot_be_lifted_alone() -> void:
 	assert_int(crate.holder_id).is_equal(1)
 	assert_bool(crate.is_lifted()).is_false()
 	assert_str(_prompt()).is_equal("Waiting for a second player (E to let go)")
-	assert_float(me.speed_mul).is_equal(1.0)
+	assert_float(me.carry.speed_mul).is_equal(1.0)
 
 	# pressing E again lets go
 	_cargo.interact(1)
@@ -293,7 +293,7 @@ func test_two_players_lift_carry_and_load_a_heavy_crate() -> void:
 	var crate = _world.crate("HeavyCrate1")
 	assert_bool(crate.is_lifted()).is_true()
 	assert_int(crate.helper_id).is_equal(2)
-	assert_float(me.speed_mul).is_equal(ManagerScript.HEAVY_SPEED)
+	assert_float(me.carry.speed_mul).is_equal(ManagerScript.HEAVY_SPEED)
 
 	# both walk into the plane, one on each side of the cabin middle
 	_world.place(me, _inside() + Vector3(-1.2, 0, 0))
@@ -305,7 +305,7 @@ func test_two_players_lift_carry_and_load_a_heavy_crate() -> void:
 	assert_bool(crate.loaded).is_true()
 	assert_bool(_cargo._in_plane(crate.global_position)).is_true()
 	await await_millis(50)
-	assert_float(me.speed_mul).is_equal(1.0)
+	assert_float(me.carry.speed_mul).is_equal(1.0)
 
 
 func test_heavy_crate_drops_when_carriers_walk_apart() -> void:

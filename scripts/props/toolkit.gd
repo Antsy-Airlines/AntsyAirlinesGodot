@@ -4,15 +4,14 @@ extends Interactable
 ## no food or water), and Q at the same spot puts it back. Only one player can hold it; the electrical box
 ## needs it to be repaired.
 ## The server decides who holds it; every computer shows it on its spot or in that player's hands.
+## Holding it fills the player's Carry, so nothing else can be picked up meanwhile.
 
 # Declaring Default/Const variables
 const KIT_RANGE := 1.6 # metres a player can reach the toolkit's spot from
 const HAND_OFF := Vector3(0, 1.0, 0.45) # where the held case's bottom sits from the player's feet (up, in front)
 const CASE_SIZE := Vector3(0.42, 0.16, 0.26) # case width, height, depth (metres)
 const CASE_COLOR := Color(0.8, 0.15, 0.12) # red case
-const ITEM := "toolkit" # what the player holds, for other systems that check held_item
-
-@export var cargo: Node3D # the cargo manager: a player carrying a crate can't take it
+const ITEM := "toolkit" # what the holder's hands hold (see Carry)
 
 # Declaring tracking variables
 var holder_id: int = 0 # who holds it (0 = on its spot), on every computer
@@ -55,7 +54,6 @@ func _process(_delta: float) -> void:
 		_case.global_transform = global_transform
 	else:
 		_case.global_transform = Transform3D(player.global_basis, player.global_transform * HAND_OFF)
-		player.set("held_item", ITEM) # a late joiner's players may arrive after the toolkit
 
 
 func get_prompt(player: Node3D) -> String:
@@ -68,9 +66,8 @@ func get_prompt(player: Node3D) -> String:
 		return "Press Q to put the toolkit back"
 
 	# Guard case for someone else holding it, a seated player, or hands full
-	if holder_id != 0 or player.get("seat") != null or player.get("held_item"):
-		return ""
-	if cargo != null and cargo.holds_crate(id):
+	var hands = Carry.of(player)
+	if holder_id != 0 or hands == null or not hands.can_pick_up():
 		return ""
 	return "Press Q to take the toolkit"
 
@@ -78,7 +75,34 @@ func get_prompt(player: Node3D) -> String:
 func interact(id: int) -> void:
 	## This function takes the toolkit or puts it back (server only; the Interactor checked the prompt)
 	# id: the player who pressed Q
-	_set_holder.rpc(0 if holder_id == id else id)
+	if holder_id == id:
+		_give_to(0)
+		return
+
+	# Guard case for someone else holding it, or hands that can't take it (the prompt may be a frame old)
+	var hands = Carry.of(_player(id))
+	if holder_id != 0 or hands == null or not hands.can_pick_up():
+		return
+	_give_to(id)
+
+
+func drop_held(id: int) -> void:
+	## This function puts the toolkit back on its spot if this player holds it (server only, for Carry.drop)
+	# id: the player
+	if holder_id == id:
+		_give_to(0)
+
+
+func _give_to(id: int) -> void:
+	## This function hands the toolkit to a player or puts it back, for everyone, and fills or empties hands (server only)
+	# id: who holds it now (0 = back on its spot)
+	var old = Carry.of(_player(holder_id)) if holder_id != 0 else null
+	_set_holder.rpc(id)
+	if old != null:
+		old.release(self)
+	var hands = Carry.of(_player(id)) if id != 0 else null
+	if hands != null:
+		hands.pick_up(ITEM, self)
 
 
 func holds(id: int) -> bool:
@@ -91,10 +115,6 @@ func holds(id: int) -> bool:
 func _set_holder(id: int) -> void:
 	## This function runs on everyone when the toolkit is taken or put back
 	# id: who holds it now (0 = back on its spot)
-	# emptying the old holder's hands
-	var old = _player(holder_id) if holder_id != 0 else null
-	if old != null:
-		old.set("held_item", "")
 	holder_id = id
 
 
@@ -102,7 +122,7 @@ func _on_player_left(id: int) -> void:
 	## This function puts the toolkit back if its holder left (server only)
 	# id: the player who left
 	if holder_id == id:
-		_set_holder.rpc(0)
+		_give_to(0)
 
 
 @rpc("any_peer", "call_remote", "reliable")

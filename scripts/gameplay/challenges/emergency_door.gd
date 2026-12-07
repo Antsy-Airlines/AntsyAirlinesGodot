@@ -1,4 +1,5 @@
-extends Interactable
+class_name EmergencyDoor
+extends Challenge
 ## Emergency door: now and then in flight (when the challenge director says) a wing door bursts open. Two players must push it shut together:
 ## each presses E at the door to start pushing (E again lets go), and once two are pushing it closes.
 ## While it is open the wind drains Integrity a little; every time the countdown runs out the plane takes
@@ -6,14 +7,13 @@ extends Interactable
 ## The server keeps the countdown and decides who is pushing; every computer shows the result.
 ## This node sits under the plane with no offset, like the food service.
 
-signal fixed(ids: Array, seconds: float)
 
 # Declaring Default/Const variables
 const PUSH_SLACK := 0.75 # extra metres a pusher can drift before they stop pushing
 const WARNING_COLOR := Color(1.0, 0.3, 0.25) # the countdown over the door
 
 @export var door: PlaneDoor # the plane door that bursts open
-@export var integrity: Node # the integrity it drains
+@export var integrity: Integrity # the integrity it drains
 @export var doorway: Vector3 = Vector3(0.9, 0.0, -1.88) # plane space: the middle of the door frame, where players push from
 @export var warning_spot: Vector3 = Vector3(-1.0, 1.1, -1.88) # plane space: where the countdown floats, over the aisle by the door
 @export var time_limit: float = 15.0 # seconds to shut it before the big hit

@@ -1,3 +1,4 @@
+class_name LoadingTimer
 extends Node
 ## Loading timer: the crew has a few minutes at the airport to load the cargo. The countdown runs while the plane
 ## is parked; when it runs out the server starts the engines itself (like pushing the shift handle), so the
@@ -11,7 +12,7 @@ signal time_up # everyone: the countdown ran out and the plane is leaving
 const RESYNC_EVERY := 5.0 # seconds between the server sending its count, so clients don't drift
 
 @export var plane: Airplane # its shift handle starts the takeoff
-@export var takeoff: Node # the countdown only runs while the plane is parked
+@export var takeoff: Takeoff # the countdown only runs while the plane is parked
 @export var loading_time: float = 240.0 # seconds to load the cargo (the plan says 3 to 5 minutes)
 
 # Declaring tracking variables
@@ -67,7 +68,7 @@ func set_watching_cutscene(watching: bool) -> void:
 
 func running() -> bool:
 	## This function says if the countdown is running (the plane is still parked)
-	return takeoff == null or takeoff.phase == takeoff.Phase.PARKED
+	return takeoff == null or takeoff.phase == Takeoff.Phase.PARKED
 
 
 static func clock(seconds: float) -> String:

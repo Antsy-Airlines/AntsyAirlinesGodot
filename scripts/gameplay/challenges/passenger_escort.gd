@@ -1,4 +1,5 @@
-extends Interactable
+class_name PassengerEscort
+extends Challenge
 ## Passenger escort: now and then in flight (when the challenge director says) a seated passenger gets up and
 ## wanders up and down the aisle, and the plane takes damage while they do (Integrity drains).
 ## A player holds left click on them to lead them: they follow close behind at the player's pace (always on the
@@ -7,16 +8,15 @@ extends Interactable
 ## Turbulence can also throw passengers out of their seats (knock_out). They land a few rows away in the aisle and
 ## stay there dazed instead of wandering, and while nobody helps them the scared passengers lower the rating
 ## instead of the plane taking damage. Putting them back is the same: lead them to their row.
-## While leading, the player's hands are full (no crates, food or toolkit).
+## While leading, the player's hands are full (their Carry holds the passenger: no crates, food or toolkit).
 ## The server decides who gets up, where they walk, who leads them and when they are back; every computer moves
 ## the passenger itself from what the server said (passengers aren't networked, see passenger.gd), and the
 ## leaders are players, who are synced already.
 ## This node sits under the plane with no offset, like the passengers, so every spot is in the plane's own space.
 
-signal fixed(ids: Array, seconds: float) # server: a passenger is back in their seat (who led them, seconds they were out)
 
 # Declaring Default/Const variables
-const HELD_ITEM := "passenger" # what a leader holds, for other systems that check held_item (hands full)
+const HELD_ITEM := "passenger" # what a leader's hands hold (see Carry)
 const GRAB_RANGE := 1.8 # metres from a passenger a player can take them by the hand from
 const LEAD_GAP := 0.9 # metres a led passenger keeps behind their leader, along the aisle
 const ROW_REACH := 0.6 # metres along the aisle from the passenger's row the leader must get to, to sit them back down
@@ -48,10 +48,9 @@ const THANKS_LINES: Array[String] = [
 	"Thanks for the help!",
 ]
 
-@export var passengers: Node3D # the boarding manager: who is on the plane, and where the aisle is
-@export var integrity: Node # the integrity it drains while someone wanders
-@export var rating: Node # the passenger rating it lowers while someone is knocked out
-@export var cargo: Node3D # the cargo manager: a player carrying a crate can't lead anyone
+@export var passengers: Boarding # the boarding manager: who is on the plane, and where the aisle is
+@export var integrity: Integrity # the integrity it drains while someone wanders
+@export var rating: PassengerRating # the passenger rating it lowers while someone is knocked out
 @export var max_out: int = 2 # most passengers out of their seats for the director to send another one (turbulence can knock out more)
 @export var drain_per_sec: float = 0.75 # integrity lost every second for each passenger wandering (not while led)
 @export var scare_per_sec: float = 0.05 # rating lost every second for each passenger knocked out (not while led)
@@ -107,7 +106,7 @@ func get_prompt(player: Node3D) -> String:
 		return "Leading them back to their seat"
 
 	# Guard case for nobody to lead, a seated player, or full hands
-	if _nearest_free(player) == null or player.get("seat") != null or not _hands_free(id, player):
+	if _nearest_free(player) == null or not _can_take(player):
 		return ""
 	return "Hold left click to lead them back"
 
@@ -118,7 +117,7 @@ func interact(id: int) -> void:
 	var player = _player(id)
 
 	# Guard case for a player who is gone, already leads someone, or can't take anyone
-	if player == null or _led_by(id) != "" or player.get("seat") != null or not _hands_free(id, player):
+	if player == null or _led_by(id) != "" or not _can_take(player):
 		return
 	var p = _nearest_free(player)
 	if p == null:
@@ -128,6 +127,7 @@ func interact(id: int) -> void:
 	if out[p.seat.name].knocked:
 		_walk_in.erase(p.seat.name)
 	_set_leader.rpc(p.seat.name, id, p.position)
+	Carry.of(player).pick_up(HELD_ITEM, self)
 
 
 func release(id: int) -> void:
@@ -139,6 +139,18 @@ func release(id: int) -> void:
 	if seat_name == "":
 		return
 	_let_go(seat_name)
+
+
+func drop_held(id: int) -> void:
+	## This function makes a player let go of the passenger they lead (server only, for Carry.drop)
+	# id: the player
+	# Guard case for nobody led by them: just emptying the hands
+	if _led_by(id) == "":
+		var hands = Carry.of(_player(id))
+		if hands != null:
+			hands.release(self)
+		return
+	release(id)
 
 
 static func lead_spot(row: Vector3, leader: Vector3, aisle_x: float, floor_y: float, ends: Vector2) -> Vector3:
@@ -155,7 +167,7 @@ static func lead_spot(row: Vector3, leader: Vector3, aisle_x: float, floor_y: fl
 
 
 func _lead(seat_name: String) -> void:
-	## This function moves a led passenger after their leader and keeps the leader's hands full (every computer)
+	## This function moves a led passenger after their leader (every computer)
 	# seat_name: whose seat
 	var leader_id = out[seat_name].leader
 
@@ -170,7 +182,6 @@ func _lead(seat_name: String) -> void:
 	var at = passengers.to_local(leader.global_position)
 	var ends = _aisle_ends()
 	p.follow(lead_spot(p.row_spot(), at, passengers.aisle_x, passengers.floor_y, Vector2(ends.x - 0.5, passengers.door_spot.z)), at)
-	leader.set("held_item", HELD_ITEM) # a late joiner's players may arrive after the passenger was taken
 
 
 # ---------------- sending them out (server, for the director) ----------------
@@ -332,9 +343,11 @@ func _let_go(seat_name: String) -> void:
 	## there if they were knocked out (server only)
 	# seat_name: whose seat
 	var p = _passenger_at(seat_name)
+	var leader_id = out[seat_name].leader
 	if not out[seat_name].knocked:
 		_walk_in[seat_name] = randf_range(PAUSE_MIN, PAUSE_MAX)
 	_set_leader.rpc(seat_name, 0, p.position if p != null else Vector3.ZERO)
+	_free_hands(leader_id)
 
 
 func _put_back(seat_name: String) -> void:
@@ -344,6 +357,15 @@ func _put_back(seat_name: String) -> void:
 	fixed.emit([info.leader] if info.leader != 0 else [], info.time)
 	_walk_in.erase(seat_name)
 	_sit_back.rpc(seat_name, THANKS_LINES.pick_random())
+	_free_hands(info.leader)
+
+
+func _free_hands(id: int) -> void:
+	## This function empties the hands of a player who no longer leads anyone (server only)
+	# id: the old leader (0 = nobody)
+	var hands = Carry.of(_player(id))
+	if hands != null:
+		hands.release(self)
 
 
 # ---------------- telling everyone ----------------
@@ -389,11 +411,6 @@ func _set_leader(seat_name: String, id: int, pos: Vector3) -> void:
 	if not out.has(seat_name):
 		return
 
-	# the old leader's hands are free again
-	var old = _player(out[seat_name].leader)
-	if old != null:
-		old.set("held_item", "")
-
 	out[seat_name].leader = id
 	out[seat_name].target = pos
 	var p = _passenger_at(seat_name)
@@ -411,11 +428,6 @@ func _sit_back(seat_name: String, line: String) -> void:
 	# Guard case for a passenger who is no longer out
 	if not out.has(seat_name):
 		return
-
-	# the leader's hands are free again
-	var leader = _player(out[seat_name].leader)
-	if leader != null:
-		leader.set("held_item", "")
 	out.erase(seat_name)
 
 	var p = _passenger_at(seat_name)
@@ -484,13 +496,11 @@ func _nearest_free(player: Node3D) -> Passenger:
 	return best
 
 
-func _hands_free(id: int, player: Node3D) -> bool:
-	## This function says if a player has nothing in their hands (no crate, food, water or toolkit)
-	# id: the player
+func _can_take(player: Node3D) -> bool:
+	## This function says if a player could take someone by the hand: standing, with nothing in their hands
 	# player: their node
-	if cargo != null and cargo.holds_crate(id):
-		return false
-	return not player.get("held_item")
+	var hands = Carry.of(player)
+	return hands != null and hands.can_pick_up()
 
 
 func _aisle_ends() -> Vector2:

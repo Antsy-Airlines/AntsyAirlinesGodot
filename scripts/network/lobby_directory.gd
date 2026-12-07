@@ -1,6 +1,9 @@
 extends Node
 ## Lobby codes. The front desk (--server) hands out codes and starts a room server for each lobby.
 ## Players ask the front desk to create or find a lobby, then join that room's port.
+## A room that can't listen on its port reports FAIL with the reason; the front desk then avoids that port for a while
+## and starts the lobby on another one, and only tells the player the reason once every try failed.
+## Ports another process still holds (a room left over from a front desk that crashed) are skipped up front.
 
 signal lobby_found(code: String, port: int) # client: the front desk sent us to a room
 signal lobby_failed(reason: String) # client: the front desk couldn't help, or we couldn't reach it
@@ -11,8 +14,10 @@ const ROOM_COUNT := 20 # most lobbies running at once
 const STATUS_PORT := 42068 # local-only port where rooms report READY / ALIVE
 const CODE_LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" # no 0/O or 1/I, so codes are easy to read
 const CODE_LEN := 5 # letters in a lobby code
-const ASK_TIMEOUT := 5.0 # seconds a player waits for the front desk
 const START_TIMEOUT := 10.0 # seconds a new room gets to say READY
+const ASK_TIMEOUT := START_TIMEOUT + 5.0 # seconds a player waits for the front desk (longer than a slow room start)
+const ROOM_TRIES := 3 # rooms the front desk starts for one "create" before giving up (each on another port)
+const BAD_PORT_TIME := 70.0 # seconds a port that failed to bind is skipped (a leftover room closes within 60 s empty)
 const SILENT_TIMEOUT := 25.0 # seconds without ALIVE before the front desk stops a room (long enough to ride out a hitch)
 const CHECK_TIME := 2.0 # seconds between front desk cleanups
 
@@ -20,7 +25,8 @@ const CHECK_TIME := 2.0 # seconds between front desk cleanups
 var _api: SceneMultiplayer # our own connection, kept apart from the game connection
 var _peer: ENetMultiplayerPeer
 var _status_udp: PacketPeerUDP # front desk: listens for room reports
-var _rooms: Dictionary = {} # front desk: code -> {port, pid, players, ready, last_seen, waiting}
+var _rooms: Dictionary = {} # front desk: code -> {port, pid, players, ready, last_seen, waiting, tries}
+var _bad_ports: Dictionary = {} # front desk: port -> msec when a room failed to bind it
 var _is_desk: bool = false # true when this game is the front desk
 var _time_check: float = 0.0 # front desk: time since the last cleanup
 var _asking: bool = false # client: waiting for the front desk to answer
@@ -124,11 +130,19 @@ func _ask(action: String, code: String, version: int) -> void:
 func _create_room(id: int) -> void:
 	## This function starts a new room server with a fresh code
 	# id: the player who asked for it
+	_start_room([id], 1)
+
+
+func _start_room(waiting: Array, tries: int) -> void:
+	## This function starts a room server with a fresh code on a free port, for players waiting on it
+	# waiting: the players to send there once it says READY
+	# tries: which try this is for them (1 = the first)
 	var port = _free_port()
 
 	# Guard case for when every port is taken
 	if port == 0:
-		_send_fail(id, "All lobbies are busy, try again soon.")
+		for id in waiting:
+			_send_fail(id, "All lobbies are busy, try again soon.")
 		return
 	var code = _new_code()
 
@@ -144,7 +158,8 @@ func _create_room(id: int) -> void:
 
 	# if the room process didn't start at all
 	if pid == -1:
-		_send_fail(id, "Couldn't start a lobby. Please try again.")
+		for id in waiting:
+			_send_fail(id, "Couldn't start a lobby. Please try again.")
 		return
 
 	# remembering the room; the player gets the port once it says READY
@@ -154,9 +169,10 @@ func _create_room(id: int) -> void:
 		"players": 0,
 		"ready": false,
 		"last_seen": Time.get_ticks_msec(),
-		"waiting": [id],
+		"waiting": waiting,
+		"tries": tries,
 	}
-	print("[desk] starting room %s on port %d (pid %d), log in %s" % [code, port, pid, log_path])
+	print("[desk] starting room %s on port %d (pid %d), try %d, log in %s" % [code, port, pid, tries, log_path])
 
 
 func _find_room(id: int, code: String) -> void:
@@ -179,13 +195,21 @@ func _find_room(id: int, code: String) -> void:
 
 
 func _on_room_report(msg: String) -> void:
-	## This function updates a room from its "READY CODE players" or "ALIVE CODE players" message
+	## This function updates a room from its "READY CODE players" or "ALIVE CODE players" message,
+	## or handles "FAIL CODE port reason" from a room that couldn't start
 	# msg: the text the room sent
 	var parts = msg.split(" ")
 
 	# Guard case for messages we don't understand or rooms we don't know
 	if parts.size() < 3 or not _rooms.has(parts[1]):
 		return
+
+	# a room that couldn't listen: trying another port
+	if parts[0] == "FAIL":
+		var reason = " ".join(parts.slice(3)) if parts.size() > 3 else "unknown error"
+		_on_room_failed(parts[1], parts[2].to_int(), reason)
+		return
+
 	var room = _rooms[parts[1]]
 	room["last_seen"] = Time.get_ticks_msec()
 	room["players"] = parts[2].to_int()
@@ -198,6 +222,39 @@ func _on_room_report(msg: String) -> void:
 			if id in _api.get_peers(): # if they are still waiting
 				_answer_ok.rpc_id(id, parts[1], room["port"])
 		room["waiting"].clear()
+
+
+func _on_room_failed(code: String, port: int, reason: String) -> void:
+	## This function handles a room that couldn't start: its port is skipped for a while, and the players waiting
+	## on it get a new room on another port, or the reason once every try failed
+	# code: the room's code
+	# port: the port it couldn't listen on (as it reported it)
+	# reason: error_string() of what went wrong
+	var room = _rooms[code]
+	_rooms.erase(code)
+	_bad_ports[port] = Time.get_ticks_msec()
+	if OS.is_process_running(room["pid"]):
+		OS.kill(room["pid"])
+	print("[desk] room %s couldn't start on port %d: %s (try %d of %d)" % [code, port, reason, room["tries"], ROOM_TRIES])
+
+	# Guard case for nobody still waiting
+	var waiting = room["waiting"].filter(func(id): return id in _api.get_peers())
+	if waiting.is_empty():
+		return
+
+	# Guard case for every try used up: telling them why
+	if room["tries"] >= ROOM_TRIES:
+		for id in waiting:
+			_send_fail(id, fail_message(port, reason))
+		return
+	_start_room(waiting, room["tries"] + 1)
+
+
+static func fail_message(port: int, reason: String) -> String:
+	## This function says on the title screen why a lobby couldn't start
+	# port: the port the last room couldn't listen on
+	# reason: error_string() of what went wrong
+	return "Couldn't start a lobby (port %d: %s). Please try again." % [port, reason]
 
 
 func _check_rooms() -> void:
@@ -249,12 +306,29 @@ func room_log_path(code: String) -> String:
 
 
 func _free_port() -> int:
-	## This function gives the first room port nobody is using, or 0 if all are taken
+	## This function gives the first room port that no room of ours uses, that didn't just fail to bind, and that
+	## no other process holds (a leftover room), or 0 if none is free
 	var used = _rooms.values().map(func(r): return r["port"])
+	var now = Time.get_ticks_msec()
 	for i in ROOM_COUNT:
-		if not (FIRST_ROOM_PORT + i) in used:
-			return FIRST_ROOM_PORT + i
+		var port = FIRST_ROOM_PORT + i
+		if port in used:
+			continue
+		# Guard case for a port that failed to bind not long ago
+		if _bad_ports.has(port) and (now - _bad_ports[port]) / 1000.0 < BAD_PORT_TIME:
+			continue
+		if can_bind(port):
+			return port
 	return 0
+
+
+static func can_bind(port: int) -> bool:
+	## This function checks if a UDP port is free on this computer by binding it for a moment (ENet rooms use UDP)
+	# port: the port to check
+	var probe = PacketPeerUDP.new()
+	var err = probe.bind(port)
+	probe.close()
+	return err == OK
 
 
 func _new_code() -> String:

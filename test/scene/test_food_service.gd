@@ -93,7 +93,7 @@ func test_take_and_put_back_food() -> void:
 
 	counter.interact(1)
 	assert_str(_service.held.get(1, "")).is_equal("food")
-	assert_str(me.held_item).is_equal("food")
+	assert_str(me.carry.item).is_equal("food")
 	assert_str(counter.get_prompt(me)).is_equal("Press Q to put the food back")
 
 	# the item shows in front of the player
@@ -104,7 +104,7 @@ func test_take_and_put_back_food() -> void:
 
 	counter.interact(1)
 	assert_bool(_service.held.has(1)).is_false()
-	assert_str(me.held_item).is_equal("")
+	assert_str(me.carry.item).is_equal("")
 	assert_bool(_service._shown.has(1)).is_false()
 
 

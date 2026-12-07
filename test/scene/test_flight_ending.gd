@@ -58,6 +58,17 @@ func test_binds_to_the_airport_and_starts_round_one() -> void:
 	assert_object(_loop._results).is_same(_results)
 
 
+func test_the_airport_can_find_it_by_group() -> void:
+	assert_object(get_tree().get_first_node_in_group(GameLoopManager.GROUP)).is_same(_loop)
+
+
+func test_a_crash_outside_flight_does_not_end_anything() -> void:
+	# Integrity only reaches 0 in flight in a real round, but the game loop still checks
+	_world.airport.get_node("Integrity").damage(1000.0)
+	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.LOADING)
+	assert_bool(_results.final.is_empty()).is_true()
+
+
 func test_a_flight_is_ten_minutes_by_default() -> void:
 	var fresh = GameLoopManager.new()
 	assert_float(fresh.flight_seconds).is_equal(600.0)

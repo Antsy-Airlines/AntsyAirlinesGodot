@@ -1,4 +1,5 @@
-extends Interactable
+class_name ElectricalBox
+extends Challenge
 ## Electrical box: a fuse box on the wall at the back of the cabin. Now and then in flight (when the challenge
 ## director says) it fails: its light
 ## turns red, it sparks a warning, and Integrity drains until it is fixed. A player brings the toolkit, presses E
@@ -7,7 +8,6 @@ extends Interactable
 ## The server keeps the repair going and decides who repairs; every computer shows the result.
 ## The box's front faces its +z.
 
-signal fixed(ids: Array, seconds: float)
 
 # Declaring Default/Const variables
 const REPAIR_SLACK := 0.75 # extra metres a repairer can drift before the repair pauses
@@ -18,7 +18,7 @@ const BROKEN_LIGHT := Color(1.0, 0.15, 0.1) # red while broken
 const WARNING_COLOR := Color(1.0, 0.75, 0.2) # the warning text
 
 @export var toolkit: Toolkit # what it needs to be repaired
-@export var integrity: Node # the integrity it drains
+@export var integrity: Integrity # the integrity it drains
 @export var repair_time: float = 5.0 # seconds of repairing to fix it
 @export var drain_per_sec: float = 1.5 # integrity lost every second it is broken
 
