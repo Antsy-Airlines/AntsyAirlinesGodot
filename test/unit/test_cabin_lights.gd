@@ -52,3 +52,33 @@ func test_lights_flicker_while_the_box_is_broken() -> void:
 	lights._process(0.05)
 	assert_float(lights.cabin_lights[0].light_energy).is_equal_approx(lights.cabin_energy, 0.0001)
 	pair[1].free()
+
+
+class FakeIntegrity extends Node:
+	var integrity: float = 100.0
+
+
+func test_cabin_turns_red_as_integrity_runs_low() -> void:
+	var pair = _make()
+	var lights = pair[0]
+	var integ := FakeIntegrity.new()
+	lights.integrity = integ
+	assert_float(lights.alert_level()).is_equal(0.0)
+	integ.integrity = 20.0
+	assert_float(lights.alert_level()).is_equal_approx(0.5, 0.0001)
+	lights._process(0.1)
+	var c: Color = lights.cabin_lights[0].light_color
+	assert_float(c.g).is_less(CabinLights.WARM.g)
+	integ.free()
+	pair[1].free()
+
+
+func test_danger_vignette_follows_integrity() -> void:
+	var vignette = auto_free(preload("res://scripts/polish/danger_vignette.gd").new())
+	var integ := FakeIntegrity.new()
+	vignette.integrity = integ
+	add_child(vignette)
+	assert_float(vignette.target_danger()).is_equal(0.0)
+	integ.integrity = 0.0
+	assert_float(vignette.target_danger()).is_equal(1.0)
+	integ.free()
