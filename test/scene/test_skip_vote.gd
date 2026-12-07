@@ -170,6 +170,19 @@ func test_skipping_the_takeoff_jumps_straight_to_flying_once() -> void:
 	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.FLYING)
 
 
+func test_skipping_the_takeoff_fades_out_the_roar() -> void:
+	var takeoff: Takeoff = _world.airport.get_node("Takeoff")
+	_world.airport.get_node("Plane").shift_handle.interact(1)
+	var roar = takeoff._roar # the flat player the roar plays on
+	assert_bool(Sfx.is_playing(roar, Takeoff.ROAR_SLOT)).is_true()
+	var volume_db: float = roar.volume_db # decibels before the fade
+
+	_vote.request_skip()
+	await await_millis(int(Takeoff.SKIP_COVER_SECONDS * 1000.0) + 200)
+	assert_bool(roar.playing).is_false() # gone under the clouds
+	assert_float(roar.volume_db).is_equal(volume_db) # the shared player is ready for the next sound
+
+
 func test_takeoff_votes_do_not_carry_over_to_the_landing() -> void:
 	_world.add_player(2, Vector3(2, 0, 0))
 	_loop._on_takeoff_phase_changed(Takeoff.Phase.TAKEOFF)
