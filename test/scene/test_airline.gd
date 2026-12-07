@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## The airline between rounds: payouts bank into it, the bank unlocks harder routes, only unlocked routes can be
 ## picked (and not mid-game), a harder route makes the flight harder and pays more, the results show the bank,
-## and the host's lobby menu offers the routes.
+## the host's lobby menu offers the routes, and the Storm Front forecasts a storm.
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
@@ -128,3 +128,33 @@ func test_the_host_picks_the_route_in_the_lobby_menu() -> void:
 	picker.item_selected.emit(1)
 	assert_int(_airline.route).is_equal(1)
 	hud.queue_free()
+
+
+func _fake_weather() -> Node:
+	## This function stands in for the airport's weather: remembers the storm it was told about
+	var script := GDScript.new()
+	script.source_code = "extends Node\nvar storm := false\nfunc set_forecast(now_storm: bool, _night: bool = false) -> void:\n\tstorm = now_storm\n"
+	script.reload()
+	var weather = _world.airport.get_node_or_null("Weather")
+	if weather == null:
+		weather = Node.new()
+		weather.name = "Weather"
+		_world.airport.add_child(weather)
+	weather.set_script(script)
+	return weather
+
+
+func test_the_storm_front_forecasts_a_storm() -> void:
+	var weather = _fake_weather()
+	_airline.bank_payout(5000)
+	_airline.choose_route(2)
+	_airline.apply_route(_world.airport)
+	assert_bool(weather.storm).is_true()
+
+
+func test_the_easier_routes_leave_the_weather_alone() -> void:
+	var weather = _fake_weather()
+	_airline.bank_payout(5000)
+	_airline.choose_route(1)
+	_airline.apply_route(_world.airport)
+	assert_bool(weather.storm).is_false()
