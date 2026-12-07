@@ -36,6 +36,7 @@ const FLYING := 3 # GameLoopManager.Phase.FLYING
 @export var landing: Node # the final approach
 @export var route: Node # the route change
 @export var engine: Node # the engine failure
+@export var hazards: Array[Node] = [] # anything else with alert() -> [crash threat?, title, detail] or [] (loose luggage...)
 
 # Declaring tracking variables
 var _panel: VBoxContainer # the card list

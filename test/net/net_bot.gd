@@ -5,6 +5,7 @@ extends SceneTree
 
 # Declaring Default/Const variables
 const LOBBY_SCENE := "res://scenes/levels/lobby.tscn" # where a player waits and plays
+const NetRoom := preload("res://test/net/net_room.gd") # for the shared chaos state helpers
 const IDLE_LIMIT := 90.0 # seconds without a command before the bot closes itself (in case the test died)
 const HEAVY_GAP := 1.5 # metres from a heavy crate to stand when grabbing it
 const INSIDE_STAND := 1.5 # metres behind the cabin middle to stand when loading
@@ -121,6 +122,10 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_near_out()
 		"torow": # stand in the aisle by the row of the passenger we lead, which sits them down
 			_stand_at_row()
+		"bag": # bag: stand on the first loose bag in the aisle
+			_stand_at_bag()
+		"hole": # hole: stand in the aisle level with the blown window, facing it
+			_stand_at_hole()
 		"leave": # leave the lobby on purpose
 			_net.leave_lobby()
 		"ready": # press Back to Lobby on the results screen
@@ -197,6 +202,28 @@ func _stand_at_toolkit() -> void:
 	var kit = current_scene.get_node("Airport/Plane/Toolkit")
 	var spot = kit.global_transform * Vector3(-0.55, 0.05, 0)
 	var look = kit.global_basis.x # the toolkit is on our +x side, so we face it
+	_tp(spot, rad_to_deg(atan2(look.x, look.z)))
+
+
+func _stand_at_bag() -> void:
+	## This function moves our player onto the first loose bag in the aisle, facing the cockpit
+	var luggage = current_scene.get_node("Airport/Plane/LooseLuggage")
+	var i = luggage.loose.find(true)
+	# Guard case for no loose bag
+	if i < 0:
+		return
+	var bag = luggage.bags[i]
+	var spot = luggage.to_global(Vector3(bag.position.x, -0.55, bag.position.z))
+	_tp(spot, 0.0)
+
+
+func _stand_at_hole() -> void:
+	## This function moves our player into the aisle level with the blown window, facing it
+	var plane = current_scene.get_node("Airport/Plane")
+	var hole = plane.get_node("Depressurization")
+	var spot = hole.global_position + hole.global_basis.z * 1.2
+	spot.y = plane.to_global(Vector3(0, -0.55, 0)).y
+	var look = -hole.global_basis.z
 	_tp(spot, rad_to_deg(atan2(look.x, look.z)))
 
 
@@ -338,6 +365,8 @@ func _state() -> Dictionary:
 		for p in escort.passengers.passengers:
 			if p.state == Passenger.State.SEATED:
 				s["seated"].append(str(p.seat.name))
+	s["bags"] = NetRoom.bags_state(current_scene.get_node("Airport/Plane"))
+	s["breach"] = NetRoom.breach_state(current_scene.get_node("Airport/Plane"))
 	var me = _me()
 	if me != null:
 		s["prompt"] = me.get_node("Interactor").prompt # the E hint our screen shows
