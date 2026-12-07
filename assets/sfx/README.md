@@ -13,18 +13,18 @@ nothing.
 
 | Slot | Kind | When it plays | Status |
 |---|---|---|---|
-| `food_pickup` | positional | A player takes a meal from the food counter | temporary lever copy |
-| `water_pickup` | positional | A player takes a bottle from the water counter | temporary lever copy |
+| `food_pickup` | positional | A player takes a meal from the food counter | real (`clothes_rustle`) |
+| `water_pickup` | positional | A player takes a bottle from the water counter | real (`clothes_rustle`) |
 | `food_serve` | positional | A player hands a meal to the passenger who asked for it | temporary lever copy |
 | `water_serve` | positional | A player hands water to the passenger who asked for it | temporary lever copy |
-| `food_dropoff` | positional | A meal goes back to the counter (put back, or dropped) | temporary lever copy |
-| `water_dropoff` | positional | A bottle goes back to the counter (put back, or dropped) | temporary lever copy |
+| `food_dropoff` | positional | A meal goes back to the counter (put back, or dropped) | real (`clothes_rustle`) |
+| `water_dropoff` | positional | A bottle goes back to the counter (put back, or dropped) | real (`clothes_rustle`) |
 | `request_tick` | positional | Once a second from a passenger in the last 5 s of their food/water request | temporary lever copy |
 | `request_failed` | positional | A passenger's food/water request runs out unserved (from the passenger) | real (`task_failed`) |
-| `crate_pickup` | positional | A light crate is picked up | temporary lever copy |
+| `crate_pickup` | positional | A light crate is picked up | real (`clothes_rustle`) |
 | `crate_drop` | positional | A light crate is put down | real (`wood_crate_drop`) |
-| `heavy_crate_grab` | positional | The first player grabs one side of a heavy crate | temporary lever copy |
-| `heavy_crate_pickup` | positional | The second player joins in and the heavy crate lifts | temporary lever copy |
+| `heavy_crate_grab` | positional | The first player grabs one side of a heavy crate | real (`clothes_rustle`) |
+| `heavy_crate_pickup` | positional | The second player joins in and the heavy crate lifts | real (`clothes_rustle`) |
 | `heavy_crate_drop` | positional | A heavy crate is put down (or falls when its carriers drift apart) | real (`metal_crate_drop`) |
 | `crate_loaded` | positional | A crate is put down inside the plane (plays with the drop sound) | temporary lever copy |
 | `countdown_beep` | UI | Once a second in the last 10 s of the loading countdown | temporary lever copy |
@@ -37,8 +37,8 @@ nothing.
 | `door_burst` | positional | The emergency door bursts open | temporary lever copy |
 | `turbulence_start` | UI | The plane hits rough air | temporary lever copy |
 | `altitude_switch` | positional | A player takes or lets go of the altitude lever on the cockpit console (turbulence) | temporary lever copy |
-| `passenger_up` | positional | A passenger gets out of their seat on their own (the escort challenge) | real (`clothes_rustle`) |
-| `passenger_seated` | positional | A led passenger sits back down | real (`clothes_rustle`) |
+| `passenger_up` | positional | A passenger gets out of their seat on their own (the escort challenge) | temporary lever copy |
+| `passenger_seated` | positional | A led passenger sits back down | temporary lever copy |
 | `challenge_fixed` | positional | The electrical box is repaired, the door is shut, or the turbulence climb is done | real (`task_completed`) |
 | `integrity_low` | UI | Integrity drops to 25 or below | real (`task_failed`) |
 | `explosion` | UI | The fireball in the crash cinematic (with `plane_impact`; not when a crew skip jumps past it) | real (`explosion_8_bit`) |
