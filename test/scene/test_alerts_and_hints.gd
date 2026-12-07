@@ -120,6 +120,42 @@ func test_the_payout_follows_the_damage_and_rating() -> void:
 	assert_str(bar.payout_label.text).is_equal("$280")
 
 
+# ---------------- the plane diagram ----------------
+
+func test_problems_know_where_they_are() -> void:
+	_fly()
+	_plane.get_node("EmergencyDoor").start()
+	_plane.get_node("FoodService").open_request("", "water")
+	await await_idle_frame()
+	var problems = _alerts.problems()
+	assert_str(problems[0].kind).is_equal("door")
+	assert_bool(problems[0].danger).is_true()
+	assert_float(problems[0].time_limit).is_greater(0.0)
+	assert_int(problems[0].spots.size()).is_equal(1)
+	var requests = problems.filter(func(p): return p.kind == "requests")[0]
+	assert_str(requests.icon).is_equal("water")
+	assert_int(requests.spots.size()).is_equal(1)
+
+
+func test_the_diagram_shows_while_flying_with_the_nose_up() -> void:
+	var map = _alerts.diagram
+	await await_idle_frame()
+	assert_bool(map.is_visible_in_tree()).is_false()
+	_fly()
+	await await_idle_frame()
+	assert_bool(map.is_visible_in_tree()).is_true()
+
+	# cockpit at the top, the electrical box (back of the cabin) at the bottom, the left wing door on the left
+	var cockpit = map.to_map(_plane.get_node("RouteChange").global_position)
+	var back = map.to_map(_plane.get_node("ElectricalBox").global_position)
+	var door = map.to_map(_plane.to_global(_plane.get_node("EmergencyDoor").doorway))
+	assert_float(cockpit.y).is_less(map.SIZE.y * 0.25)
+	assert_float(back.y).is_greater(map.SIZE.y * 0.6)
+	assert_float(door.x).is_less(map.SIZE.x / 2.0)
+	assert_bool(Rect2(Vector2.ZERO, map.SIZE).has_point(cockpit)).is_true()
+	assert_bool(Rect2(Vector2.ZERO, map.SIZE).has_point(back)).is_true()
+
+
 # ---------------- loading tasks ----------------
 
 func test_loading_tasks_walk_a_player_through_one_crate() -> void:
