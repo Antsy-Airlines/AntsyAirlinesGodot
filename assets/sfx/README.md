@@ -32,6 +32,7 @@ nothing.
 | `electrical_failure` | positional | The electrical box fails |
 | `door_burst` | positional | The emergency door bursts open |
 | `turbulence_start` | UI | The plane hits rough air |
+| `altitude_switch` | positional | A player takes or lets go of the altitude lever on the cockpit console (turbulence) |
 | `passenger_up` | positional | A passenger gets out of their seat on their own (the escort challenge) |
 | `passenger_seated` | positional | A led passenger sits back down |
 | `challenge_fixed` | positional | The electrical box is repaired, the door is shut, or the turbulence climb is done |
