@@ -69,6 +69,7 @@
 [ext_resource type="Script" path="res://scripts/polish/cabin_lights.gd" id="91_cabin_lights"]
 [ext_resource type="Script" path="res://scripts/polish/danger_vignette.gd" id="92_danger_vignette"]
 [ext_resource type="Script" path="res://scripts/polish/plane_vfx.gd" id="93_plane_vfx"]
+[ext_resource type="Script" path="res://scripts/polish/camera_feel.gd" id="94_camera_feel"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
 albedo_color = Color(0.42, 0.56, 0.32, 1)
@@ -635,3 +636,9 @@ plane = NodePath("../Plane")
 script = ExtResource("92_danger_vignette")
 integrity = NodePath("../Integrity")
 world_env = NodePath("../WorldEnvironment")
+
+[node name="CameraFeel" type="Node" parent="." node_paths=PackedStringArray("takeoff", "integrity", "turbulence")]
+script = ExtResource("94_camera_feel")
+takeoff = NodePath("../Takeoff")
+integrity = NodePath("../Integrity")
+turbulence = NodePath("../Plane/Turbulence")
