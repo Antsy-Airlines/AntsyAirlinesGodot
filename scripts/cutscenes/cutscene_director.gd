@@ -13,6 +13,7 @@ signal cutscene_finished
 var playing := false
 var _previous_camera: Camera3D
 var _previous_mouse_mode: Input.MouseMode
+var _skip_requested := false # true once skip_to_end() asked the running play_motion to jump to its last frame
 
 
 func _ready() -> void:
@@ -80,6 +81,15 @@ func play_shots(shots: Array[Dictionary], leave_black: bool = false) -> void:
 	cutscene_finished.emit()
 
 
+func skip_to_end() -> void:
+	## This function jumps the running play_motion to its last frame; it then ends the normal way (fade out,
+	## camera back, cutscene_finished), so whoever waits for it cleans up exactly as after a full run
+	# Guard case for nothing playing
+	if not playing:
+		return
+	_skip_requested = true
+
+
 func reveal_after_transition() -> void:
 	# Call after the game loop has switched scenes while the screen was black.
 	await _fade_to(0.0)
@@ -101,6 +111,7 @@ func play_motion(seconds: float, frame_update: Callable, leave_black: bool = fal
 		return
 
 	playing = true
+	_skip_requested = false
 	_previous_camera = get_viewport().get_camera_3d()
 	_previous_mouse_mode = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -115,10 +126,14 @@ func play_motion(seconds: float, frame_update: Callable, leave_black: bool = fal
 	var duration: float = maxf(seconds, 0.01)
 	var started_at: int = Time.get_ticks_usec()
 	var elapsed: float = 0.0
-	while elapsed < duration and is_inside_tree():
+	while elapsed < duration and is_inside_tree() and not _skip_requested:
 		await get_tree().process_frame
 		elapsed = minf(float(Time.get_ticks_usec() - started_at) / 1000000.0, duration)
 		frame_update.call(elapsed / duration)
+	# a skip lands on the last frame, the same one a full run ends on
+	if _skip_requested and elapsed < duration:
+		frame_update.call(1.0)
+	_skip_requested = false
 
 	caption.visible = false
 	await _fade_to(1.0)
