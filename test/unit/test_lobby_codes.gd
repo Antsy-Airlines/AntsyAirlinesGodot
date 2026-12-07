@@ -20,6 +20,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	randomize() # seed(1234) below would otherwise make every later suite in the run draw the same numbers
 	LobbyDirectory._rooms = _saved_rooms
 	LobbyDirectory._bad_ports = _saved_bad_ports
 	for pid in _pids:

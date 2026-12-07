@@ -78,7 +78,8 @@ func test_starts_a_real_challenge_in_flight() -> void:
 	_director._next_in = 0.0
 	_takeoff.phase = _takeoff.Phase.FLYING
 	await await_millis(100)
-	assert_int(_director.active_count()).is_equal(1)
+	# at least one: turbulence also throws passengers out of their seats, which starts the escort too
+	assert_int(_director.active_count()).is_greater_equal(1)
 
 
 # ---------------- when ----------------
