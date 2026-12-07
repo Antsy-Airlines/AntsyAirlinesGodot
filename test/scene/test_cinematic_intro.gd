@@ -5,16 +5,18 @@ extends GdUnitTestSuite
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
 
+const RuntimeScript := preload("res://scripts/cutscenes/cutscene_runtime.gd")
+
 # Declaring tracking variables
 var _world # fresh airport for each test
-var _runtime # the cutscene runtime
-var _director # its director
+var _runtime: RuntimeScript # the cutscene runtime
+var _director: CutsceneDirector # its director
 
 
 func before_test() -> void:
 	_world = TestWorld.new()
 	# the lobby adds the runtime to the airport in the game
-	_runtime = load("res://scenes/cutscenes/cutscene_runtime.tscn").instantiate()
+	_runtime = load("res://scenes/cutscenes/cutscene_runtime.tscn").instantiate() as RuntimeScript
 	_runtime.play_loading_intro = false # the tests start the intro themselves
 	_world.airport.add_child(_runtime)
 	_director = _runtime.director
@@ -27,8 +29,8 @@ func after_test() -> void:
 
 
 func _shots() -> Array[Dictionary]:
-	var crate = _world.airport.get_node("Cargo/Crates/Crate1")
-	var door = _world.airport.get_node("Plane/Doors/CargoDoor/OutsideReach")
+	var crate := _world.airport.get_node("Cargo/Crates/Crate1") as Node3D
+	var door := _world.airport.get_node("Plane/Doors/CargoDoor/OutsideReach") as Node3D
 	return _runtime.intro_shots(crate, door)
 
 
@@ -56,7 +58,9 @@ func test_opens_on_a_card_then_sweeps_around_the_plane() -> void:
 
 func test_fits_inside_the_loading_clock_wait() -> void:
 	var timer = _world.airport.get_node("LoadingTimer")
-	assert_float(_director.estimate_seconds(_shots()) + 0.25).is_less(timer.start_delay)
+	var shots := _shots()
+	var intro_duration := _director.estimate_seconds(shots)
+	assert_float(intro_duration + 0.25).is_less(timer.start_delay)
 
 
 func test_letterbox_bars_cover_the_caption() -> void:
