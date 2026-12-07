@@ -66,7 +66,7 @@ func alerts() -> Array:
 	if escort != null and not escort.out.is_empty():
 		var count = escort.out.size()
 		var who = "1 passenger" if count == 1 else "%d passengers" % count
-		lines.append(_line(PASSENGER_COLOR, "OUT OF SEAT", "%s: hold left click to lead them back" % who))
+		lines.append(_line(PASSENGER_COLOR, "OUT OF SEAT", "%s: hold E to lead them back" % who))
 	return lines
 
 
@@ -87,7 +87,7 @@ func _requests_line() -> String:
 		wants.append("%d food" % meals)
 	if drinks > 0:
 		wants.append("%d water" % drinks)
-	return _line(PASSENGER_COLOR, "REQUESTS  %ds" % ceili(maxf(soonest, 0.0)), "%s: Q at the galley, E to serve" % ", ".join(wants))
+	return _line(PASSENGER_COLOR, "REQUESTS  %ds" % ceili(maxf(soonest, 0.0)), "%s: take it at the galley, E to serve" % ", ".join(wants))
 
 
 func _line(color: Color, title: String, detail: String) -> String:

@@ -1,16 +1,19 @@
 class_name Interactable
 extends Node3D
-## Something a player can use with E (a door, the cargo). Each player's Interactor picks the nearest
-## available one, shows its prompt, and asks the server to run interact() on it.
-## Extend this and override get_prompt() and interact(); override get_distance() if "where it is" isn't this node.
-## Things you drag (use_action "drag") are used while the left mouse button is held: interact() runs on the
-## press and release() when it is let go.
+## Something a player can use with E (a door, the cargo). Each player's Interactor picks the one in reach they
+## look at (closest to where they aim, then nearest), shows its prompt and a marker over it, and asks the server to run interact() on it.
+## Extend this and override get_prompt() and interact(); override get_distance() if "where it is" isn't this node,
+## and get_marker_position() if the marker over it (InteractMarker) would float in the wrong spot.
+## Everything uses E. Things you hold E on (hold_to_use, like leading a passenger) run interact() on the press and
+## release() when E is let go.
 
 # Declaring Default/Const variables
 const GROUP := &"interactable" # every Interactable joins this group so Interactors can find it
+const NO_MARKER := Vector3.INF # get_marker_position(): show no marker (e.g. for what is already in our hands)
+const MARKER_GAP := 0.3 # metres between the top of a thing and the marker over it
 
 @export var interact_range: float = 2.5 # metres a player can use it from
-@export var use_action: StringName = &"interact" # the key that uses it: "interact" (E), "pick_up" (Q) for the galley, or "drag" (hold left click)
+@export var hold_to_use: bool = false # true: E is held while using it (interact() on press, release() on let go)
 
 
 # Called when the node enters the scene tree.
@@ -28,6 +31,37 @@ func get_distance(player: Node3D) -> float:
 	## This function says how far a player is from it, to pick the nearest one and check the range
 	# player: the player asking
 	return global_position.distance_to(player.global_position)
+
+
+func get_marker_position(_player: Node3D) -> Vector3:
+	## This function says where the marker over it floats when it is what E would use (NO_MARKER for none);
+	## by default just above everything it shows (marker_over)
+	# _player: the player it would be used by
+	return marker_over(self)
+
+
+static func marker_over(node: Node3D, with_labels: bool = true) -> Vector3:
+	## This function gives the spot just above the top of what a node shows (its meshes, and its text unless told
+	## not to), or a metre over it if it shows nothing; for get_marker_position()
+	# node: the thing to float over
+	# with_labels: false to leave out its text (a sign high on the wall over a counter)
+	var box := AABB()
+	var found := false
+	for part in node.find_children("*", "GeometryInstance3D", true, false):
+		var shown := part as GeometryInstance3D
+		# Guard case for kinds left out: only meshes and (optionally) text, hidden ones, ones that live elsewhere
+		# (top level, like a held item), and screen-sized text (markers) that has no real size in the world
+		var label := shown as Label3D
+		if not (shown is MeshInstance3D or (label != null and with_labels)):
+			continue
+		if not shown.is_visible_in_tree() or shown.top_level or (label != null and label.fixed_size):
+			continue
+		var bounds: AABB = shown.global_transform * shown.get_aabb()
+		box = bounds if not found else box.merge(bounds)
+		found = true
+	if not found:
+		return node.global_position + Vector3.UP
+	return Vector3(box.get_center().x, box.end.y + MARKER_GAP, box.get_center().z)
 
 
 func pick_bonus() -> float:
@@ -49,6 +83,6 @@ func interact(_id: int) -> void:
 
 
 func release(_id: int) -> void:
-	## This function does what letting go of the left mouse button means, for things you drag (runs on the server only)
+	## This function does what letting go of E means, for things you hold E on (runs on the server only)
 	# _id: the player who let go
 	pass

@@ -10,6 +10,7 @@ extends Challenge
 
 # Declaring Default/Const variables
 const PUSH_SLACK := 0.75 # extra metres a pusher can drift before they stop pushing
+const DOORWAY_MARKER := 2.1 # metres above the doorway's floor the marker points (over the frame)
 
 @export var door: PlaneDoor # the plane door that bursts open
 @export var integrity: Integrity # the integrity it drains
@@ -60,6 +61,12 @@ func get_distance(player: Node3D) -> float:
 	if active and dist <= interact_range:
 		return 0.0
 	return dist
+
+
+func get_marker_position(_player: Node3D) -> Vector3:
+	## This function floats the marker over the door frame (see Interactable)
+	# _player: the player asking
+	return to_global(doorway + Vector3.UP * DOORWAY_MARKER)
 
 
 func get_prompt(player: Node3D) -> String:

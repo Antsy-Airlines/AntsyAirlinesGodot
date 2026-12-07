@@ -37,18 +37,17 @@ Open the game and enter a username. One player selects **Create Lobby** and shar
 | Move / look around | W, A, S, D / mouse |
 | Sprint while hands are free | Shift |
 | Jump or leave a seat | Space |
-| Interact with crates, doors, seats, passengers, and the cockpit | E, according to the on-screen prompt |
-| Pick up or return food and water at the galley | Q |
+| Interact with crates, doors, seats, passengers, the galley, and the cockpit | E, according to the on-screen prompt (look at what you want: a marker floats over what E will use) |
 | Switch camera view | V |
 | Lobby / pause menu | Esc |
-| Escort an out-of-seat passenger | Hold left mouse button near the passenger, where the escort feature is available (see [PR #45](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/45)) |
+| Escort an out-of-seat passenger | Hold E near the passenger, where the escort feature is available (see [PR #45](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/45)) |
 
 ### How a round works
 
 1. **Form a crew.** Create or join a code-based lobby, then have the host start the flight.
 2. **Load cargo.** Move crates from the airport staging area into the aircraft. The cargo set includes six regular crates and two heavy crates that require two players. The loading timer starts at four minutes; takeoff can proceed with whatever cargo has been loaded when the timer expires. Cargo contributes to the final payout.
 3. **Take off.** Use the cockpit controls to depart. The camera presentation introduces the cargo objective and the aircraft's departure before the normal in-flight view resumes.
-4. **Respond to passengers.** Take food or water from the galley with **Q** and deliver the requested item with **E**. Missed requests lower the passenger rating.
+4. **Respond to passengers.** Take food or water from the galley with **E** and deliver the requested item with **E**. Missed requests lower the passenger rating.
 5. **Handle flight emergencies.** Check the Integrity meter. Repair electrical failures using the toolkit, close an emergency door with two players, and use the cockpit altitude control when turbulence occurs. The challenge director schedules problems more often as the flight continues.
 6. **Finish the flight.** The flight lands after ten minutes, or crashes if Integrity reaches 0. At that moment the payout is locked in and no new problems start. Everyone watches a landing or crash cinematic, then the results screen shows cargo value, passenger-rating effects, bonuses for fast repairs, and deductions for damage. A crash has no payout. The **Back to Lobby** ready-up returns the crew to the waiting room, where the host can start the next round.
 

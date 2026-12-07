@@ -89,12 +89,12 @@ func test_galley_counters_are_by_the_cockpit_facing_the_cabin() -> void:
 func test_take_and_put_back_food() -> void:
 	var me = _at_counter("food")
 	var counter = _counter("food")
-	assert_str(counter.get_prompt(me)).is_equal("Press Q to take food")
+	assert_str(counter.get_prompt(me)).is_equal("Press E to take food")
 
 	counter.interact(1)
 	assert_str(_service.held.get(1, "")).is_equal("food")
 	assert_str(me.carry.item).is_equal("food")
-	assert_str(counter.get_prompt(me)).is_equal("Press Q to put the food back")
+	assert_str(counter.get_prompt(me)).is_equal("Press E to put the food back")
 
 	# the item shows in front of the player
 	await await_millis(50)
@@ -108,37 +108,53 @@ func test_take_and_put_back_food() -> void:
 	assert_bool(_service._shown.has(1)).is_false()
 
 
-func test_by_the_front_door_e_is_the_door_and_q_is_the_counter() -> void:
+func test_by_the_front_door_e_uses_what_we_look_at() -> void:
 	for item in ["food", "water"]:
 		var me = _at_counter(item)
-		await await_millis(100)
 		var hands = me.get_node("Interactor")
 		var door = _plane.get_node("Doors/FrontDoor%s" % ("L" if item == "food" else "R"))
+
+		_face(me, _counter(item).global_position)
+		await await_millis(100)
+		assert_object(hands.target).is_same(_counter(item))
+		assert_str(hands.prompt).is_equal("Press E to take %s" % item)
+
+		_face(me, door.door.to_global(door._reach_point))
+		await await_millis(100)
 		assert_object(hands.target).is_same(door)
-		assert_object(hands.pick_target).is_same(_counter(item))
-		assert_str(hands.prompt).is_equal("%s\nPress Q to take %s" % [door.get_prompt(me), item])
 		me.free()
 
 
-func test_pressing_q_takes_food_and_e_opens_the_door() -> void:
+func test_pressing_e_at_the_counter_takes_food_and_at_the_door_opens_it() -> void:
 	var me = _at_counter("food")
-	await await_millis(100)
 	var door = _plane.get_node("Doors/FrontDoorL")
+	_face(me, _counter("food").global_position)
+	await await_millis(100)
 
-	_press("pick_up")
+	_press("interact")
 	await await_millis(50)
 	assert_str(_service.held.get(1, "")).is_equal("food")
 	assert_bool(door.is_open).is_false()
 
+	_face(me, door.door.to_global(door._reach_point))
+	await await_millis(100)
 	_press("interact")
 	await await_millis(50)
 	assert_bool(door.is_open).is_true()
 	assert_str(_service.held.get(1, "")).is_equal("food")
 
 
+func _face(me: Node3D, spot: Vector3) -> void:
+	## This function turns our player to look at a spot, level (the rig faces +Z, the camera looks along it)
+	# me: our player
+	# spot: what to look at (global)
+	var level = Vector3(spot.x, me.global_position.y, spot.z)
+	me.look_at(level, Vector3.UP, true)
+
+
 func _press(action: String) -> void:
 	## This function presses and lets go of a key through the normal input path
-	# action: "interact" for E, "pick_up" for Q
+	# action: "interact" for E
 	for down in [true, false]:
 		var ev = InputEventAction.new()
 		ev.action = action

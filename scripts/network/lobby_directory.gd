@@ -15,11 +15,13 @@ const STATUS_PORT := 42068 # local-only port where rooms report READY / ALIVE
 const CODE_LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" # no 0/O or 1/I, so codes are easy to read
 const CODE_LEN := 5 # letters in a lobby code
 const START_TIMEOUT := 10.0 # seconds a new room gets to say READY
-const ASK_TIMEOUT := START_TIMEOUT + 5.0 # seconds a player waits for the front desk (longer than a slow room start)
 const ROOM_TRIES := 3 # rooms the front desk starts for one "create" before giving up (each on another port)
+const CHECK_TIME := 2.0 # seconds between front desk cleanups
+# each try gets its own START_TIMEOUT and the cleanup only notices every CHECK_TIME, so the desk can take up to
+# ROOM_TRIES * START_TIMEOUT + CHECK_TIME to answer; a player must wait longer than that before giving up
+const ASK_TIMEOUT := ROOM_TRIES * START_TIMEOUT + CHECK_TIME + 5.0 # seconds a connected player waits for the answer
 const BAD_PORT_TIME := 70.0 # seconds a port that failed to bind is skipped (a leftover room closes within 60 s empty)
 const SILENT_TIMEOUT := 25.0 # seconds without ALIVE before the front desk stops a room (long enough to ride out a hitch)
-const CHECK_TIME := 2.0 # seconds between front desk cleanups
 
 # Declaring tracking variables
 var _api: SceneMultiplayer # our own connection, kept apart from the game connection
@@ -388,17 +390,29 @@ func _ask_desk(action: String, code: String) -> void:
 		return
 	_api.multiplayer_peer = _peer
 
-	# giving up if the front desk doesn't answer in time
+	# giving up soon if the front desk isn't there at all (the longer answer wait starts once we are connected)
+	var time_left = get_tree().create_timer(HighLevelNetworkHandler.CONNECT_TIMEOUT)
+	time_left.timeout.connect(_on_connect_timeout.bind(_peer))
+
+
+func _on_desk_connected() -> void:
+	# asking our question as soon as we are connected, and giving up if the answer takes too long
+	_ask.rpc_id(1, _ask_action, _ask_code, HighLevelNetworkHandler.GAME_VERSION)
 	var time_left = get_tree().create_timer(ASK_TIMEOUT)
 	time_left.timeout.connect(_on_ask_timeout.bind(_peer))
 
 
-func _on_desk_connected() -> void:
-	# asking our question as soon as we are connected
-	_ask.rpc_id(1, _ask_action, _ask_code, HighLevelNetworkHandler.GAME_VERSION)
-
-
 func _on_desk_unreachable() -> void:
+	_finish_fail("Can't reach the server.")
+
+
+func _on_connect_timeout(old_peer: ENetMultiplayerPeer) -> void:
+	## This function gives up when the front desk doesn't take our connection in time
+	# old_peer: the connection that started the timer
+
+	# Guard case for an older question, an answer we already got, or a connection that went through
+	if old_peer != _peer or not _asking or _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		return
 	_finish_fail("Can't reach the server.")
 
 

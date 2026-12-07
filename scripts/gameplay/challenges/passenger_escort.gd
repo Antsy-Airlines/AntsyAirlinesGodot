@@ -2,9 +2,9 @@ class_name PassengerEscort
 extends Challenge
 ## Passenger escort: now and then in flight (when the challenge director says) a seated passenger gets up and
 ## wanders up and down the aisle, and the plane takes damage while they do (Integrity drains).
-## A player holds left click on them to lead them: they follow close behind at the player's pace (always on the
+## A player holds E on them to lead them: they follow close behind at the player's pace (always on the
 ## side away from their row, so they are pulled toward it), and once the player reaches the row they sit back down
-## by themselves. Letting go of the button lets go of them, and they wander on.
+## by themselves. Letting go of E lets go of them, and they wander on.
 ## Turbulence can also throw passengers out of their seats (knock_out). They land a few rows away in the aisle and
 ## stay there dazed instead of wandering, and while nobody helps them the scared passengers lower the rating
 ## instead of the plane taking damage. Putting them back is the same: lead them to their row.
@@ -65,7 +65,7 @@ var _ends: Vector2 = Vector2.ZERO # the back and front rows' z along the aisle (
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	interact_range = GRAB_RANGE
-	use_action = &"drag"
+	hold_to_use = true # held E leads them, letting go lets go
 
 	# everyone but the server asks who is already out of their seat
 	if not multiplayer.is_server():
@@ -85,7 +85,7 @@ func _process(delta: float) -> void:
 	_while_out(delta)
 
 
-# ---------------- leading (hold left click near a passenger out of their seat) ----------------
+# ---------------- leading (hold E near a passenger out of their seat) ----------------
 
 func get_distance(player: Node3D) -> float:
 	## This function measures to the passenger this player leads, or else the nearest one nobody leads (see Interactable)
@@ -98,8 +98,19 @@ func get_distance(player: Node3D) -> float:
 	return _floor_distance(p.global_position, player.global_position)
 
 
+func get_marker_position(player: Node3D) -> Vector3:
+	## This function floats the marker over the passenger E would take, and shows none while we lead one
+	## (see Interactable)
+	# player: the player asking
+	# Guard case for leading someone already, or nobody in reach
+	var p = _nearest_free(player) if _led_by(player.name.to_int()) == "" else null
+	if p == null:
+		return NO_MARKER
+	return marker_over(p)
+
+
 func get_prompt(player: Node3D) -> String:
-	## This function says what holding left click would do here (see Interactable)
+	## This function says what holding E would do here (see Interactable)
 	# player: the player asking
 	var id = player.name.to_int()
 	if _led_by(id) != "":
@@ -108,12 +119,12 @@ func get_prompt(player: Node3D) -> String:
 	# Guard case for nobody to lead, a seated player, or full hands
 	if _nearest_free(player) == null or not _can_take(player):
 		return ""
-	return "Hold left click to lead them back"
+	return "Hold E to lead them back"
 
 
 func interact(id: int) -> void:
 	## This function has a player take the nearest wandering passenger by the hand (server only)
-	# id: the player who pressed the mouse button
+	# id: the player who pressed E
 	var player = _player(id)
 
 	# Guard case for a player who is gone, already leads someone, or can't take anyone
@@ -132,7 +143,7 @@ func interact(id: int) -> void:
 
 func release(id: int) -> void:
 	## This function has a player let go of the passenger they lead, who wanders on from there (server only)
-	# id: the player who let go of the mouse button
+	# id: the player who let go of E
 	var seat_name = _led_by(id)
 
 	# Guard case for nobody led by them
