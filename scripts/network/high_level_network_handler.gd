@@ -91,10 +91,18 @@ func start_server() -> void:
 	_is_room = has_flag("--room")
 	room_code = get_arg("--code=").to_upper()
 
+	# a room reports to the front desk on this computer, even if it can't start
+	if _is_room:
+		_status_udp = PacketPeerUDP.new()
+		_status_udp.set_dest_address("127.0.0.1", LobbyDirectory.status_port())
+
 	peer = ENetMultiplayerPeer.new()
 	var err: Error = peer.create_server(port)
 	if err != OK:
 		push_error("Failed to create server on port %d: %s" % [port, error_string(err)])
+		# telling the front desk why, so it can try another port and show the player the reason
+		if _is_room:
+			_status_udp.put_packet(("FAIL %s %d %s" % [room_code, port, error_string(err)]).to_utf8_buffer())
 		get_tree().quit(1) # a room that can't listen is useless, so closing it
 		return
 	multiplayer.multiplayer_peer = peer
@@ -108,8 +116,6 @@ func start_server() -> void:
 			_empty_limit = limit_arg.to_float()
 
 		# telling the front desk this room is listening
-		_status_udp = PacketPeerUDP.new()
-		_status_udp.set_dest_address("127.0.0.1", LobbyDirectory.status_port())
 		_send_status("READY")
 
 

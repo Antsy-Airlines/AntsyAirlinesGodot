@@ -6,6 +6,7 @@ const DeskScript := preload("res://scripts/network/lobby_directory.gd") # make_c
 
 # Declaring tracking variables
 var _saved_rooms: Dictionary # the rooms in the autoload before each test, put back after
+var _saved_bad_ports: Dictionary # the ports that failed to bind before each test, put back after
 var _pids: Array = [] # stand-in room processes started by the current test
 
 
@@ -13,11 +14,14 @@ func before_test() -> void:
 	# working on an empty room list, so tests do not depend on each other
 	_saved_rooms = LobbyDirectory._rooms
 	LobbyDirectory._rooms = {}
+	_saved_bad_ports = LobbyDirectory._bad_ports
+	LobbyDirectory._bad_ports = {}
 	_pids = []
 
 
 func after_test() -> void:
 	LobbyDirectory._rooms = _saved_rooms
+	LobbyDirectory._bad_ports = _saved_bad_ports
 	for pid in _pids:
 		if OS.is_process_running(pid):
 			OS.kill(pid)
@@ -37,7 +41,7 @@ func _room(port: int, ready: bool = true, pid: int = OS.get_process_id()) -> Dic
 	# port: port of the room
 	# ready: if the room already said READY
 	# pid: process of the room (defaults to this test, fine when _check_rooms is not called)
-	return {"port": port, "pid": pid, "players": 0, "ready": ready, "last_seen": Time.get_ticks_msec(), "waiting": []}
+	return {"port": port, "pid": pid, "players": 0, "ready": ready, "last_seen": Time.get_ticks_msec(), "waiting": [], "tries": 1}
 
 
 func test_make_code_shape() -> void:
@@ -81,6 +85,41 @@ func test_free_port_gives_zero_when_all_are_used() -> void:
 	assert_int(LobbyDirectory._free_port()).is_equal(0)
 
 
+func test_free_port_skips_a_port_another_process_holds() -> void:
+	# something else (a room left over from a crashed front desk) listening on the first room port
+	var holder = PacketPeerUDP.new()
+	assert_int(holder.bind(DeskScript.FIRST_ROOM_PORT)).is_equal(OK)
+	assert_bool(DeskScript.can_bind(DeskScript.FIRST_ROOM_PORT)).is_false()
+	assert_int(LobbyDirectory._free_port()).is_equal(DeskScript.FIRST_ROOM_PORT + 1)
+	holder.close()
+	assert_bool(DeskScript.can_bind(DeskScript.FIRST_ROOM_PORT)).is_true()
+
+
+func test_free_port_skips_a_port_that_just_failed_to_bind() -> void:
+	LobbyDirectory._bad_ports[DeskScript.FIRST_ROOM_PORT] = Time.get_ticks_msec()
+	assert_int(LobbyDirectory._free_port()).is_equal(DeskScript.FIRST_ROOM_PORT + 1)
+
+	# long enough ago, it is tried again
+	LobbyDirectory._bad_ports[DeskScript.FIRST_ROOM_PORT] = Time.get_ticks_msec() - int(DeskScript.BAD_PORT_TIME * 1000) - 1000
+	assert_int(LobbyDirectory._free_port()).is_equal(DeskScript.FIRST_ROOM_PORT)
+
+
+func test_players_wait_longer_than_a_room_gets_to_start() -> void:
+	assert_float(DeskScript.ASK_TIMEOUT).is_greater(DeskScript.START_TIMEOUT)
+
+
+func test_fail_report_forgets_the_room_and_skips_its_port() -> void:
+	LobbyDirectory._rooms["ABCDE"] = _room(DeskScript.FIRST_ROOM_PORT, false, 999999)
+	LobbyDirectory._on_room_report("FAIL ABCDE %d Can't create" % DeskScript.FIRST_ROOM_PORT)
+	assert_bool(LobbyDirectory._rooms.has("ABCDE")).is_false()
+	assert_bool(LobbyDirectory._bad_ports.has(DeskScript.FIRST_ROOM_PORT)).is_true()
+	assert_int(LobbyDirectory._free_port()).is_equal(DeskScript.FIRST_ROOM_PORT + 1)
+
+
+func test_fail_message_names_the_port_and_the_reason() -> void:
+	assert_str(DeskScript.fail_message(42070, "Can't create")).is_equal("Couldn't start a lobby (port 42070: Can't create). Please try again.")
+
+
 func test_room_report_marks_ready_and_counts_players() -> void:
 	LobbyDirectory._rooms["ABCDE"] = _room(42070, false)
 	LobbyDirectory._on_room_report("READY ABCDE 0")
@@ -92,7 +131,7 @@ func test_room_report_marks_ready_and_counts_players() -> void:
 
 func test_room_report_ignores_junk_and_unknown_rooms() -> void:
 	LobbyDirectory._rooms["ABCDE"] = _room(42070, false)
-	for junk in ["", "HELLO", "READY", "READY ZZZZZ 1", "ALIVE abcde 2"]:
+	for junk in ["", "HELLO", "READY", "READY ZZZZZ 1", "ALIVE abcde 2", "FAIL ABCDE", "FAIL ZZZZZ 42070 Can't create"]:
 		LobbyDirectory._on_room_report(junk)
 	assert_bool(LobbyDirectory._rooms["ABCDE"]["ready"]).is_false()
 	assert_int(LobbyDirectory._rooms.size()).is_equal(1)
