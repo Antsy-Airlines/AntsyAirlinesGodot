@@ -3,9 +3,9 @@ extends Node3D
 # The intro still uses the existing camera pans. The other three keys now animate
 # the actual airplane scene in this LOCAL preview. No multiplayer state is changed.
 
-const TAKEOFF_SECONDS := 12.0
-const LANDING_SECONDS := 11.0
-const CRASH_SECONDS := 10.0
+const TAKEOFF_SECONDS := 12.0 / Takeoff.PATH_SPEED # seconds: sped up like the real takeoff
+const LANDING_SECONDS := 11.0 / CutsceneRuntime.PLANE_SPEED # seconds: sped up like the live landing
+const CRASH_SECONDS := 10.0 / CutsceneRuntime.PLANE_SPEED # seconds: sped up like the live crash
 const CRASH_IMPACT := 0.73
 
 @onready var airport: Node3D = $Airport

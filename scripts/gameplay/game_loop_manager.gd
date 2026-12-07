@@ -10,8 +10,9 @@ extends Node
 ## Integrity draining. Everyone sees the landing or crash cinematic (LANDING / GAME_OVER), then the results
 ## screen (RESULTS). Back to Lobby on that screen sends the crew to the waiting room, and this goes back to LOBBY
 ## until the host starts the next round.
-## The crew can vote to skip the cinematic (CinematicSkipVote, the child "SkipVote"): once everyone voted, the
-## results come up skip_results_seconds later, through the same countdown as when it plays out.
+## The crew can vote to skip the takeoff, landing or crash cinematic (CinematicSkipVote, the child "SkipVote"): once
+## everyone voted on the landing or crash, the results come up skip_results_seconds later, through the same countdown
+## as when it plays out (a skipped takeoff only ends the camera; the takeoff itself keeps its schedule).
 ## Sits in the lobby scene, next to the airport it binds to each round. The server decides the phase; late joiners
 ## ask for it with _request_state.
 
@@ -33,13 +34,13 @@ const SHADE_OUT := 0.65 # seconds to fade it out
 const MESSAGE_LOOK := &"HeadingLabel" # the transition text's theme look (size and colour)
 
 @export_range(10.0, 900.0, 5.0) var flight_seconds: float = 600.0 # seconds the plane flies before it lands (the director ramps up over the first 8 minutes)
-@export_range(2.0, 60.0, 0.5) var landing_seconds: float = 13.5 # seconds the landing cinematic gets before the results show (it takes about 12 s)
-@export_range(2.0, 60.0, 0.5) var game_over_seconds: float = 13.5 # seconds the crash cinematic gets before the results show
+@export_range(2.0, 60.0, 0.5) var landing_seconds: float = 10.0 # seconds the landing cinematic gets before the results show (it takes about 8 s)
+@export_range(2.0, 60.0, 0.5) var game_over_seconds: float = 10.0 # seconds the crash cinematic gets before the results show (it takes about 7.5 s)
 @export_range(0.0, 5.0, 0.1) var skip_results_seconds: float = 1.0 # seconds from a skip to the results (the cinematic's fade out)
 
 # Declaring tracking variables
 var phase: int = Phase.LOBBY # where the round is, on every computer
-var skip_vote: CinematicSkipVote # the crew's vote to skip the landing or crash cinematic (on every computer)
+var skip_vote: CinematicSkipVote # the crew's vote to skip the takeoff, landing or crash cinematic (on every computer)
 var round_number: int = 0 # how many rounds the server started
 var end_reason: int = EndReason.LANDED # every computer: why the last flight ended (meaningful from LANDING / GAME_OVER on)
 var all_cargo_loaded: bool = false # true while every crate sits in the plane
@@ -393,7 +394,7 @@ func _apply_state(server_phase: int, server_round: int, server_end_reason: int) 
 	round_number = server_round
 	end_reason = server_end_reason
 	_set_phase(server_phase)
-	if server_phase == Phase.LANDING or server_phase == Phase.GAME_OVER:
+	if CinematicSkipVote.is_skippable_phase(server_phase):
 		skip_vote.request_state() # the votes so far, for the prompt
 	if server_phase == Phase.LANDING:
 		if not _landing_cinematic_active():

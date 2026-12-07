@@ -4,8 +4,9 @@ extends RefCounted
 ## (make them with the director's make_*_shot) or a motion (a callable placing the camera every frame), and it says
 ## how it can be skipped:
 ##   NONE: it always plays to the end.
-##   LOCAL: our own skip key ends it on this computer only (the intro, the takeoff, a death).
-##   CREW_VOTE: only the crew's CinematicSkipVote ends it (the landing and the crash, which everyone watches together).
+##   LOCAL: our own skip key ends it on this computer only (the intro, a death).
+##   CREW_VOTE: only the crew's CinematicSkipVote ends it (the takeoff, the landing and the crash, which everyone
+##   watches together).
 ## Make one with Cutscene.from_shots() or Cutscene.from_motion(), then set the flags if the defaults don't fit.
 
 enum Skip { NONE, LOCAL, CREW_VOTE }

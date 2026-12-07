@@ -15,6 +15,7 @@ enum Phase { PARKED, TAKEOFF, FLYING }
 
 # Declaring Default/Const variables
 const FADE_TIME := 0.6 # seconds for the screen to go black and come back
+const PATH_SPEED := 1.5 # how much faster the plane runs its takeoff path than its first tuning (14 s roll, 14 s climb, 45 m/s): same path, less time
 
 @export var plane: Airplane # the plane that takes off
 @export var cargo: CargoManager # the cargo manager (loaded crates go along, the rest stay at the airport)
@@ -23,11 +24,12 @@ const FADE_TIME := 0.6 # seconds for the screen to go black and come back
 @export var flight_loop: FlightLoop # the scenery that slides past in flight
 @export var airport_parts: Array[Node3D] = [] # everything outside the plane that slides past (and hides in flight)
 @export var sun: Node3D # the light, turned with the airport so shadows stay right
-@export var roll_time: float = 14.0 # seconds rolling down the runway before liftoff
-@export var lift_speed: float = 45.0 # metres per second at liftoff (and in flight)
-@export var climb_time: float = 14.0 # seconds climbing after liftoff, until the plane levels off
+@export var roll_time: float = 14.0 / PATH_SPEED # seconds rolling down the runway before liftoff
+@export var lift_speed: float = 45.0 * PATH_SPEED # metres per second at liftoff and through the climb
+@export var climb_time: float = 14.0 / PATH_SPEED # seconds climbing after liftoff, until the plane levels off
 @export var climb_angle_deg: float = 12.0 # steepest nose-up angle in the climb
-@export var gear_delay: float = 2.0 # seconds after liftoff before the wheels go up
+@export var gear_delay: float = 2.0 / PATH_SPEED # seconds after liftoff before the wheels go up
+@export var flight_speed: float = 45.0 # metres per second the scenery slides past once flying (the swap hides behind the clouds)
 
 # Declaring tracking variables
 var phase: int = Phase.PARKED # what the plane is doing
@@ -188,7 +190,7 @@ func _fly() -> void:
 		part.visible = part == sun
 
 	# the scenery goes under the plane, facing the way it flies
-	flight_loop.speed = lift_speed
+	flight_loop.speed = flight_speed
 	flight_loop.quiet_sounds = plane.propellers.audio_players # the engines fade as the clouds come
 	flight_loop.start(plane.global_transform)
 	# a late joiner catches up: the clouds and the islands are where everyone else sees them

@@ -8,14 +8,16 @@ extends Node3D
 ##   says why the flight ended (GameLoopManager.end_reason).
 ## The server still owns the takeoff, the flight phase, the cargo and every player position: this never moves the
 ## live plane. The director locks our player and hides the HUDs while each cinematic plays (see CutsceneDirector).
-## Skipping (Cutscene.Skip): the intro, the takeoff and a death are LOCAL (our own skip key ends them, on this
-## computer only: the takeoff itself goes on the same either way). The landing and the crash are CREW_VOTE
-## (CinematicSkipVote): they jump to their last frame and end the normal way.
+## Skipping (Cutscene.Skip): the intro and a death are LOCAL (our own skip key ends them, on this computer only).
+## The takeoff, the landing and the crash are CREW_VOTE (CinematicSkipVote): they jump to their last frame and end
+## the normal way (a skipped takeoff only ends the camera: the takeoff itself goes on the same either way).
 ## The lobby adds it under the airport on computers with a screen; it frees itself on a headless one.
 
 # Declaring Default/Const variables
-const LANDING_SECONDS := 11.0 # how long the landing cinematic lasts
-const CRASH_SECONDS := 10.0 # how long the crash cinematic lasts
+const PLANE_SPEED := 1.5 # how much faster the stand-in plane flies the landing and crash than their first tuning (same path and framing, less time)
+const LANDING_SECONDS := 11.0 / PLANE_SPEED # seconds the landing cinematic lasts
+const CRASH_SECONDS := 10.0 / PLANE_SPEED # seconds the crash cinematic lasts
+const FIRE_GROW_SECONDS := 1.5 / PLANE_SPEED # seconds the crash fireball takes to grow (done before the cinematic ends)
 const STAGE_MODEL_PATH := "res://assets/plane/antsy-airplane.glb" # stand-in plane for the landing and crash stages
 const INTRO_TRIES := 150 # how many times the intro checks for our player and a camera before giving up
 const INTRO_RETRY := 0.1 # seconds between two checks
@@ -189,7 +191,7 @@ func _play_live_takeoff() -> void:
 	# following the real takeoff clock: only the camera moves (the game moves the airport around the plane)
 	var total := takeoff.roll_time + takeoff.climb_time
 	var remaining := maxf(total - takeoff.time_in, MIN_TAKEOFF_SHOT)
-	await director.play(Cutscene.from_motion(remaining, _live_takeoff_frame, Cutscene.Skip.LOCAL))
+	await director.play(Cutscene.from_motion(remaining, _live_takeoff_frame, Cutscene.Skip.CREW_VOTE))
 
 
 func _live_takeoff_frame(_progress: float) -> void:
@@ -305,8 +307,8 @@ func _end_running_cutscene() -> void:
 
 
 func _on_cinematic_skipped() -> void:
-	## This function jumps the landing or crash to its last frame when the crew voted to skip it; the director then
-	## ends it the normal way, so _play_live_landing / _play_live_crash clean up exactly as after a full run
+	## This function jumps the takeoff, landing or crash to its last frame when the crew voted to skip it; the director
+	## then ends it the normal way, so _play_live_landing / _play_live_crash clean up exactly as after a full run
 	# Guard case for no crew-skippable cinematic playing here (a late joiner sees the dark transition instead)
 	if director.skip_mode() != Cutscene.Skip.CREW_VOTE:
 		return
@@ -599,7 +601,7 @@ func _crash_frame(progress: float) -> void:
 		_fire_spawned = true
 		var fire := _stage_sphere(Color(1.0, 0.43, 0.11, 0.9), 5.5)
 		fire.position = _stage_plane.position + Vector3(0.0, -4.0, 0.0)
-		create_tween().tween_property(fire, "scale", Vector3.ONE * 7.0, 1.5)
+		create_tween().tween_property(fire, "scale", Vector3.ONE * 7.0, FIRE_GROW_SECONDS)
 		Sfx.play_ui(&"explosion") # not positional: the camera is far from the fireball
 
 	_set_caption(crash_caption(progress, end_reason()))
