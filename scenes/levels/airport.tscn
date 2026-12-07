@@ -65,6 +65,7 @@
 [ext_resource type="Script" uid="uid://cfi6u6xjn0fbv" path="res://scripts/ui/alert_hud.gd" id="62_alert_hud"]
 [ext_resource type="Script" path="res://scripts/ui/hint_hud.gd" id="63_hint_hud"]
 [ext_resource type="Script" path="res://scripts/ui/objective_hud.gd" id="64_objective_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/flight_time_hud.tscn" id="65_flight_time_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -624,3 +625,6 @@ script = ExtResource("64_objective_hud")
 takeoff = NodePath("../Takeoff")
 cargo = NodePath("../Cargo")
 plane = NodePath("../Plane")
+
+[node name="FlightTimeHud" parent="." unique_id=1166477793 node_paths=PackedStringArray("flight_loop") instance=ExtResource("65_flight_time_hud")]
+flight_loop = NodePath("../FlightLoop")
