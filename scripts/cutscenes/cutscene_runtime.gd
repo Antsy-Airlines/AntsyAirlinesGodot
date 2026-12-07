@@ -188,9 +188,7 @@ func _hide_gameplay_ui() -> void:
 	var scene := get_tree().current_scene
 	if scene != null:
 		_hide_ui_node(scene.get_node_or_null("LobbyHud"))
-	_hide_ui_node(airport.get_node_or_null("Cargo/CargoHud"))
-	_hide_ui_node(airport.get_node_or_null("PassengerRating/RatingHud"))
-	_hide_ui_node(airport.get_node_or_null("Integrity/IntegrityHud"))
+	_hide_ui_node(airport.get_node_or_null("TopBar"))
 	_hide_ui_node(airport.get_node_or_null("AlertHud"))
 	var me := _my_player()
 	if me != null:

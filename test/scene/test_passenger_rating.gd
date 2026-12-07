@@ -6,7 +6,7 @@ extends GdUnitTestSuite
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
 const RatingScript := preload("res://scripts/gameplay/passenger_rating.gd") # the rating rules
-const HudScript := preload("res://scripts/ui/rating_hud.gd") # the bar colours
+const HudScript := preload("res://scripts/ui/top_bar.gd") # the bar colours
 
 # Declaring Default/Const variables
 const AISLE_X := -1.315 # plane space: the middle of the aisle
@@ -17,7 +17,7 @@ var _world # fresh airport for each test
 var _plane # its plane
 var _service # the food service
 var _rating # the passenger rating
-var _hud # its bar
+var _hud # the top bar, which shows it
 var _takeoff # the takeoff
 
 
@@ -26,7 +26,7 @@ func before_test() -> void:
 	_plane = _world.airport.get_node("Plane")
 	_service = _plane.get_node("FoodService")
 	_rating = _world.airport.get_node("PassengerRating")
-	_hud = _rating.get_node("RatingHud")
+	_hud = _world.airport.get_node("TopBar")
 	_takeoff = _world.airport.get_node("Takeoff")
 	await await_millis(50)
 	_plane.get_node("Passengers").seat_everyone()
@@ -58,7 +58,7 @@ func _serve(seat_name: String, item: String) -> void:
 
 func test_starts_at_five() -> void:
 	assert_float(_rating.rating).is_equal(5.0)
-	assert_str(_hud.get_node("%RatingLabel").text).is_equal("Passenger Rating 5.0 / 5")
+	assert_str(_hud.rating_label.text).is_equal("5.0")
 
 
 func test_how_much_each_request_moves_it() -> void:
@@ -84,8 +84,7 @@ func test_a_missed_request_costs_half_a_star() -> void:
 	_service.requests[seat_name].time_left = 0.05
 	await await_millis(200)
 	assert_float(_rating.rating).is_equal_approx(4.5, 0.001)
-	assert_str(_hud.get_node("%RatingLabel").text).is_equal("Passenger Rating 4.5 / 5")
-	assert_float(_hud.get_node("%RatingBar").value).is_equal_approx(4.5, 0.001)
+	assert_str(_hud.rating_label.text).is_equal("4.5")
 
 
 func test_serving_fast_wins_more_back() -> void:
@@ -106,30 +105,30 @@ func test_serving_slowly_wins_a_little_back() -> void:
 func test_a_late_joiner_gets_the_rating_without_a_flash() -> void:
 	_rating._apply_state(2.5)
 	assert_float(_rating.rating).is_equal(2.5)
-	assert_str(_hud.get_node("%RatingLabel").text).is_equal("Passenger Rating 2.5 / 5")
-	assert_bool(_hud.get_node("%RatingPanel").modulate.is_equal_approx(Color(1, 1, 1))).is_true()
+	assert_str(_hud.rating_label.text).is_equal("2.5")
+	assert_bool(_hud.rating_segment.modulate.is_equal_approx(Color(1, 1, 1))).is_true()
 
 
 # ---------------- the bar ----------------
 
 func test_bar_shows_from_the_takeoff_on() -> void:
-	var panel = _hud.get_node("%RatingPanel")
+	var panel = _hud.rating_segment
 	assert_bool(panel.visible).is_false()
 	_takeoff.phase = _takeoff.Phase.TAKEOFF
-	_takeoff.phase_changed.emit(_takeoff.Phase.TAKEOFF)
+	await await_millis(50)
 	assert_bool(panel.visible).is_true()
 
 
 func test_bar_goes_green_to_yellow_to_red() -> void:
-	assert_bool(HudScript.bar_color(5.0).is_equal_approx(HudScript.GOOD_COLOR)).is_true()
-	assert_bool(HudScript.bar_color(2.5).is_equal_approx(HudScript.OK_COLOR)).is_true()
+	assert_bool(HudScript.bar_color(1.0).is_equal_approx(HudScript.GOOD_COLOR)).is_true()
+	assert_bool(HudScript.bar_color(0.5).is_equal_approx(HudScript.OK_COLOR)).is_true()
 	assert_bool(HudScript.bar_color(0.0).is_equal_approx(HudScript.BAD_COLOR)).is_true()
 	_rating.change(-4.0)
-	assert_bool(_hud._fill.bg_color.is_equal_approx(HudScript.bar_color(1.0))).is_true()
+	assert_bool(_hud.rating_label.get_theme_color("font_color").is_equal_approx(HudScript.bar_color(0.2))).is_true()
 
 
 func test_bar_flashes_red_on_a_drop_only() -> void:
-	var panel = _hud.get_node("%RatingPanel")
+	var panel = _hud.rating_segment
 	_rating.change(-0.5)
 	assert_bool(panel.modulate.is_equal_approx(HudScript.FLASH_COLOR)).is_true()
 

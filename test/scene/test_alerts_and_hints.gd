@@ -90,15 +90,34 @@ func test_hints_show_once_per_phase() -> void:
 	assert_array(hints._shown).has_size(2)
 
 
-func test_the_cargo_panel_only_keeps_the_value_once_flying() -> void:
-	var hud = _world.cargo().get_node("CargoHud")
+func test_the_top_bar_swaps_cargo_for_the_flight_once_flying() -> void:
+	var bar = _world.airport.get_node("TopBar")
 	await await_idle_frame()
-	assert_bool(hud.get_node("%Counter").visible).is_true()
+	assert_bool(bar.cargo_segment.visible).is_true()
+	assert_bool(bar.health_segment.visible).is_false()
+	assert_str(bar.payout_caption.text).is_equal("CARGO VALUE")
 	_fly()
 	await await_idle_frame()
-	assert_bool(hud.get_node("%Counter").visible).is_false()
-	assert_bool(hud.get_node("%Clock").visible).is_false()
-	assert_bool(hud.get_node("%Value").visible).is_true()
+	assert_bool(bar.cargo_segment.visible).is_false()
+	assert_bool(bar.health_segment.visible).is_true()
+	assert_bool(bar.rating_segment.visible).is_true()
+	assert_str(bar.payout_caption.text).is_equal("PAYOUT")
+	assert_str(bar.clock_caption.text).is_equal("LANDS IN")
+	assert_str(bar.clock_label.text).is_equal("10:00")
+
+
+func test_the_payout_follows_the_damage_and_rating() -> void:
+	var bar = _world.airport.get_node("TopBar")
+	var inside = _plane.get_node("InsideZone").global_position
+	_world.cargo()._set_placed("Crate1", Transform3D(Basis(), inside), true)
+	_world.cargo()._set_placed("HeavyCrate1", Transform3D(Basis(), inside), true)
+	_fly()
+	await await_idle_frame()
+	assert_int(bar.payout()).is_equal(350) # 350 x 5/5, nothing lost yet
+	_world.airport.get_node("PassengerRating").change(-1.0)
+	assert_int(bar.payout()).is_equal(280) # 350 x 4/5
+	await await_idle_frame()
+	assert_str(bar.payout_label.text).is_equal("$280")
 
 
 # ---------------- loading tasks ----------------
