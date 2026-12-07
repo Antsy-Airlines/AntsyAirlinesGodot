@@ -18,7 +18,7 @@ const FADE_TIME := 0.6 # seconds for the screen to go black and come back
 
 @export var plane: Airplane # the plane that takes off
 @export var cargo: CargoManager # the cargo manager (loaded crates go along, the rest stay at the airport)
-@export var runway_start: Node3D # where the plane lines up, facing down the runway (+z)
+@export var runway_start: Node3D # where the plane lines up, facing down the runway (+z): Airplane.WHEEL_DROP above the tarmac
 @export var cockpit_spots: Node3D # one Marker3D per player slot, where players stand in the cockpit
 @export var flight_loop: FlightLoop # the scenery that slides past in flight
 @export var airport_parts: Array[Node3D] = [] # everything outside the plane that slides past (and hides in flight)

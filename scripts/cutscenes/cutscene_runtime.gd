@@ -357,12 +357,14 @@ func _clear_stage() -> void:
 
 func _build_runway() -> void:
 	## This function lays a local runway (grass, tarmac, centre and edge lines) on the stage for the landing
-	_stage_box(Vector3(1600, 0.1, 1600), Vector3(0, -3.62, 0), Color(0.30, 0.45, 0.29))
-	_stage_box(Vector3(38, 0.16, 1000), Vector3(0, -3.48, 0), Color(0.16, 0.18, 0.21))
+	# the tarmac's top is where the stand-in plane's wheels touch down
+	var tarmac := -Airplane.WHEEL_DROP # metres, stage space: the tarmac's top
+	_stage_box(Vector3(1600, 0.1, 1600), Vector3(0, tarmac - 0.22, 0), Color(0.30, 0.45, 0.29))
+	_stage_box(Vector3(38, 0.16, 1000), Vector3(0, tarmac - 0.08, 0), Color(0.16, 0.18, 0.21))
 	for index in range(-11, 12):
-		_stage_box(Vector3(0.8, 0.04, 16), Vector3(0, -3.37, float(index) * 40.0), Color(0.95, 0.95, 0.89))
+		_stage_box(Vector3(0.8, 0.04, 16), Vector3(0, tarmac + 0.03, float(index) * 40.0), Color(0.95, 0.95, 0.89))
 	for side in [-17.5, 17.5]:
-		_stage_box(Vector3(0.42, 0.04, 970), Vector3(side, -3.37, 0), Color(0.96, 0.96, 0.92))
+		_stage_box(Vector3(0.42, 0.04, 970), Vector3(side, tarmac + 0.03, 0), Color(0.96, 0.96, 0.92))
 
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-48, 30, 0)

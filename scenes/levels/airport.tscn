@@ -551,7 +551,7 @@ integrity = NodePath("../../Integrity")
 rating = NodePath("../../PassengerRating")
 
 [node name="RunwayStart" type="Marker3D" parent="." unique_id=1166477750]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 130, 3.4275, 250)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 130, 4.1275, 250)
 
 [node name="FlightLoop" parent="." unique_id=1166477751 node_paths=PackedStringArray("world_env") instance=ExtResource("42_flight_loop")]
 world_env = NodePath("../WorldEnvironment")
