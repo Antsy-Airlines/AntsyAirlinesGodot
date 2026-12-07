@@ -33,12 +33,13 @@ func lock(player: CharacterBody3D) -> void:
 		_camera_input_was_on = pivot.is_processing_unhandled_input()
 		pivot.set_process_unhandled_input(false)
 
-	var interactor := player.get_node_or_null("Interactor")
+	var interactor := player.get_node_or_null("Interactor") as Interactor
 	if interactor != null:
 		_interactor_process_was_on = interactor.is_processing()
 		_interactor_input_was_on = interactor.is_processing_unhandled_input()
 		interactor.set_process(false)
 		interactor.set_process_unhandled_input(false)
+		interactor.clear_prompt() # it stops updating the hint, so the last one would stay on screen
 
 
 func unlock() -> void:

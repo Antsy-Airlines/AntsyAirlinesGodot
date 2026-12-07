@@ -151,7 +151,7 @@ func test_nothing_is_locked_while_parked() -> void:
 	assert_int(_takeoff.phase).is_equal(_takeoff.Phase.PARKED)
 	assert_bool(_plane.shift_handle.locked).is_false()
 	assert_str(_plane.shift_handle.get_prompt(me)).is_equal("Press E to start the engines")
-	assert_str(_plane.get_door("CargoDoor").get_prompt(me)).is_equal("Press E to lower the cargo ramp")
+	assert_str(_plane.get_door("CargoDoor").get_prompt(me)).is_equal("Press E to raise the cargo ramp") # it starts lowered for loading
 
 
 # ---------------- rolling and climbing ----------------
@@ -235,6 +235,17 @@ func test_flying_hides_the_airport_and_starts_the_loop() -> void:
 	var before = loop.island_spots()
 	await await_millis(100)
 	assert_float(loop.island_spots()[0]).is_less(before[0])
+
+
+func test_the_ocean_sits_close_enough_to_see_from_the_emergency_door() -> void:
+	# the water is the same drop below the plane as the islands, so looking out the open wing
+	# door you see unfogged ocean without aiming steeply down (haze starts at 700 m)
+	var loop = _takeoff.flight_loop
+	var water = loop.get_node("Water")
+	assert_float(water.position.y).is_equal_approx(-loop.drop, 0.01)
+	assert_float(loop.drop).is_equal(80.0) # unfogged once you look down about 7 degrees
+	# it is an opaque plane, so it cannot draw through the cabin floor
+	assert_object(water.material_override).is_not_null()
 
 
 func test_loop_tiles_pass_once_and_do_not_come_back() -> void:

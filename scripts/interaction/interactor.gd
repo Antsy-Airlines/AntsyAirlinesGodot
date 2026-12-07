@@ -56,6 +56,15 @@ func _process(_delta: float) -> void:
 		prompt_changed.emit(text)
 
 
+func clear_prompt() -> void:
+	## This function drops what we were about to use and hides the E hint (for when this stops looking, like in a cutscene)
+	target = null
+	pick_target = null
+	if prompt != "":
+		prompt = ""
+		prompt_changed.emit("")
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	# letting go of the mouse button lets go of what we drag
 	if event.is_action_released("drag"):
@@ -93,7 +102,7 @@ func _nearest_usable(action: StringName) -> Interactable:
 		if thing == null or thing.use_action != action or not thing.can_interact(_player):
 			continue
 
-		var dist = thing.get_distance(_player)
+		var dist = thing.get_distance(_player) - thing.pick_bonus()
 		if dist < best_dist:
 			best = thing
 			best_dist = dist

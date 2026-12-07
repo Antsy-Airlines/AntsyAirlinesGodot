@@ -21,6 +21,7 @@ const HURRY_COLOR := Color(1.0, 0.35, 0.3) # the countdown near the end
 func _ready() -> void:
 	# the server has no screen, so it doesn't need the overlay
 	if HighLevelNetworkHandler.is_server_launch():
+		set_process(false) # _process would still run once before the free, with nothing built
 		queue_free()
 		return
 

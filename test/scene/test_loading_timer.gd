@@ -93,6 +93,36 @@ func test_a_late_joiner_gets_the_count() -> void:
 	assert_float(_timer.time_left).is_equal(93.0)
 
 
+func test_waits_while_a_player_is_in_a_cutscene() -> void:
+	_timer.set_watching_cutscene(true)
+	var left = _timer.time_left
+	await await_millis(200)
+	assert_float(_timer.time_left).is_equal(left)
+	_timer.set_watching_cutscene(false)
+	await await_millis(200)
+	assert_float(_timer.time_left).is_less(left - 0.1)
+
+
+func test_waits_until_every_player_is_out_of_the_cutscene() -> void:
+	_timer._set_watching(1, true)
+	_timer._set_watching(2, true)
+	_timer._set_watching(1, false)
+	var left = _timer.time_left
+	await await_millis(200)
+	assert_float(_timer.time_left).is_equal(left)
+	_timer._set_watching(2, false)
+	await await_millis(200)
+	assert_float(_timer.time_left).is_less(left - 0.1)
+
+
+func test_a_player_leaving_in_a_cutscene_lets_the_count_go_on() -> void:
+	_timer._set_watching(2, true)
+	_timer._on_peer_disconnected(2)
+	var left = _timer.time_left
+	await await_millis(200)
+	assert_float(_timer.time_left).is_less(left - 0.1)
+
+
 # ---------------- cargo value ----------------
 
 func test_heavy_crates_are_worth_more() -> void:

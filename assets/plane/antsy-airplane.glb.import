@@ -42,7 +42,7 @@ materials/extract_path=""
 _subresources={
 "materials": {
 "Glass": {
-"use_external/enabled": true,
+"use_external/enabled": false,
 "use_external/fallback_path": "",
 "use_external/path": ""
 }

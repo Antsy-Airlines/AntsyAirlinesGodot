@@ -21,6 +21,7 @@ var _tween: Tween # the fade
 func _ready() -> void:
 	# the server has no screen
 	if HighLevelNetworkHandler.is_server_launch():
+		set_process(false) # _process would still run once before the free, with nothing built
 		queue_free()
 		return
 	layer = 5
@@ -71,10 +72,11 @@ func showing() -> String:
 func _build() -> void:
 	## This function builds the hint line at the top middle of the screen
 	_label = Label.new()
-	_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_label.offset_left = -420.0
 	_label.offset_right = 420.0
-	_label.offset_top = 24.0
+	_label.offset_top = -190.0 # low on the screen, above the "Press E" prompt, so it covers neither the view nor the panels
+	_label.offset_bottom = -130.0
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE

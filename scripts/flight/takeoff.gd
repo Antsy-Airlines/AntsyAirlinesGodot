@@ -41,6 +41,10 @@ func _ready() -> void:
 	# only the server listens to the shift handle; it then tells everyone
 	if multiplayer.is_server():
 		plane.shift_handle.toggled.connect(_on_handle_toggled)
+		# the cargo ramp starts lowered, so loading is just carry in and press E (the takeoff closes it)
+		var ramp = plane.get_door("CargoDoor")
+		if ramp != null:
+			ramp.set_open(true)
 	else:
 		_request_state.rpc_id(1)
 
@@ -177,7 +181,8 @@ func _fly() -> void:
 	flight_loop.speed = lift_speed
 	flight_loop.quiet_sounds = plane.propellers.audio_players # the engines fade as the clouds come
 	flight_loop.start(plane.global_transform)
-	flight_loop.time_flying = time_in - roll_time - climb_time # a late joiner gets the clouds at the same time
+	# a late joiner catches up: the clouds and the islands are where everyone else sees them
+	flight_loop.skip_ahead(maxf(time_in - roll_time - climb_time, 0.0))
 	_play_fade()
 	phase_changed.emit(phase)
 
@@ -210,4 +215,8 @@ func _request_state() -> void:
 	# Guard case for a plane still parked: nothing to catch up on
 	if phase == Phase.PARKED:
 		return
-	_start.rpc_id(multiplayer.get_remote_sender_id(), time_in)
+	# time_in stops once the plane levels off, so a flight already going adds the flight loop's own clock
+	var at_time = time_in
+	if phase == Phase.FLYING:
+		at_time = roll_time + climb_time + flight_loop.time_flying
+	_start.rpc_id(multiplayer.get_remote_sender_id(), at_time)

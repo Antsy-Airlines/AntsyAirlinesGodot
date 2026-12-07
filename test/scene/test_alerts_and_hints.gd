@@ -99,3 +99,58 @@ func test_the_cargo_panel_only_keeps_the_value_once_flying() -> void:
 	assert_bool(hud.get_node("%Counter").visible).is_false()
 	assert_bool(hud.get_node("%Clock").visible).is_false()
 	assert_bool(hud.get_node("%Value").visible).is_true()
+
+
+# ---------------- loading tasks ----------------
+
+func test_loading_tasks_walk_a_player_through_one_crate() -> void:
+	var tasks = _world.airport.get_node("ObjectiveHud")
+	var me = _world.add_player(1, Vector3(-92, 0.6, -30))
+	await await_millis(100)
+	assert_bool(_plane.get_door("CargoDoor").is_open).is_true() # the ramp starts lowered
+	assert_str(tasks.step).starts_with("Pick up a crate")
+	assert_bool(tasks.target.distance_to(_world.crate("Crate1").global_position) < 10.0).is_true()
+
+	# carrying it: into the plane, then load it
+	var crate = _world.crate("Crate6")
+	_world.place(me, crate.global_position + Vector3(0, 0.2, -1.6))
+	_world.cargo().interact(1)
+	await await_millis(50)
+	assert_str(tasks.step).is_equal("Carry it up the ramp into the plane")
+	_world.place(me, _plane.get_node("InsideZone").global_position + Vector3(0, 0.3, 0))
+	await await_millis(50)
+	assert_str(tasks.step).is_equal("Press E to load the crate here")
+
+
+func test_a_closed_ramp_says_to_put_the_crate_down_first() -> void:
+	var tasks = _world.airport.get_node("ObjectiveHud")
+	var me = _world.add_player(1, Vector3(-92, 0.6, -30))
+	_plane.get_door("CargoDoor").set_open(false)
+	var crate = _world.crate("Crate6")
+	_world.place(me, crate.global_position + Vector3(0, 0.2, -1.6))
+	_world.cargo().interact(1)
+	await await_millis(50)
+	assert_str(tasks.step).contains("put the crate down")
+
+
+func test_light_crates_come_before_heavy_ones_then_the_lever() -> void:
+	var tasks = _world.airport.get_node("ObjectiveHud")
+	var me = _world.add_player(1, _world.crate("HeavyCrate1").global_position + Vector3(0, 0.2, -1.6))
+	await await_millis(50)
+	assert_str(tasks.step).starts_with("Pick up a crate") # a light one, though a heavy one is nearer
+
+	var inside = _plane.get_node("InsideZone").global_position
+	for crate in _world.cargo().get_node("Crates").get_children():
+		_world.cargo()._set_placed(crate.name, Transform3D(Basis(), inside), true)
+	await await_millis(50)
+	assert_str(tasks.step).starts_with("All cargo is in")
+
+
+func test_loading_tasks_hide_once_flying() -> void:
+	var tasks = _world.airport.get_node("ObjectiveHud")
+	_world.add_player(1, Vector3(-92, 0.6, -30))
+	await await_millis(50)
+	assert_bool(tasks.get_child(0).visible).is_true()
+	_fly()
+	await await_millis(100)
+	assert_bool(tasks.get_child(0).visible).is_false()

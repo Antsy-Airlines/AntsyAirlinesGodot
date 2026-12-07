@@ -4,6 +4,7 @@ extends Node
 ## is parked; when it runs out the server starts the engines itself (like pushing the shift handle), so the
 ## takeoff goes with whatever is loaded by then. Taking off early stops it.
 ## The server keeps the count; every computer counts down by itself and shows it in the cargo overlay.
+## The count waits while any player is watching a cutscene (the intro), so it starts when the cutscenes are over.
 
 signal time_up # everyone: the countdown ran out and the plane is leaving
 
@@ -18,6 +19,8 @@ const RESYNC_EVERY := 5.0 # seconds between the server sending its count, so cli
 var time_left: float = 0.0 # seconds until the plane leaves, on every computer
 var _resync_in: float = RESYNC_EVERY # server: seconds until the next count goes out
 var _done: bool = false # server: true once the engines were started
+var _paused: bool = false # on every computer: true while a player is in a cutscene, so the count waits
+var _watching: Array[int] = [] # server: the players who are in a cutscene right now
 
 
 # Called when the node enters the scene tree for the first time.
@@ -27,12 +30,14 @@ func _ready() -> void:
 	# everyone but the server asks how long is left
 	if not multiplayer.is_server():
 		_request_state.rpc_id(1)
+	else:
+		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta: float) -> void:
 	# Guard case for a plane that already left
-	if not running():
+	if not running() or _paused:
 		return
 	time_left = maxf(time_left - delta, 0.0)
 
@@ -50,6 +55,15 @@ func _process(delta: float) -> void:
 		_done = true
 		_time_up.rpc()
 		plane.shift_handle.set_open(true) # the takeoff and the propellers listen to the handle
+
+
+func set_watching_cutscene(watching: bool) -> void:
+	## This function tells the server that our player started or stopped watching a cutscene (runs on our computer)
+	# watching: true while a cutscene is playing for us
+	if multiplayer.is_server():
+		_set_watching(multiplayer.get_unique_id(), watching)
+	else:
+		_report_watching.rpc_id(1, watching)
 
 
 func running() -> bool:
@@ -75,6 +89,7 @@ func _time_up() -> void:
 func _request_state() -> void:
 	## This function runs on the server when a computer loads the airport and asks how long is left
 	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), time_left)
+	_apply_paused.rpc_id(multiplayer.get_remote_sender_id(), _paused)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -82,3 +97,35 @@ func _apply_state(seconds: float) -> void:
 	## This function runs on a client with the server's count
 	# seconds: how long is left
 	time_left = seconds
+
+
+@rpc("authority", "call_remote", "reliable")
+func _apply_paused(paused: bool) -> void:
+	## This function runs on a client when the server holds or releases the count
+	# paused: true while the count waits for a cutscene
+	_paused = paused
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _report_watching(watching: bool) -> void:
+	## This function runs on the server when a player starts or stops watching a cutscene
+	# watching: true while a cutscene is playing for them
+	_set_watching(multiplayer.get_remote_sender_id(), watching)
+
+
+func _set_watching(id: int, watching: bool) -> void:
+	## This function keeps the list of players in a cutscene, and holds the count while the list isn't empty (server only)
+	# id: the player
+	# watching: true when they started watching
+	_watching.erase(id)
+	if watching:
+		_watching.append(id)
+	_paused = not _watching.is_empty()
+	_apply_paused.rpc(_paused)
+
+
+func _on_peer_disconnected(id: int) -> void:
+	## This function lets the count go on when a player leaves in the middle of a cutscene (server only)
+	# id: the player who left
+	if _watching.has(id):
+		_set_watching(id, false)

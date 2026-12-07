@@ -34,6 +34,7 @@ const FIRE_AT := 0.83 # crash progress at which the fireball appears
 @onready var director: CutsceneDirector = $CutsceneDirector # plays shots and motions with the cinematic camera
 @onready var takeoff: Takeoff = airport.get_node("Takeoff") # the networked takeoff
 @onready var plane: Node3D = airport.get_node("Plane") # the live plane (hidden, never moved, while a stage plays)
+@onready var loading_timer: LoadingTimer = airport.get_node_or_null("LoadingTimer") # the loading countdown (waits for the intro), or null
 
 # Declaring tracking variables
 var _lock := PlayerLock.new() # keeps our player still while a cinematic plays
@@ -70,7 +71,7 @@ func _ready() -> void:
 	var game_loop := get_tree().get_first_node_in_group(GameLoopManager.GROUP) as GameLoopManager
 	if game_loop != null:
 		game_loop.phase_changed.connect(_on_game_loop_phase)
-	_wait_for_player_and_intro.call_deferred()
+	_intro_with_timer_waiting.call_deferred()
 
 
 # Called when the node leaves the scene tree.
@@ -93,6 +94,19 @@ func crash_cinematic_active() -> bool:
 
 # ---------------- loading intro ----------------
 
+func _intro_with_timer_waiting() -> void:
+	## This function plays the intro while the loading countdown waits, so the countdown starts once the intro is over
+	# Guard case for the intro being turned off, or no countdown to hold
+	if not play_loading_intro or loading_timer == null:
+		_wait_for_player_and_intro()
+		return
+
+	loading_timer.set_watching_cutscene(true)
+	await _wait_for_player_and_intro()
+	if is_inside_tree():
+		loading_timer.set_watching_cutscene(false)
+
+
 func _wait_for_player_and_intro() -> void:
 	## This function waits for our player and a camera (the player may spawn a few frames after the airport), then plays the intro
 	# Guard case for the intro being turned off
@@ -106,7 +120,7 @@ func _wait_for_player_and_intro() -> void:
 		if _my_player() != null and get_viewport().get_camera_3d() != null:
 			await get_tree().create_timer(INTRO_SETTLE).timeout
 			if is_inside_tree() and takeoff.phase == Takeoff.Phase.PARKED:
-				_play_intro()
+				await _play_intro()
 			return
 		await get_tree().create_timer(INTRO_RETRY).timeout
 
@@ -510,6 +524,9 @@ func _hide_gameplay_ui() -> void:
 	if scene != null:
 		_hide_ui_node(scene.get_node_or_null("LobbyHud"))
 	_hide_ui_node(airport.get_node_or_null("Cargo/CargoHud"))
+	_hide_ui_node(airport.get_node_or_null("PassengerRating/RatingHud"))
+	_hide_ui_node(airport.get_node_or_null("Integrity/IntegrityHud"))
+	_hide_ui_node(airport.get_node_or_null("AlertHud"))
 	var me := _my_player()
 	if me != null:
 		_hide_ui_node(me.get_node_or_null("Interactor/InteractionPrompt"))
