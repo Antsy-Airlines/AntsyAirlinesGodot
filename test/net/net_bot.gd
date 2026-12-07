@@ -366,7 +366,7 @@ func _add_passengers(s: Dictionary, me: Node3D) -> void:
 			"state": p.state,
 			"pos": _vec(p.global_position),
 			"talking": p.is_talking(),
-			"text": p.bubble.text,
+			"text": p.line,
 		}
 
 	# Guard case for no player of our own to ask the seats about
