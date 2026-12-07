@@ -40,6 +40,10 @@ func _ready() -> void:
 	# only the server listens to the shift handle; it then tells everyone
 	if multiplayer.is_server():
 		plane.shift_handle.toggled.connect(_on_handle_toggled)
+		# the cargo ramp starts lowered, so loading is just carry in and press E (the takeoff closes it)
+		var ramp = plane.get_door("CargoDoor")
+		if ramp != null:
+			ramp.set_open(true)
 	else:
 		_request_state.rpc_id(1)
 
