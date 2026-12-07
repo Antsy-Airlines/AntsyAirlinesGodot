@@ -70,6 +70,7 @@
 [ext_resource type="Script" path="res://scripts/polish/danger_vignette.gd" id="92_danger_vignette"]
 [ext_resource type="Script" path="res://scripts/polish/plane_vfx.gd" id="93_plane_vfx"]
 [ext_resource type="Script" path="res://scripts/polish/camera_feel.gd" id="94_camera_feel"]
+[ext_resource type="Script" path="res://scripts/polish/plane_materials.gd" id="95_plane_materials"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
 albedo_color = Color(0.42, 0.56, 0.32, 1)
@@ -533,6 +534,10 @@ emergency_door = NodePath("../EmergencyDoor")
 turbulence = NodePath("../Turbulence")
 integrity = NodePath("../../Integrity")
 propellers = NodePath("../Systems/Propellers")
+
+[node name="PlaneMaterials" type="Node" parent="Plane" node_paths=PackedStringArray("model")]
+script = ExtResource("95_plane_materials")
+model = NodePath("../antsy-airplane")
 
 [node name="CabinLights" type="Node3D" parent="Plane" node_paths=PackedStringArray("electrical_box", "turbulence", "emergency_door", "integrity")]
 script = ExtResource("91_cabin_lights")
