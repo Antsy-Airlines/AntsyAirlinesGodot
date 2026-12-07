@@ -70,6 +70,7 @@
 [ext_resource type="Script" path="res://scripts/audio/chaos_audio.gd" id="67_chaos_audio"]
 [ext_resource type="Script" path="res://scripts/gameplay/route_change.gd" id="68_route_change"]
 [ext_resource type="Script" path="res://scripts/gameplay/engine_failure.gd" id="69_engine_failure"]
+[ext_resource type="Script" path="res://scripts/gameplay/loose_luggage.gd" id="70_luggage"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -541,13 +542,19 @@ script = ExtResource("55_electrical_box")
 toolkit = NodePath("../Toolkit")
 integrity = NodePath("../../Integrity")
 
-[node name="Turbulence" type="Node3D" parent="Plane" unique_id=1166477785 node_paths=PackedStringArray("integrity", "rating", "escort", "director")]
+[node name="Turbulence" type="Node3D" parent="Plane" unique_id=1166477785 node_paths=PackedStringArray("integrity", "rating", "escort", "director", "luggage")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0.12, 12.5)
 script = ExtResource("57_turbulence")
 integrity = NodePath("../../Integrity")
 rating = NodePath("../../PassengerRating")
 escort = NodePath("../PassengerEscort")
 director = NodePath("../../ChallengeDirector")
+luggage = NodePath("../LooseLuggage")
+
+[node name="LooseLuggage" type="Node3D" parent="Plane" unique_id=1166477910 node_paths=PackedStringArray("turbulence", "rating")]
+script = ExtResource("70_luggage")
+turbulence = NodePath("../Turbulence")
+rating = NodePath("../../PassengerRating")
 
 [node name="PassengerEscort" type="Node3D" parent="Plane" unique_id=1166477788 node_paths=PackedStringArray("passengers", "integrity", "rating", "cargo")]
 script = ExtResource("60_escort")
@@ -620,8 +627,8 @@ takeoff = NodePath("../Takeoff")
 script = ExtResource("58_director")
 takeoff = NodePath("../Takeoff")
 integrity = NodePath("../Integrity")
-challenges = [NodePath("../Plane/FoodService"), NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox"), NodePath("../Plane/Turbulence"), NodePath("../Plane/PassengerEscort"), NodePath("../Plane/RouteChange"), NodePath("../Plane/EngineFailure")]
-weights = Array[float]([3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+challenges = [NodePath("../Plane/FoodService"), NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox"), NodePath("../Plane/Turbulence"), NodePath("../Plane/PassengerEscort"), NodePath("../Plane/RouteChange"), NodePath("../Plane/EngineFailure"), NodePath("../Plane/LooseLuggage")]
+weights = Array[float]([3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0])
 
 [node name="LoadingTimer" type="Node" parent="." unique_id=1166477787 node_paths=PackedStringArray("plane", "takeoff")]
 script = ExtResource("59_loading_timer")
@@ -638,7 +645,7 @@ fixables = [NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox
 
 [node name="ResultsScreen" parent="FlightResults" unique_id=1166477789 instance=ExtResource("61_results_screen")]
 
-[node name="AlertHud" type="CanvasLayer" parent="." unique_id=1166477790 node_paths=PackedStringArray("takeoff", "door", "box", "turbulence", "food", "escort", "landing", "route", "engine")]
+[node name="AlertHud" type="CanvasLayer" parent="." unique_id=1166477790 node_paths=PackedStringArray("takeoff", "door", "box", "turbulence", "food", "escort", "landing", "route", "engine", "hazards")]
 script = ExtResource("62_alert_hud")
 takeoff = NodePath("../Takeoff")
 door = NodePath("../Plane/EmergencyDoor")
@@ -649,6 +656,7 @@ escort = NodePath("../Plane/PassengerEscort")
 landing = NodePath("../Plane/Landing")
 route = NodePath("../Plane/RouteChange")
 engine = NodePath("../Plane/EngineFailure")
+hazards = [NodePath("../Plane/LooseLuggage")]
 
 [node name="HintHud" type="CanvasLayer" parent="." unique_id=1166477791 node_paths=PackedStringArray("takeoff")]
 script = ExtResource("63_hint_hud")

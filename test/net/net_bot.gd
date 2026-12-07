@@ -5,6 +5,7 @@ extends SceneTree
 
 # Declaring Default/Const variables
 const LOBBY_SCENE := "res://scenes/levels/lobby.tscn" # where a player waits and plays
+const NetRoom := preload("res://test/net/net_room.gd") # for the shared chaos state helpers
 const IDLE_LIMIT := 90.0 # seconds without a command before the bot closes itself (in case the test died)
 const HEAVY_GAP := 1.5 # metres from a heavy crate to stand when grabbing it
 const INSIDE_STAND := 1.5 # metres behind the cabin middle to stand when loading
@@ -121,6 +122,8 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_near_out()
 		"torow": # stand in the aisle by the row of the passenger we lead, which sits them down
 			_stand_at_row()
+		"bag": # bag: stand on the first loose bag in the aisle
+			_stand_at_bag()
 		"leave": # leave the lobby on purpose
 			_net.leave_lobby()
 		"ready": # press Back to Lobby on the results screen
@@ -198,6 +201,18 @@ func _stand_at_toolkit() -> void:
 	var spot = kit.global_transform * Vector3(-0.55, 0.05, 0)
 	var look = kit.global_basis.x # the toolkit is on our +x side, so we face it
 	_tp(spot, rad_to_deg(atan2(look.x, look.z)))
+
+
+func _stand_at_bag() -> void:
+	## This function moves our player onto the first loose bag in the aisle, facing the cockpit
+	var luggage = current_scene.get_node("Airport/Plane/LooseLuggage")
+	var i = luggage.loose.find(true)
+	# Guard case for no loose bag
+	if i < 0:
+		return
+	var bag = luggage.bags[i]
+	var spot = luggage.to_global(Vector3(bag.position.x, -0.55, bag.position.z))
+	_tp(spot, 0.0)
 
 
 func _press_interact(action: String = "interact") -> void:
@@ -338,6 +353,7 @@ func _state() -> Dictionary:
 		for p in escort.passengers.passengers:
 			if p.state == Passenger.State.SEATED:
 				s["seated"].append(str(p.seat.name))
+	s["bags"] = NetRoom.bags_state(current_scene.get_node("Airport/Plane"))
 	var me = _me()
 	if me != null:
 		s["prompt"] = me.get_node("Interactor").prompt # the E hint our screen shows

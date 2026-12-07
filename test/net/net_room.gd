@@ -73,6 +73,8 @@ func _run(parts: PackedStringArray) -> bool:
 			_sent = seats[0] if not seats.is_empty() else ""
 		"away": # the last passenger sent out walks a few rows from their own along the aisle, and stays there
 			_walk_away(_sent)
+		"spill": # spill [count]: the overhead bins burst open and bags fall into the aisle
+			_plane().get_node("LooseLuggage").spill(parts[1].to_int() if parts.size() > 1 else 1)
 		"quick": # quick: a short loading countdown and takeoff, challenges every second, short cinematics
 			_quick()
 		"land": # land: the flight lands now (like the host's F8)
@@ -158,4 +160,17 @@ func _state() -> Dictionary:
 	var escort = _escort()
 	for seat_name in escort.out:
 		s["out"][seat_name] = {"leader": escort.out[seat_name].leader}
+	s["bags"] = bags_state(_plane())
 	return s
+
+
+static func bags_state(plane: Node3D) -> Dictionary:
+	## This function gives which bags are loose and where they are on the cabin floor (x, z in the plane's space)
+	# plane: the plane
+	var luggage = plane.get_node_or_null("LooseLuggage")
+	if luggage == null:
+		return {}
+	var pos = []
+	for bag in luggage.bags:
+		pos.append([snappedf(bag.position.x, 0.01), snappedf(bag.position.z, 0.01)])
+	return {"loose": luggage.loose.duplicate(), "pos": pos}

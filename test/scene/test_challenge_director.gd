@@ -68,7 +68,7 @@ func _fakes(count: int, weights: Array[float] = []) -> Array:
 
 func test_runs_every_challenge_in_the_airport() -> void:
 	var names = _director.challenges.map(func(c): return str(c.name))
-	assert_array(names).contains_exactly(["FoodService", "EmergencyDoor", "ElectricalBox", "Turbulence", "PassengerEscort", "RouteChange", "EngineFailure"])
+	assert_array(names).contains_exactly(["FoodService", "EmergencyDoor", "ElectricalBox", "Turbulence", "PassengerEscort", "RouteChange", "EngineFailure", "LooseLuggage"])
 	for c in _director.challenges:
 		assert_bool(c.has_method("can_start") and c.has_method("start") and c.has_method("active_count")).is_true()
 

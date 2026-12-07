@@ -3,7 +3,8 @@ extends Interactable
 ## shakes, Integrity drains a little, and every so often the scared passengers lower the rating. A player fixes it
 ## at the altitude control on the cockpit console: E starts climbing out of it (E again stops) and they stay there
 ## until the climb is done. Walking away pauses the climb; what was done so far is kept.
-## Hitting rough air also throws passengers out of their seats (1 early in the flight, 2 later on). Putting them
+## Hitting rough air also bursts the overhead bins open, so bags slide around the aisle until they are stowed
+## (see loose_luggage.gd), and throws passengers out of their seats (1 early in the flight, 2 later on). Putting them
 ## back is the passenger escort's job (see passenger_escort.gd), so fixing it fully is climbing out of it and
 ## leading everyone back to their row.
 ## The server keeps the climb going and decides who is at the control; every computer shakes its own camera.
@@ -24,8 +25,10 @@ const LATE_FROM := 0.5 # director difficulty (0 to 1) from which turbulence thro
 @export var rating: Node # the passenger rating it lowers
 @export var escort: Node # the passenger escort: who gets thrown out of their seat
 @export var director: Node # the challenge director: how far into the flight we are
+@export var luggage: Node # the loose luggage: rough air spills bags from the overhead bins
 @export var knock_early: int = 1 # passengers thrown out early in the flight
 @export var knock_late: int = 2 # passengers thrown out later on
+@export var bags_extra: int = 1 # bags spilled on top of the passengers thrown out (2 early, 3 later on)
 @export var climb_time: float = 3.0 # seconds at the control to climb out of it
 @export var drain_per_sec: float = 0.5 # integrity lost every second it lasts
 @export var scare_every: float = 10.0 # seconds between rating drops while it lasts
@@ -124,6 +127,10 @@ func start() -> bool:
 	# the jolt throws passengers out of their seats
 	if escort != null:
 		escort.knock_out(knock_count())
+
+	# and bursts the overhead bins open
+	if luggage != null:
+		luggage.spill(knock_count() + bags_extra)
 	return true
 
 
