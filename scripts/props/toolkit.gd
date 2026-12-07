@@ -1,7 +1,7 @@
 class_name Toolkit
 extends Interactable
-## The toolkit: a red case on the floor at the front of the cabin. Q takes it (hands must be empty, no crate,
-## no food or water), and Q at the same spot puts it back. Only one player can hold it; the electrical box
+## The toolkit: a red case on the floor at the front of the cabin. E takes it (hands must be empty, no crate,
+## no food or water), and E at the same spot puts it back. Only one player can hold it; the electrical box
 ## needs it to be repaired.
 ## The server decides who holds it; every computer shows it on its spot or in that player's hands.
 ## Holding it fills the player's Carry, so nothing else can be picked up meanwhile.
@@ -22,7 +22,6 @@ var _sign: WorldLabel # "TOOLKIT" over its spot, hidden while someone holds it
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	interact_range = KIT_RANGE
-	use_action = &"pick_up" # Q, like the galley
 	_case = make_case()
 	_case.top_level = true
 	add_child(_case)
@@ -56,24 +55,24 @@ func _process(_delta: float) -> void:
 
 
 func get_prompt(player: Node3D) -> String:
-	## This function says what pressing Q would do here: take the toolkit or put it back (see Interactable)
+	## This function says what pressing E would do here: take the toolkit or put it back (see Interactable)
 	# player: the player asking
 	var id = player.name.to_int()
 
 	# holding it: putting it back
 	if holder_id == id:
-		return "Press Q to put the toolkit back"
+		return "Press E to put the toolkit back"
 
 	# Guard case for someone else holding it, a seated player, or hands full
 	var hands = Carry.of(player)
 	if holder_id != 0 or hands == null or not hands.can_pick_up():
 		return ""
-	return "Press Q to take the toolkit"
+	return "Press E to take the toolkit"
 
 
 func interact(id: int) -> void:
 	## This function takes the toolkit or puts it back (server only; the Interactor checked the prompt)
-	# id: the player who pressed Q
+	# id: the player who pressed E
 	if holder_id == id:
 		_give_to(0)
 		return

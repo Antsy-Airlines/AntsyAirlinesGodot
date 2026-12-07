@@ -3,17 +3,22 @@ extends Node3D
 ## Cutscene runtime: plays the in-game cinematics on this computer only, through the CutsceneDirector under it.
 ## - Loading intro: a few shots of the crates, the cargo ramp and the plane when the airport loads.
 ## - Takeoff: a chase camera that follows the real (networked) takeoff clock.
-## - Landing / game over: a stand-in plane on a local stage lands on a runway, or crashes in the clouds.
+## - Death: when our own player dies, a short shot of what killed them, then the Spectator takes over.
+## - Landing / game over: a stand-in plane on a local stage lands on a runway, or crashes in the clouds; the crash
+##   says why the flight ended (GameLoopManager.end_reason).
 ## The server still owns the takeoff, the flight phase, the cargo and every player position: this never moves the
-## live plane. While a cinematic plays it locks our own player and hides the gameplay HUDs, then restores them.
-## The landing and the crash can be skipped by a crew vote (CinematicSkipVote): they jump to their last frame and
-## end the normal way. The intro and the takeoff can't: the intro plays at a different time on each computer, and
-## the takeoff camera only follows the real takeoff, which goes on the same either way.
+## live plane. The director locks our player and hides the HUDs while each cinematic plays (see CutsceneDirector).
+## Skipping (Cutscene.Skip): the intro and a death are LOCAL (our own skip key ends them, on this computer only).
+## The takeoff, the landing and the crash are CREW_VOTE (CinematicSkipVote): they jump to their last frame and end
+## the normal way. A skipped takeoff also skips the takeoff itself (Takeoff.skip_to_flying): the clouds cover the
+## view while the camera hands back, and the plane is flying when they part.
 ## The lobby adds it under the airport on computers with a screen; it frees itself on a headless one.
 
 # Declaring Default/Const variables
-const LANDING_SECONDS := 11.0 # how long the landing cinematic lasts
-const CRASH_SECONDS := 10.0 # how long the crash cinematic lasts
+const PLANE_SPEED := 1.5 # how much faster the stand-in plane flies the landing and crash than their first tuning (same path and framing, less time)
+const LANDING_SECONDS := 11.0 / PLANE_SPEED # seconds the landing cinematic lasts
+const CRASH_SECONDS := 10.0 / PLANE_SPEED # seconds the crash cinematic lasts
+const FIRE_GROW_SECONDS := 0.4 # seconds the crash fireball takes to burst to full size (eased out, so it pops)
 const STAGE_MODEL_PATH := "res://assets/plane/antsy-airplane.glb" # stand-in plane for the landing and crash stages
 const INTRO_TRIES := 150 # how many times the intro checks for our player and a camera before giving up
 const INTRO_RETRY := 0.1 # seconds between two checks
@@ -23,9 +28,21 @@ const CAPTION_WIDTH := 940.0 # pixels: caption box width
 const CAPTION_TOP := -112.0 # pixels from the bottom of the screen to the caption's top
 const CAPTION_BOTTOM := -53.0 # pixels from the bottom of the screen to the caption's bottom
 const CINEMATIC_FOV := 58.0 # degrees: the cinematic camera's field of view
+const RAMP_FOCUS := 0.55 # how far up the cargo ramp the intro's ramp shot looks (0 = its foot, 1 = the hold)
+const RAMP_SHOT_FROM := Vector3(11.3, 4.3, -13.0) # metres, plane space: the ramp shot's start, from the ramp (behind, right)
+const RAMP_SHOT_TO := Vector3(5.8, 2.8, -9.0) # metres, plane space: the ramp shot's end, closer and lower
 const SMOKE_STEP := 0.07 # crash progress between two smoke puffs
 const SMOKE_END := 0.85 # crash progress after which no more smoke puffs come
 const FIRE_AT := 0.83 # crash progress at which the fireball appears
+const CRASH_TRAVEL := 130.0 # metres the crashing plane travels forward (+Z, its nose) over the cinematic, past its run-in
+const CRASH_SINK := 87.0 # metres the crashing plane drops over the cinematic
+const CRASH_FIRST_SINK := 0.3 # share of CRASH_SINK that is a steady drop from the first frame (the rest speeds up)
+const DEATH_SECONDS := 3.0 # seconds the death shot's camera moves
+const DEATH_HOLD := 0.8 # seconds the death shot holds at its end
+const DEATH_PROP_FROM := Vector3(0.0, 2.5, 5.0) # metres, plane space: the propeller death shot's start, from where we died (in front, above)
+const DEATH_PROP_TO := Vector3(0.0, 5.0, 12.0) # metres, plane space: its end, further out
+const DEATH_FALL_SIDE := 12.0 # metres: the fall shot sits this far to the plane's side (never straight under it)
+const DEATH_FALL_PULL := 1.6 # how much further from the plane the fall shot ends than it starts
 
 @export var play_loading_intro := true # play the intro when the airport loads
 @export var play_takeoff_cinematic := true # follow the takeoff with the chase camera
@@ -39,9 +56,8 @@ const FIRE_AT := 0.83 # crash progress at which the fireball appears
 @onready var loading_timer: LoadingTimer = airport.get_node_or_null("LoadingTimer") # the loading countdown (waits for the intro), or null
 
 # Declaring tracking variables
-var _lock := PlayerLock.new() # keeps our player still while a cinematic plays
-var _hidden_ui: Dictionary = {} # HUD node -> was it visible before a cinematic hid it
-var _paused_ui_inputs: Dictionary = {} # HUD node -> was it taking input before a cinematic paused it
+var _game_loop: GameLoopManager # the round's game loop (in the lobby scene), or null
+var _my_life: Life # our own player's life, watched for our death (null until our player spawns)
 var _landing_active := false # true once the landing cinematic started (the game loop waits for it)
 var _crash_active := false # true once the crash cinematic started (the game loop waits for it)
 var _stage: Node3D # the local landing or crash stage (null when none)
@@ -64,26 +80,25 @@ func _ready() -> void:
 		return
 
 	takeoff.phase_changed.connect(_on_takeoff_phase_changed)
-
-	# hiding the gameplay overlays every time the director takes over
-	director.cutscene_started.connect(_hide_gameplay_ui)
-	director.cutscene_finished.connect(_restore_gameplay_ui)
 	_style_cinematic_caption()
 
-	var game_loop := get_tree().get_first_node_in_group(GameLoopManager.GROUP) as GameLoopManager
-	if game_loop != null:
-		game_loop.phase_changed.connect(_on_game_loop_phase)
-		if game_loop.skip_vote != null:
-			game_loop.skip_vote.skipped.connect(_on_cinematic_skipped)
+	_game_loop = get_tree().get_first_node_in_group(GameLoopManager.GROUP) as GameLoopManager
+	if _game_loop != null:
+		_game_loop.phase_changed.connect(_on_game_loop_phase)
+		if _game_loop.skip_vote != null:
+			_game_loop.skip_vote.skipped.connect(_on_cinematic_skipped)
 	_intro_with_timer_waiting.call_deferred()
+	_watch_my_life.call_deferred()
 
 
 # Called when the node leaves the scene tree.
 func _exit_tree() -> void:
-	# putting everything back when the airport goes away mid-cinematic
-	_restore_gameplay_ui()
+	# putting the live plane and the scenery back when the airport goes away mid-cinematic (the director puts back
+	# our player and the HUDs itself)
 	_clear_stage()
-	_unlock_local_player()
+	if is_instance_valid(_my_life) and _my_life.dead_changed.is_connected(_on_my_dead_changed):
+		_my_life.dead_changed.disconnect(_on_my_dead_changed)
+	_my_life = null
 
 
 func landing_cinematic_active() -> bool:
@@ -137,20 +152,21 @@ func _play_intro() -> void:
 
 	# Guard case for an airport without the markers the shots look at
 	var crate := airport.get_node_or_null("Cargo/Crates/Crate1") as Node3D
-	var cargo_door := airport.get_node_or_null("Plane/Doors/CargoDoor/OutsideReach") as Node3D
-	if crate == null or cargo_door == null:
+	var ramp_foot := airport.get_node_or_null("Plane/Doors/CargoDoor/OutsideReach") as Node3D
+	var ramp_top := airport.get_node_or_null("Plane/Doors/CargoDoor/InsideReach") as Node3D
+	if crate == null or ramp_foot == null or ramp_top == null:
 		push_warning("Cutscene intro skipped: missing cargo or door marker")
 		return
 
+	# the ramp shot is in the plane's space: from behind and to the side, looking up the lowered ramp into the hold
+	var to_plane := plane.global_transform.affine_inverse()
+	var ramp_middle := (to_plane * ramp_foot.global_position).lerp(to_plane * ramp_top.global_position, RAMP_FOCUS) # plane space
 	var shots: Array[Dictionary] = [
 		director.make_shot(crate, Vector3(-5, 3.5, -6), Vector3(3, 3.2, -5), 3.0, "01  |  PICK UP THE CARGO"),
-		director.make_shot(cargo_door, Vector3(13, 6, -11), Vector3(7, 4, 3), 3.0, "02  |  LOAD THE AIRCRAFT"),
+		director.make_local_shot(plane, ramp_middle, RAMP_SHOT_FROM, RAMP_SHOT_TO, 3.0, "02  |  LOAD THE AIRCRAFT"),
 		director.make_shot(plane, Vector3(26, 14, -36), Vector3(20, 10, -24), 2.8, "03  |  GET READY FOR DEPARTURE"),
 	]
-	_lock_local_player()
-	director.play_shots(shots)
-	await director.cutscene_finished
-	_unlock_local_player()
+	await director.play(Cutscene.from_shots(shots, Cutscene.Skip.LOCAL))
 
 
 # ---------------- takeoff ----------------
@@ -175,13 +191,23 @@ func _play_live_takeoff() -> void:
 	if _my_player() == null or get_viewport().get_camera_3d() == null:
 		return
 
-	# following the real takeoff clock: only the camera moves (the game moves the airport around the plane)
-	var total := takeoff.roll_time + takeoff.climb_time
-	var remaining := maxf(total - takeoff.time_in, MIN_TAKEOFF_SHOT)
-	_lock_local_player()
-	director.play_motion(remaining, _live_takeoff_frame)
-	await director.cutscene_finished
-	_unlock_local_player()
+	# following the real takeoff clock: only the camera moves (the game moves the airport around the plane); how long
+	# is only known once the cockpit view has faded out (_time_live_takeoff)
+	var cutscene := Cutscene.from_motion(MIN_TAKEOFF_SHOT, _live_takeoff_frame, Cutscene.Skip.CREW_VOTE)
+	cutscene.prepare = _time_live_takeoff
+	await director.play(cutscene)
+
+
+func _time_live_takeoff(cutscene: Cutscene) -> bool:
+	## This function sets the chase camera to last as long as the takeoff has left, once the screen is black
+	# cutscene: the takeoff cutscene
+	# returns: false when the takeoff ended during the fade (the cockpit view comes straight back)
+	# Guard case for the takeoff being over already
+	if not is_instance_valid(takeoff) or takeoff.phase != Takeoff.Phase.TAKEOFF:
+		return false
+	var total := takeoff.roll_time + takeoff.climb_time # seconds the whole takeoff takes
+	cutscene.seconds = maxf(total - takeoff.time_in, MIN_TAKEOFF_SHOT)
+	return true
 
 
 func _live_takeoff_frame(_progress: float) -> void:
@@ -224,59 +250,213 @@ func _on_game_loop_phase(next_phase: int, _round_number: int) -> void:
 
 func _play_live_landing() -> void:
 	## This function lands the stand-in plane on a local runway; the game loop then shows the results over it
-	# Guard case for a cinematic already playing, or the airport going away
-	if _landing_active or director.playing or not is_inside_tree():
+	# Guard case for a landing already started, or the airport going away
+	if _landing_active or not is_inside_tree():
 		return
 
-	# Guard case for nobody to show it to, or no stage
-	if _my_player() == null or not _make_stage("LocalLandingStage"):
+	# Guard case for nobody to show it to
+	if _my_player() == null:
 		return
-	_build_runway()
 
+	# set before any wait: the game loop asks right after the phase change whether the cinematic plays here
 	_landing_active = true
-	_lock_local_player()
-	director.play_motion(LANDING_SECONDS, _landing_frame)
-	await director.cutscene_finished
+	await _end_running_cutscene()
+
+	# Guard case for the airport going away meanwhile
+	if not is_inside_tree():
+		return
+	await director.play(_ending_cutscene(LANDING_SECONDS, _landing_frame, _prepare_landing))
 
 	# Guard case for the airport going away during the shot (_exit_tree cleaned up)
 	if not is_inside_tree():
 		return
 	_clear_stage()
-	# the player stays locked behind the results screen; _exit_tree lets go when the airport goes away
 
 
 func _play_live_crash() -> void:
 	## This function sends the stand-in plane down through the clouds in smoke and fire; the game loop then shows the results
-	# Guard case for a cinematic already playing, or the airport going away
-	if _crash_active or director.playing or not is_inside_tree():
+	# Guard case for a crash already started, or the airport going away
+	if _crash_active or not is_inside_tree():
 		return
 
-	# Guard case for nobody to show it to, or no stage
-	if _my_player() == null or not _make_stage("LocalCrashStage"):
+	# Guard case for nobody to show it to
+	if _my_player() == null:
 		return
-	_build_crash_clouds()
 
+	# set before any wait: the game loop asks right after the phase change whether the cinematic plays here
 	_crash_active = true
-	_next_smoke = SMOKE_STEP
-	_fire_spawned = false
-	_lock_local_player()
-	director.play_motion(CRASH_SECONDS, _crash_frame)
-	await director.cutscene_finished
+	await _end_running_cutscene()
+
+	# Guard case for the airport going away meanwhile
+	if not is_inside_tree():
+		return
+	await director.play(_ending_cutscene(CRASH_SECONDS, _crash_frame, _prepare_crash))
 
 	# Guard case for the airport going away during the shot (_exit_tree cleaned up)
 	if not is_inside_tree():
 		return
 	_clear_stage()
-	# the player stays locked behind the results screen; _exit_tree lets go when the airport goes away
+
+
+func _ending_cutscene(seconds: float, frame_update: Callable, stage_setup: Callable) -> Cutscene:
+	## This function describes the landing or the crash: the crew votes to skip it, and our player stays locked
+	## behind the results screen after it (the director lets go when the airport goes away). Its stage is built
+	## once the flight view has faded out, so the live plane and the scenery keep moving until then
+	# seconds: how long it lasts
+	# frame_update: places the stand-in plane and the camera for a progress
+	# stage_setup: builds the stage behind the black (the cutscene's prepare)
+	var cutscene := Cutscene.from_motion(seconds, frame_update, Cutscene.Skip.CREW_VOTE)
+	cutscene.keep_locked = true
+	cutscene.prepare = stage_setup
+	return cutscene
+
+
+func _prepare_landing(_cutscene: Cutscene) -> bool:
+	## This function builds the landing stage and its runway (behind the black)
+	# _cutscene: the landing cutscene (unused)
+	# returns: false if the stage couldn't be built (the view goes straight back)
+	# Guard case for the airport going away, or no stage
+	if not is_inside_tree() or not _make_stage("LocalLandingStage"):
+		return false
+	_build_runway()
+	return true
+
+
+func _prepare_crash(_cutscene: Cutscene) -> bool:
+	## This function builds the crash stage and its clouds (behind the black)
+	# _cutscene: the crash cutscene (unused)
+	# returns: false if the stage couldn't be built (the view goes straight back)
+	# Guard case for the airport going away, or no stage
+	if not is_inside_tree() or not _make_stage("LocalCrashStage"):
+		return false
+	_build_crash_clouds()
+	_next_smoke = 0.0 # the smoke trail is there from the first frame
+	_fire_spawned = false
+	return true
+
+
+func _end_running_cutscene() -> void:
+	## This function cuts short whatever cinematic is playing (our death shot, when the last death crashed the plane)
+	## and waits until it is over, so the landing or crash can start
+	# Guard case for nothing playing
+	if not director.playing:
+		return
+	director.skip_to_end()
+	await director.cutscene_finished
 
 
 func _on_cinematic_skipped() -> void:
-	## This function jumps the landing or crash to its last frame when the crew voted to skip it; the director then
-	## ends it the normal way, so _play_live_landing / _play_live_crash clean up exactly as after a full run
-	# Guard case for no landing or crash stage playing here (a late joiner sees the dark transition instead)
-	if _stage == null or not director.playing:
+	## This function jumps the takeoff, landing or crash to its last frame when the crew voted to skip it; the director
+	## then ends it the normal way, so _play_live_landing / _play_live_crash clean up exactly as after a full run
+	# Guard case for no crew-skippable cinematic playing here (a late joiner sees the dark transition instead)
+	if director.skip_mode() != Cutscene.Skip.CREW_VOTE:
 		return
 	director.skip_to_end()
+
+
+func end_reason() -> int:
+	## This function gives why the flight ended, as the game loop says (a crash with no game loop: integrity)
+	return _game_loop.end_reason if is_instance_valid(_game_loop) else GameLoopManager.EndReason.INTEGRITY_FAILED
+
+
+static func crash_distance(progress: float, enter_speed: float) -> float:
+	## This function gives how far along its path (+Z, stage space) the crashing plane is: it comes in at the speed it
+	## was flying and slows as it dives, ending CRASH_TRAVEL past the stage's middle like before
+	# progress: 0..1 through the crash
+	# enter_speed: metres per second the plane flies on the first frame (the flight speed)
+	# a run-in behind the middle that shrinks away as (1 - progress)^3, sized so the first frame moves at enter_speed
+	var run_in := maxf(enter_speed * CRASH_SECONDS - CRASH_TRAVEL, 0.0) / 3.0 # metres
+	return CRASH_TRAVEL * progress - run_in * pow(1.0 - progress, 3.0)
+
+
+static func crash_height(progress: float) -> float:
+	## This function gives how high (stage space) the crashing plane is: dropping from the first frame, faster and faster
+	# progress: 0..1 through the crash
+	var steady := CRASH_SINK * CRASH_FIRST_SINK # metres dropped at a steady rate
+	return 18.0 - steady * progress - (CRASH_SINK - steady) * progress * progress
+
+
+static func crash_caption(progress: float, reason: int) -> String:
+	## This function gives the crash cinematic's caption for a point in it, saying why the plane went down
+	# progress: 0..1 through the crash
+	# reason: the game loop's EndReason
+	var why := GameLoopManager.end_reason_text(reason).to_upper()
+	if progress < 0.42:
+		return "MAYDAY  |  " + why
+	elif progress < 0.8:
+		return "LOSING ALTITUDE"
+	return "GAME OVER  |  " + why
+
+
+# ---------------- our own death ----------------
+
+func _watch_my_life() -> void:
+	## This function waits for our player (they may spawn a few frames after the airport), then watches their life
+	for attempt in range(INTRO_TRIES):
+		# Guard case for the airport going away
+		if not is_inside_tree():
+			return
+		var life := Life.of(_my_player())
+		if life != null:
+			_my_life = life
+			life.dead_changed.connect(_on_my_dead_changed)
+			return
+		await get_tree().create_timer(INTRO_RETRY).timeout
+
+
+func _on_my_dead_changed(dead: bool) -> void:
+	## This function plays the death shot when our player dies (deferred: the Spectator takes the view first, so the
+	## director hands the view back to it after the shot)
+	# dead: true when we just died
+	if dead:
+		_play_death.call_deferred()
+
+
+func _play_death() -> void:
+	## This function shows what killed our player, then hands the view to the Spectator
+	# letting a cinematic still playing (the end of the takeoff) finish first
+	if director.playing:
+		await director.cutscene_finished
+
+	# Guard case for the airport going away, or being alive again, or the flight already over (its ending plays)
+	if not is_inside_tree() or not is_instance_valid(_my_life) or not _my_life.dead:
+		return
+	if _landing_active or _crash_active:
+		return
+
+	var me := _my_player()
+	# Guard case for our player gone
+	if me == null:
+		return
+	await director.play(death_cutscene(_my_life.cause, me.global_position))
+
+
+func death_cutscene(cause: int, spot: Vector3) -> Cutscene:
+	## This function describes the death shot for a cause: the propeller from in front, or the plane from below as
+	## we fall away from it; the caption says what happened
+	# cause: the Life.Cause
+	# spot: where our player died (world space)
+	var shot: Dictionary # the one shot
+	if cause == Life.Cause.PROPELLER:
+		var at := plane.global_transform.affine_inverse() * spot # plane space
+		shot = director.make_local_shot(plane, at, DEATH_PROP_FROM, DEATH_PROP_TO, DEATH_SECONDS, death_caption(cause), DEATH_HOLD)
+	else:
+		# looking back up at the plane from where we fell, then further away; off to its side so the camera is
+		# never straight under what it looks at
+		var below := spot - plane.global_position # metres, world space
+		below += plane.global_basis.orthonormalized().x * DEATH_FALL_SIDE
+		shot = director.make_point_shot(plane.global_position, below, below * DEATH_FALL_PULL, DEATH_SECONDS, death_caption(cause), DEATH_HOLD)
+	var shots: Array[Dictionary] = [shot]
+	return Cutscene.from_shots(shots, Cutscene.Skip.LOCAL)
+
+
+static func death_caption(cause: int) -> String:
+	## This function gives the death shot's caption for a cause
+	# cause: the Life.Cause
+	match cause:
+		Life.Cause.PROPELLER: return "CAUGHT IN A PROPELLER"
+		Life.Cause.FALL: return "YOU FELL OUT OF THE PLANE"
+	return "YOU DIED"
 
 
 func _make_stage(stage_name: String) -> bool:
@@ -350,12 +530,14 @@ func _clear_stage() -> void:
 
 func _build_runway() -> void:
 	## This function lays a local runway (grass, tarmac, centre and edge lines) on the stage for the landing
-	_stage_box(Vector3(1600, 0.1, 1600), Vector3(0, -3.62, 0), Color(0.30, 0.45, 0.29))
-	_stage_box(Vector3(38, 0.16, 1000), Vector3(0, -3.48, 0), Color(0.16, 0.18, 0.21))
+	# the tarmac's top is where the stand-in plane's wheels touch down
+	var tarmac := -Airplane.WHEEL_DROP # metres, stage space: the tarmac's top
+	_stage_box(Vector3(1600, 0.1, 1600), Vector3(0, tarmac - 0.22, 0), Color(0.30, 0.45, 0.29))
+	_stage_box(Vector3(38, 0.16, 1000), Vector3(0, tarmac - 0.08, 0), Color(0.16, 0.18, 0.21))
 	for index in range(-11, 12):
-		_stage_box(Vector3(0.8, 0.04, 16), Vector3(0, -3.37, float(index) * 40.0), Color(0.95, 0.95, 0.89))
+		_stage_box(Vector3(0.8, 0.04, 16), Vector3(0, tarmac + 0.03, float(index) * 40.0), Color(0.95, 0.95, 0.89))
 	for side in [-17.5, 17.5]:
-		_stage_box(Vector3(0.42, 0.04, 970), Vector3(side, -3.37, 0), Color(0.96, 0.96, 0.92))
+		_stage_box(Vector3(0.42, 0.04, 970), Vector3(side, tarmac + 0.03, 0), Color(0.96, 0.96, 0.92))
 
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-48, 30, 0)
@@ -366,7 +548,7 @@ func _build_runway() -> void:
 func _build_crash_clouds() -> void:
 	## This function scatters see-through clouds under the stage for the plane to fall through
 	for i in range(16):
-		var along := float(i) * 21.0 - 180.0 # metres along the flight path
+		var along := 180.0 - float(i) * 21.0 # metres along the flight path (the plane flies towards +Z)
 		var left := sin(float(i) * 2.1) * 30.0 # metres to the side
 		var cloud := _stage_sphere(Color(0.66, 0.71, 0.79, 0.40), 21.0)
 		cloud.position = Vector3(left, -8.0 - float(i % 4) * 4.0, along)
@@ -448,42 +630,37 @@ func _crash_frame(progress: float) -> void:
 	if not is_instance_valid(_stage_plane) or not is_instance_valid(_stage):
 		return
 
-	# diving faster and faster, nose down and rolling
-	var sink := 18.0 - 87.0 * progress * progress # metres up (going down)
+	# coming in at flight speed and diving faster and faster, nose (+Z) first, nose down and rolling
+	var sink := crash_height(progress) # metres up (going down)
 	var drift := -18.0 * progress # metres to the side
-	var distance := -130.0 * progress # metres along the path
+	var distance := crash_distance(progress, takeoff.flight_speed if is_instance_valid(takeoff) else 0.0) # metres along the path
 	var pitch := deg_to_rad(11.0 + 70.0 * progress * progress) # radians nose-down
 	var roll := deg_to_rad(34.0 * sin(PI * progress)) # radians of roll
 	_stage_plane.transform = Transform3D(Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll), Vector3(drift, sink, distance))
 
 	# tracking the descent first, then holding the shot so the plane falls out of frame
 	var cam := director.cinematic_camera
-	var static_spot := _stage.to_global(Vector3(33.0, 28.0, -56.0))
-	var tracking_spot := _stage_plane.global_position + _stage.global_basis * Vector3(35.0, 19.0, -62.0)
+	var static_spot := _stage.to_global(Vector3(33.0, 28.0, 56.0)) # ahead of the plane, to its side
+	var tracking_spot := _stage_plane.global_position + _stage.global_basis * Vector3(35.0, 19.0, 62.0)
 	var release := smoothstep(0.43, 0.80, progress) # 0 = tracking, 1 = holding
 	cam.global_position = tracking_spot.lerp(static_spot, release)
-	var target := _stage_plane.global_position.lerp(_stage.to_global(Vector3(0.0, 0.0, -88.0)), release)
+	var target := _stage_plane.global_position.lerp(_stage.to_global(Vector3(0.0, 0.0, 88.0)), release)
 	cam.look_at(target + Vector3.UP * 2.0, Vector3.UP)
 
 	# a smoke puff behind the plane every SMOKE_STEP, then one fireball near the end
 	if progress >= _next_smoke and progress < SMOKE_END:
 		var puff := _stage_sphere(Color(0.15, 0.17, 0.20, 0.56), 3.5)
-		puff.position = _stage_plane.position + Vector3(0.0, 1.5, 5.5)
+		puff.position = _stage_plane.transform * Vector3(0.0, 1.5, -5.5) # behind the tail
 		create_tween().tween_property(puff, "scale", Vector3.ONE * 2.8, 2.6)
 		_next_smoke += SMOKE_STEP
 	if progress > FIRE_AT and not _fire_spawned:
 		_fire_spawned = true
 		var fire := _stage_sphere(Color(1.0, 0.43, 0.11, 0.9), 5.5)
 		fire.position = _stage_plane.position + Vector3(0.0, -4.0, 0.0)
-		create_tween().tween_property(fire, "scale", Vector3.ONE * 7.0, 1.5)
+		create_tween().tween_property(fire, "scale", Vector3.ONE * 7.0, FIRE_GROW_SECONDS).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		Sfx.play_ui(&"explosion") # not positional: the camera is far from the fireball
 
-	if progress < 0.42:
-		_set_caption("MAYDAY  |  EMERGENCY DESCENT")
-	elif progress < 0.8:
-		_set_caption("LOSING ALTITUDE")
-	else:
-		_set_caption("GAME OVER")
+	_set_caption(crash_caption(progress, end_reason()))
 
 
 # ---------------- caption ----------------
@@ -509,7 +686,7 @@ func _set_caption(message: String) -> void:
 	director.caption.visible = true
 
 
-# ---------------- locking our player ----------------
+# ---------------- our player ----------------
 
 func _my_player() -> CharacterBody3D:
 	## This function finds our own player (or null before it spawns)
@@ -518,58 +695,3 @@ func _my_player() -> CharacterBody3D:
 	if scene == null:
 		return null
 	return scene.get_node_or_null(str(multiplayer.get_unique_id())) as CharacterBody3D
-
-
-func _lock_local_player() -> void:
-	## This function stops our player moving, looking around and interacting while a cinematic plays
-	_lock.lock(_my_player())
-
-
-func _unlock_local_player() -> void:
-	## This function gives our player back the movement, camera and interaction they had before the lock
-	_lock.unlock()
-
-
-# ---------------- hiding the HUD ----------------
-
-func _hide_gameplay_ui() -> void:
-	## This function hides the gameplay HUDs on this computer while a cinematic plays
-	var scene := get_tree().current_scene
-	if scene != null:
-		_hide_ui_node(scene.get_node_or_null("LobbyHud"))
-	_hide_ui_node(airport.get_node_or_null("Cargo/CargoHud"))
-	_hide_ui_node(airport.get_node_or_null("PassengerRating/RatingHud"))
-	_hide_ui_node(airport.get_node_or_null("Integrity/IntegrityHud"))
-	_hide_ui_node(airport.get_node_or_null("AlertHud"))
-	var me := _my_player()
-	if me != null:
-		_hide_ui_node(me.get_node_or_null("Interactor/InteractionPrompt"))
-		_hide_ui_node(me.get_node_or_null("SeatHint"))
-
-
-func _hide_ui_node(node: Node) -> void:
-	## This function hides one HUD node (a CanvasLayer or Control) and pauses its input, remembering both
-	# node: the HUD node (null is skipped)
-	# Guard case for a HUD that isn't there
-	if node == null:
-		return
-
-	if not _hidden_ui.has(node):
-		_hidden_ui[node] = bool(node.get("visible"))
-	node.set("visible", false)
-	if node.has_method("set_process_unhandled_input"):
-		if not _paused_ui_inputs.has(node):
-			_paused_ui_inputs[node] = node.is_processing_unhandled_input()
-		node.set_process_unhandled_input(false)
-
-
-func _restore_gameplay_ui() -> void:
-	## This function shows the HUDs again the way they were before the cinematic
-	for node in _hidden_ui.keys():
-		if is_instance_valid(node) and node.is_inside_tree():
-			node.set("visible", _hidden_ui[node])
-	for node in _paused_ui_inputs.keys():
-		if is_instance_valid(node) and node.is_inside_tree():
-			node.set_process_unhandled_input(_paused_ui_inputs[node])
-	_hidden_ui.clear()
-	_paused_ui_inputs.clear()

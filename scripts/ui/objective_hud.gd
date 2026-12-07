@@ -8,18 +8,19 @@ extends CanvasLayer
 const TITLE_COLOR := UiPalette.ACCENT # the HUD amber
 const STEP_COLOR := UiPalette.TEXT # the step to do now
 const NOTE_COLOR := UiPalette.MUTED # extra notes
-const MARKER_HEIGHT := 1.6 # metres above the target the marker floats
+const MARKER_HEIGHT := 1.4 # metres above the target the marker's arrow points (over the tallest crate)
 
 @export var takeoff: Takeoff # tasks only show while parked
 @export var cargo: CargoManager # the cargo manager: crates, and what counts as inside the plane
 @export var plane: Airplane # the plane: its cargo ramp, cabin and cockpit lever
+@export var drop_point: Node3D # where in the cargo hold the "LOAD HERE" marker points (near the ramp); none: the cabin's middle
 
 # Declaring tracking variables
 var step: String = "" # the step shown right now (for tests)
 var target: Vector3 = Vector3.ZERO # where the marker points right now
 var _panel: PanelContainer # the task list
 var _text: RichTextLabel # its text
-var _marker: WorldLabel # the marker in the world
+var _marker: WorldMarker # the marker in the world
 
 
 # Called when the node enters the scene tree for the first time.
@@ -38,15 +39,15 @@ func _process(_delta: float) -> void:
 	var me: Node3D = _me()
 	var shown: bool = me != null and takeoff != null and takeoff.phase == Takeoff.Phase.PARKED and not _cutscene_playing() and _marker.is_inside_tree()
 	_panel.visible = shown
-	_marker.visible = shown
+	if not shown:
+		_marker.hide_marker()
 	# Guard case for nothing to show (no player, plane gone, or a cinematic playing)
 	if not shown:
 		return
 
 	_work_out_step(me)
 	var dist: float = me.global_position.distance_to(target)
-	_marker.global_position = target + Vector3.UP * MARKER_HEIGHT
-	_marker.text = "%s\n%d m\nv" % [_marker_name(), roundi(dist)]
+	_marker.point_at(target + Vector3.UP * MARKER_HEIGHT, "%s\n%d m" % [_marker_name(), roundi(dist)])
 	_text.text = _task_text()
 
 
@@ -56,7 +57,7 @@ func _work_out_step(me: Node3D) -> void:
 	var my_id: int = multiplayer.get_unique_id()
 	var crates: Array[Node] = cargo.get_node("Crates").get_children()
 	var ramp: PlaneDoor = plane.get_door("CargoDoor")
-	var inside: Node3D = plane.get_node("InsideZone")
+	var drop: Node3D = drop_point if drop_point != null else plane.get_node("InsideZone") # where crates go
 	var held: Node3D = null
 	for crate in crates:
 		if crate.holder_id == my_id or crate.helper_id == my_id:
@@ -69,13 +70,13 @@ func _work_out_step(me: Node3D) -> void:
 			target = held.global_position
 		elif cargo.is_in_plane(me.global_position + Vector3.UP * 0.1):
 			step = "Press E to load the crate here"
-			target = inside.global_position
+			target = drop.global_position
 		elif ramp != null and not ramp.is_open:
 			step = "The cargo ramp is up: put the crate down (E), then press E behind the plane's tail to lower it"
 			target = ramp.get_node("OutsideReach").global_position
 		else:
 			step = "Carry it up the ramp into the plane"
-			target = inside.global_position
+			target = drop.global_position
 		return
 
 	# empty hands: the nearest crate still waiting (light ones first, a heavy one needs a friend), or the lever
@@ -134,8 +135,7 @@ func _me() -> Node3D:
 
 func _cutscene_playing() -> bool:
 	## This function says if a cinematic has the screen right now
-	var director: Node = get_parent().get_node_or_null("CutsceneRuntime/CutsceneDirector")
-	return director != null and director.playing
+	return CutsceneDirector.is_playing()
 
 
 func _build() -> void:
@@ -161,12 +161,7 @@ func _build() -> void:
 	_panel.add_child(_text)
 
 	# the marker lives in the airport, so it is in the 3D world
-	_marker = WorldLabel.new()
+	_marker = WorldMarker.new()
 	_marker.kind = WorldLabel.Kind.SIGN # amber, like the HUD
-	_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_marker.no_depth_test = true # seen through walls
-	_marker.fixed_size = true # the same size near or far
-	_marker.pixel_size = 0.0011
-	_marker.font_size = 48
-	_marker.visible = false
+	_marker.see_through = true # seen through walls
 	get_parent().add_child.call_deferred(_marker)

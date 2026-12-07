@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://dr8h7g3jm78vc" path="res://scripts/ui/rating_hud.gd" id="1_rating_hud"]
 [ext_resource type="Script" path="res://scripts/ui/pixel_meter.gd" id="2_meter"]
 
-[node name="RatingHud" type="CanvasLayer"]
+[node name="RatingHud" type="CanvasLayer" groups=["cutscene_hidden"]]
 script = ExtResource("1_rating_hud")
 
 [node name="RatingPanel" type="PanelContainer" parent="."]

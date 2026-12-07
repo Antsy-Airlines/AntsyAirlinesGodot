@@ -76,7 +76,7 @@ func test_a_flight_is_ten_minutes_by_default() -> void:
 
 
 func test_the_flight_only_ends_while_flying() -> void:
-	_loop.finish_flight(true)
+	_loop.finish_flight(GameLoopManager.EndReason.LANDED)
 	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.LOADING)
 	assert_bool(_results.final.is_empty()).is_true()
 
@@ -88,6 +88,7 @@ func test_a_crash_plays_out_then_shows_the_results() -> void:
 	# Integrity hitting 0 tells the game loop, which freezes the numbers and stops the challenges
 	_world.airport.get_node("Integrity").damage(1000.0)
 	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.GAME_OVER)
+	assert_int(_loop.end_reason).is_equal(GameLoopManager.EndReason.INTEGRITY_FAILED)
 	assert_bool(_results.final.landed).is_false()
 	assert_bool(_results.results.is_empty()).is_true() # the cinematic first
 	assert_bool(director.stopped).is_true()
@@ -118,7 +119,7 @@ func test_landing_after_the_flight_time_shows_the_results() -> void:
 
 func test_readying_up_goes_back_to_the_lobby_and_the_next_start_is_round_two() -> void:
 	_fly()
-	_loop.finish_flight(true)
+	_loop.finish_flight(GameLoopManager.EndReason.LANDED)
 	await _wait_for(func(): return _loop.phase == GameLoopManager.Phase.RESULTS)
 
 	_results.ready_up()

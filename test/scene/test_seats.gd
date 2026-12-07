@@ -59,6 +59,7 @@ func test_every_seat_faces_forward_at_the_same_height() -> void:
 func test_hint_only_in_reach() -> void:
 	var seat = _seat("Row2L")
 	var me = _world.add_player(1, seat.exit_transform().origin)
+	me.look_at(Vector3(seat.global_position.x, me.global_position.y, seat.global_position.z), Vector3.UP, true) # E uses what we look at
 	await await_millis(50)
 	assert_object(me.get_node("Interactor").target).is_same(seat)
 	assert_str(me.get_node("Interactor").prompt).is_equal(seat.sit_prompt)

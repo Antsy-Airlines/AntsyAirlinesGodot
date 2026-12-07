@@ -60,8 +60,7 @@ func show_hint(text: String) -> void:
 
 func _cutscene_playing() -> bool:
 	## This function says if a cinematic has the screen right now
-	var director = get_parent().get_node_or_null("CutsceneRuntime/CutsceneDirector")
-	return director != null and director.playing
+	return CutsceneDirector.is_playing()
 
 
 func showing() -> String:

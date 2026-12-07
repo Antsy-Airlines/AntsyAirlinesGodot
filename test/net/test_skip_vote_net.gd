@@ -9,7 +9,7 @@ const LOADING := 1 # GameLoopManager.Phase
 const FLYING := 3
 const LANDING := 4
 const RESULTS := 6
-const TAKEOFF_WAIT := 45.0 # seconds for the takeoff (only the room's is sped up; the bots play the full 28 s one)
+const TAKEOFF_WAIT := 45.0 # seconds for the takeoff (only the room's is sped up; the bots play the full ~19 s one)
 const VOTE_WAIT := 1000 # ms to wait after the cinematic starts, past CinematicSkipVote.VOTE_DELAY
 const SKIP_WAIT := 8.0 # seconds the skip gets to reach the results (the cinematic itself lasts 30 s)
 

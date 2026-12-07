@@ -1,7 +1,8 @@
 class_name SkipVoteHud
 extends CanvasLayer
-## Skip vote prompt: "Press SPACE to skip  1/3" at the top of the screen while the landing or crash cinematic plays,
-## then "Voted to skip  1/3" once we voted, counting up as the crew votes. Hidden once the cinematic was skipped.
+## Skip vote prompt: "Press SPACE to skip  1/3" at the top of the screen while the takeoff, landing or crash
+## cinematic plays, then "Voted to skip  1/3" once we voted, counting up as the crew votes. Hidden once the cinematic
+## was skipped.
 ## Reads everything from the CinematicSkipVote that adds it; no networking of its own. Frees itself on a server.
 
 # Declaring Default/Const variables

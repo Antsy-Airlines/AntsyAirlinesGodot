@@ -46,14 +46,14 @@ func _player_with_kit(id: int = 1) -> Node3D:
 func test_q_takes_and_puts_back_the_toolkit() -> void:
 	var me = _world.add_player(1, _plane.to_global(AT_KIT))
 	await await_idle_frame()
-	assert_str(_kit.get_prompt(me)).is_equal("Press Q to take the toolkit")
+	assert_str(_kit.get_prompt(me)).is_equal("Press E to take the toolkit")
 	assert_bool(_kit.can_interact(me)).is_true()
 
 	_kit.interact(1)
 	await await_idle_frame()
 	assert_bool(_kit.holds(1)).is_true()
 	assert_str(me.carry.item).is_equal("toolkit")
-	assert_str(_kit.get_prompt(me)).is_equal("Press Q to put the toolkit back")
+	assert_str(_kit.get_prompt(me)).is_equal("Press E to put the toolkit back")
 
 	_kit.interact(1)
 	assert_bool(_kit.holds(1)).is_false()

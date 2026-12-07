@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bghrgxtoqifp6" path="res://scripts/ui/seat_hint.gd" id="1_hint"]
 
-[node name="SeatHint" type="CanvasLayer"]
+[node name="SeatHint" type="CanvasLayer" groups=["cutscene_hidden"]]
 script = ExtResource("1_hint")
 
 [node name="HintPanel" type="PanelContainer" parent="."]

@@ -109,11 +109,9 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_at_toolkit()
 		"press": # press E
 			_press_interact()
-		"pressq": # press Q (the galley counters)
-			_press_interact("pick_up")
-		"drag": # press and keep holding the left mouse button
+		"drag": # press and keep holding E (leading a passenger)
 			_hold_drag(true)
-		"release": # let go of the left mouse button
+		"release": # let go of E
 			_hold_drag(false)
 		"seat": # every passenger sits down at once on this computer (boarding done)
 			current_scene.get_node("Airport/Plane/Passengers").seat_everyone()
@@ -203,8 +201,8 @@ func _stand_at_toolkit() -> void:
 
 
 func _press_interact(action: String = "interact") -> void:
-	## This function presses and lets go of E (or Q, or Space), through the normal input path
-	# action: "interact" for E, "pick_up" for Q, "skip_cutscene" for Space
+	## This function presses and lets go of E (or Space), through the normal input path
+	# action: "interact" for E, "skip_cutscene" for Space
 	for down in [true, false]:
 		var ev = InputEventAction.new()
 		ev.action = action
@@ -213,10 +211,10 @@ func _press_interact(action: String = "interact") -> void:
 
 
 func _hold_drag(down: bool) -> void:
-	## This function presses or lets go of the left mouse button, through the normal input path
+	## This function presses or lets go of E (held), through the normal input path
 	# down: true to press (and keep holding), false to let go
 	var ev = InputEventAction.new()
-	ev.action = "drag"
+	ev.action = "interact"
 	ev.pressed = down
 	Input.parse_input_event(ev)
 

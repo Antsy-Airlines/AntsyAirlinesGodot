@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://d0tacgl8he2yg" path="res://scripts/ui/integrity_hud.gd" id="1_integrity_hud"]
 [ext_resource type="Script" path="res://scripts/ui/pixel_meter.gd" id="2_meter"]
 
-[node name="IntegrityHud" type="CanvasLayer"]
+[node name="IntegrityHud" type="CanvasLayer" groups=["cutscene_hidden"]]
 script = ExtResource("1_integrity_hud")
 
 [node name="IntegrityPanel" type="PanelContainer" parent="."]

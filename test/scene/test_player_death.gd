@@ -201,6 +201,7 @@ func test_the_last_death_crashes_the_plane_once() -> void:
 
 	_life(_me).kill(Life.Cause.PROPELLER)
 	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.GAME_OVER)
+	assert_int(_loop.end_reason).is_equal(GameLoopManager.EndReason.CREW_DEAD)
 	assert_bool(_world.airport.get_node("FlightResults").final.landed).is_false()
 
 	# dying again or checking again changes nothing
@@ -230,7 +231,8 @@ func test_a_dead_player_spectates_and_cycles_through_the_living() -> void:
 	assert_bool(spectator.current).is_true()
 	assert_str(spectator.target_name()).is_equal("P2")
 	assert_str(hud.text()).contains("Spectating P2")
-	assert_str(hud.text()).contains("Click for next")
+	assert_str(hud.text()).contains("Left click: next")
+	assert_str(hud.text()).contains("Right click: back")
 
 	spectator.next_target()
 	assert_str(spectator.target_name()).is_equal("P3")
@@ -247,6 +249,23 @@ func test_a_click_moves_on_to_the_next_player() -> void:
 	var click = InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
+	_spectator()._unhandled_input(click)
+	assert_str(_spectator().target_name()).is_equal("P3")
+
+
+func test_a_right_click_goes_back_to_the_previous_player() -> void:
+	_other(2)
+	_other(3)
+	_other(4)
+	_fly()
+	_life(_me).kill(Life.Cause.FALL)
+	assert_str(_spectator().target_name()).is_equal("P2")
+
+	var click = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	_spectator()._unhandled_input(click)
+	assert_str(_spectator().target_name()).is_equal("P4") # wraps around to the last one
 	_spectator()._unhandled_input(click)
 	assert_str(_spectator().target_name()).is_equal("P3")
 
@@ -275,6 +294,28 @@ func test_the_spectator_camera_follows_the_watched_player() -> void:
 	_life(_me).kill(Life.Cause.FALL)
 	await await_millis(500)
 	assert_float(_spectator().global_position.distance_to(two.global_position)).is_less(5.0)
+
+
+func test_a_wall_pulls_the_spectator_camera_in() -> void:
+	var two = _other(2)
+	_fly()
+	_life(_me).kill(Life.Cause.FALL)
+	var spectator = _spectator()
+	var head: Vector3 = two.global_position + Vector3.UP * Spectator.LOOK_HEIGHT
+	var open_view: Transform3D = spectator._view_of(two)
+	# a wall halfway between the watched player's head and where the camera wants to be
+	var wall = StaticBody3D.new()
+	var box = CollisionShape3D.new()
+	box.shape = BoxShape3D.new()
+	box.shape.size = Vector3(4.0, 4.0, 0.2)
+	wall.add_child(box)
+	_world.root.add_child(wall)
+	wall.global_transform = Transform3D(Basis(Vector3.UP, two.global_basis.get_euler().y), head.lerp(open_view.origin, 0.5))
+	await await_millis(100)
+
+	var view: Transform3D = spectator._clear_of_walls(open_view, two)
+	assert_float(view.origin.distance_to(head)).is_less(open_view.origin.distance_to(head) * 0.5)
+	wall.queue_free()
 
 
 # ---------------- late joiners and the next round ----------------

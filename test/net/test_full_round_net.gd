@@ -12,7 +12,7 @@ const GAME_OVER := 5
 const RESULTS := 6
 const LOBBY := 0
 const ROUND_WAIT := 20.0 # seconds to wait for a phase everyone has to reach
-const TAKEOFF_WAIT := 45.0 # seconds for the takeoff (only the room's is sped up; the bots play the full 28 s one)
+const TAKEOFF_WAIT := 45.0 # seconds for the takeoff (only the room's is sped up; the bots play the full ~19 s one)
 
 
 func _everyone(check: Callable, what: String, timeout: float = ROUND_WAIT) -> void:

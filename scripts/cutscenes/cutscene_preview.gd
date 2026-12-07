@@ -3,9 +3,9 @@ extends Node3D
 # The intro still uses the existing camera pans. The other three keys now animate
 # the actual airplane scene in this LOCAL preview. No multiplayer state is changed.
 
-const TAKEOFF_SECONDS := 12.0
-const LANDING_SECONDS := 11.0
-const CRASH_SECONDS := 10.0
+const TAKEOFF_SECONDS := 12.0 / Takeoff.PATH_SPEED # seconds: sped up like the real takeoff
+const LANDING_SECONDS := 11.0 / CutsceneRuntime.PLANE_SPEED # seconds: sped up like the live landing
+const CRASH_SECONDS := 10.0 / CutsceneRuntime.PLANE_SPEED # seconds: sped up like the live crash
 const CRASH_IMPACT := 0.73
 
 @onready var airport: Node3D = $Airport
@@ -69,10 +69,20 @@ func _reset_preview() -> void:
 	_smoke.clear()
 
 
+func _reset_behind_black(_cutscene: Cutscene) -> bool:
+	# The director calls this once the screen is black, so the plane jumps back to its parking spot unseen.
+	_reset_preview()
+	return true
+
+
+func _preview(cutscene: Cutscene) -> Cutscene:
+	cutscene.prepare = _reset_behind_black
+	return cutscene
+
+
 func play_intro() -> void:
 	if director.playing:
 		return
-	_reset_preview()
 	var crate := airport.get_node_or_null("Cargo/Crates/Crate1") as Node3D
 	var door := airport.get_node_or_null("Plane/Doors/CargoDoor/OutsideReach") as Node3D
 	if crate == null or door == null:
@@ -82,16 +92,15 @@ func play_intro() -> void:
 		director.make_shot(crate, Vector3(-6, 3, -7), Vector3(2, 2.8, -5), 3.2, "LOAD THE CARGO"),
 		director.make_shot(door, Vector3(13, 6, -11), Vector3(6, 3.5, 4), 3.2, "DELIVER TO THE REAR RAMP")
 	]
-	director.play_shots(shots)
+	director.play(_preview(Cutscene.from_shots(shots, Cutscene.Skip.LOCAL)))
 
 
 func play_takeoff() -> void:
 	if director.playing:
 		return
-	_reset_preview()
 	# This uses the same runway origin and path_at() trajectory as the actual takeoff.
 	# We animate the model only because this scene is an offline presentation test.
-	await director.play_motion(TAKEOFF_SECONDS, Callable(self, "_takeoff_frame"))
+	await director.play(_preview(Cutscene.from_motion(TAKEOFF_SECONDS, _takeoff_frame, Cutscene.Skip.LOCAL)))
 
 
 func _takeoff_frame(progress: float) -> void:
@@ -124,8 +133,7 @@ func _takeoff_frame(progress: float) -> void:
 func play_landing() -> void:
 	if director.playing:
 		return
-	_reset_preview()
-	await director.play_motion(LANDING_SECONDS, Callable(self, "_landing_frame"))
+	await director.play(_preview(Cutscene.from_motion(LANDING_SECONDS, _landing_frame, Cutscene.Skip.LOCAL)))
 
 
 func _landing_frame(progress: float) -> void:
@@ -152,8 +160,9 @@ func _landing_frame(progress: float) -> void:
 func play_crash() -> void:
 	if director.playing:
 		return
-	_reset_preview()
-	await director.play_motion(CRASH_SECONDS, Callable(self, "_crash_frame"), true)
+	var crash := _preview(Cutscene.from_motion(CRASH_SECONDS, _crash_frame, Cutscene.Skip.LOCAL))
+	crash.leave_black = true
+	await director.play(crash)
 	game_over.visible = true
 
 

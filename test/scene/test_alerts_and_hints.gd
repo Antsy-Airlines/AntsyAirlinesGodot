@@ -121,6 +121,14 @@ func test_loading_tasks_walk_a_player_through_one_crate() -> void:
 	await await_millis(50)
 	assert_str(tasks.step).is_equal("Press E to load the crate here")
 
+	# the marker points into the cargo hold by the ramp, not the middle of the cabin
+	var drop: Vector3 = _plane.get_node("CargoDropPoint").global_position
+	assert_vector(tasks.target).is_equal_approx(drop, Vector3.ONE * 0.01)
+	assert_bool(_world.cargo().is_in_plane(drop + Vector3.UP * 0.1)).is_true()
+	var ramp_top: Vector3 = _plane.get_node("Doors/CargoDoor/InsideReach").global_position
+	var middle: Vector3 = _plane.get_node("InsideZone").global_position
+	assert_bool(drop.distance_to(ramp_top) < middle.distance_to(ramp_top)).is_true()
+
 
 func test_a_closed_ramp_says_to_put_the_crate_down_first() -> void:
 	var tasks = _world.airport.get_node("ObjectiveHud")

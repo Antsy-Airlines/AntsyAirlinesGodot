@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/cutscenes/cutscene_director.gd" id="1_director"]
 
@@ -31,3 +31,23 @@ offset_right = 900.0
 offset_bottom = 94.0
 theme_type_variation = &"HeadingAccentLabel"
 text = "CARGO LOADING"
+
+[node name="SkipPanel" type="PanelContainer" parent="CaptionLayer"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -160.0
+offset_top = 16.0
+offset_right = 160.0
+offset_bottom = 52.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="SkipLabel" type="Label" parent="CaptionLayer/SkipPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+text = "Press SPACE to skip"
+horizontal_alignment = 1

@@ -106,7 +106,9 @@ func test_free_port_skips_a_port_that_just_failed_to_bind() -> void:
 
 
 func test_players_wait_longer_than_a_room_gets_to_start() -> void:
-	assert_float(DeskScript.ASK_TIMEOUT).is_greater(DeskScript.START_TIMEOUT)
+	# every try gets its own start window, and the cleanup only looks every CHECK_TIME
+	var slowest_answer = DeskScript.ROOM_TRIES * DeskScript.START_TIMEOUT + DeskScript.CHECK_TIME
+	assert_float(DeskScript.ASK_TIMEOUT).is_greater(slowest_answer)
 
 
 func test_fail_report_forgets_the_room_and_skips_its_port() -> void:

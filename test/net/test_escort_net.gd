@@ -1,6 +1,6 @@
 extends "res://test/helpers/net_suite.gd"
 ## Passenger escort over the network: the room sends a passenger out of their seat (only the server can, see
-## net_room.gd), bot players lead them with the left mouse button, and every computer must agree on who is out,
+## net_room.gd), bot players lead them by holding E, and every computer must agree on who is out,
 ## where they stand, who leads them and when they are back in their seat.
 ## (Their rules are tested offline in test_passenger_escort.gd.)
 
@@ -61,12 +61,12 @@ func _out(s: Dictionary) -> Dictionary:
 
 
 func _lead() -> Dictionary:
-	## This function has bot a stand beside the passenger and hold left click until b sees a leading them,
+	## This function has bot a stand beside the passenger and hold E until b sees a leading them,
 	## and returns b's last state
 	var s = {}
 	for attempt in DRAG_TRIES:
 		await _send("a", "nearout")
-		await _wait_for("a", func(st): return st.prompt.contains("Hold left click to lead them back"), 3.0)
+		await _wait_for("a", func(st): return st.prompt.contains("Hold E to lead them back"), 3.0)
 		await _send("a", "drag")
 		s = await _wait_for("b", func(st): return _out(st).get("leader", 0) == _a_id, DRAG_WAIT)
 		if _out(s).get("leader", 0) == _a_id:
