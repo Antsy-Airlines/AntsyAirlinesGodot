@@ -66,7 +66,8 @@ func alerts() -> Array:
 		var detail = "Cockpit: " + (", ".join(todo) if not todo.is_empty() else "hold it steady")
 		lines.append(_line(DANGER_COLOR, "FINAL APPROACH  %ds" % ceili(landing.time_left), detail))
 	if door != null and door.active:
-		var help = "push it shut together (%d/2)" % door.pushers.size()
+		var need = door.pushers_needed()
+		var help = "push it shut (%d/%d)" % [door.pushers.size(), need] if need > 1 else "push it shut"
 		lines.append(_line(DANGER_COLOR, "DOOR OPEN  %ds" % ceili(maxf(door.time_left, 0.0)), "Left wing door: " + help))
 	if box != null and box.broken:
 		var doing = "repairing..." if box.repairer_id != 0 else "bring the toolkit from the front"
