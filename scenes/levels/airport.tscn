@@ -505,11 +505,10 @@ script = ExtResource("47_boarding")
 seats = NodePath("../Seats")
 takeoff = NodePath("../../Takeoff")
 
-[node name="FoodService" type="Node3D" parent="Plane" unique_id=1166477770 node_paths=PackedStringArray("passengers", "takeoff", "cargo")]
+[node name="FoodService" type="Node3D" parent="Plane" unique_id=1166477770 node_paths=PackedStringArray("passengers", "takeoff")]
 script = ExtResource("48_food_service")
 passengers = NodePath("../Passengers")
 takeoff = NodePath("../../Takeoff")
-cargo = NodePath("../../Cargo")
 
 [node name="FoodCounter" parent="Plane/FoodService" unique_id=1166477771 instance=ExtResource("49_galley_counter")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.42, -0.594, 9.1)
@@ -524,10 +523,9 @@ script = ExtResource("54_emergency_door")
 door = NodePath("../Doors/WingDoorL")
 integrity = NodePath("../../Integrity")
 
-[node name="Toolkit" type="Node3D" parent="Plane" unique_id=1166477781 node_paths=PackedStringArray("cargo")]
+[node name="Toolkit" type="Node3D" parent="Plane" unique_id=1166477781]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, -0.594, 7.2)
 script = ExtResource("56_toolkit")
-cargo = NodePath("../../Cargo")
 
 [node name="ElectricalBox" type="Node3D" parent="Plane" unique_id=1166477782 node_paths=PackedStringArray("toolkit", "integrity")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.92, 0.2, -11.6)
@@ -543,12 +541,11 @@ rating = NodePath("../../PassengerRating")
 escort = NodePath("../PassengerEscort")
 director = NodePath("../../ChallengeDirector")
 
-[node name="PassengerEscort" type="Node3D" parent="Plane" unique_id=1166477788 node_paths=PackedStringArray("passengers", "integrity", "rating", "cargo")]
+[node name="PassengerEscort" type="Node3D" parent="Plane" unique_id=1166477788 node_paths=PackedStringArray("passengers", "integrity", "rating")]
 script = ExtResource("60_escort")
 passengers = NodePath("../Passengers")
 integrity = NodePath("../../Integrity")
 rating = NodePath("../../PassengerRating")
-cargo = NodePath("../../Cargo")
 
 [node name="RunwayStart" type="Marker3D" parent="." unique_id=1166477750]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 130, 3.4275, 250)

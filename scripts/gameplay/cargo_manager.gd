@@ -5,6 +5,7 @@ extends Interactable
 ## Heavy crates need two players: each presses E on it, then they carry it together, slower.
 ## The server decides who holds what and what counts as loaded. Every computer just shows the result.
 ## E presses and the prompt come through each player's Interactor, like every other Interactable.
+## A player's Carry says what their hands hold: a crate fills them (no sprinting), and a lifted heavy one slows them.
 
 signal cargo_changed(loaded: int, total: int) # everyone: how many crates are inside the plane
 signal crate_loaded(crate_name: String, ids: Array)
@@ -14,6 +15,7 @@ const PICK_RANGE := 2.5 # metres a player can reach a crate from
 const DROP_AHEAD := 1.3 # metres in front of the player a crate is put down
 const HEAVY_BREAK := 3.5 # metres two carriers can drift apart before a heavy crate falls
 const HEAVY_SPEED := 0.6 # walk speed while carrying a heavy crate (1 = normal)
+const ITEM := "crate" # what a carrier's hands hold (see Carry)
 
 @export var inside_size: Vector3 = Vector3(4.8, 2.5, 28.8) # width (x), height (y) and length (z) of the cabin, in metres
 
@@ -42,16 +44,6 @@ func _process(_delta: float) -> void:
 	# the server drops heavy crates whose carriers walked too far apart
 	if multiplayer.is_server():
 		_check_heavy()
-
-	# Guard case for a computer without a player (the server)
-	var me = _player(multiplayer.get_unique_id())
-	if me == null:
-		return
-
-	# slowing our own player down while they carry a heavy crate
-	var held = _held_by(me.name.to_int())
-	me.speed_mul = HEAVY_SPEED if held != null and held.heavy and held.is_lifted() else 1.0
-	me.hands_free = held == null # no sprinting with a crate in hand
 
 
 func get_prompt(player: Node3D) -> String:
@@ -92,8 +84,9 @@ func _hint_for(me: Node3D) -> String:
 	if held != null:
 		return "Press E to load the crate" if _in_plane(_spot_for(held, me)) else "Press E to drop the crate"
 
-	# Guard case for hands full with food or water
-	if me.get("held_item"):
+	# Guard case for hands full with something else (food, water, the toolkit, a passenger), or a seated player
+	var hands = Carry.of(me)
+	if hands != null and not hands.can_pick_up():
 		return ""
 
 	# Guard case for no crate in reach
@@ -119,12 +112,17 @@ func interact(id: int) -> void:
 	# holding one side of a heavy crate nobody else took: letting go
 	var held = _held_by(id)
 	if held != null and not held.is_lifted():
-		_set_holders.rpc(held.name, 0, 0)
+		_hold(held, 0, 0)
 		return
 
 	# carrying a crate: putting it down
 	if held != null:
 		_drop(held, player)
+		return
+
+	# Guard case for hands full with something else, or a seated player
+	var hands = Carry.of(player)
+	if hands == null or not hands.can_pick_up():
 		return
 
 	# Guard case for no crate in reach
@@ -134,11 +132,60 @@ func interact(id: int) -> void:
 
 	# a heavy crate someone already holds: we take the other side and it lifts
 	if crate.heavy and crate.holder_id != 0:
-		_set_holders.rpc(crate.name, crate.holder_id, id)
+		_hold(crate, crate.holder_id, id)
 		return
 
 	# otherwise we pick it up (or grab the first side of a heavy one)
-	_set_holders.rpc(crate.name, id, 0)
+	_hold(crate, id, 0)
+
+
+func drop_held(id: int) -> void:
+	## This function makes a player let go of their crate where they stand (server only, for Carry.drop)
+	# id: the player
+	var held = _held_by(id)
+
+	# Guard case for no crate: just emptying the hands
+	if held == null:
+		var hands = _hands(id)
+		if hands != null:
+			hands.release(self)
+		return
+
+	# one side of a heavy crate still on the ground: letting go; otherwise it falls where it is
+	if not held.is_lifted():
+		_hold(held, 0, 0)
+	else:
+		_put_down(held)
+
+
+func _hold(crate: Node3D, id: int, help_id: int) -> void:
+	## This function changes who holds a crate for everyone, and fills or empties their hands (server only)
+	# crate: the crate
+	# id: who carries it, or the first to grab a heavy one (0 = nobody)
+	# help_id: second player on a heavy crate (0 = nobody)
+	var before = [crate.holder_id, crate.helper_id]
+	_set_holders.rpc(crate.name, id, help_id)
+	_update_hands(before, crate)
+
+
+func _update_hands(before: Array, crate: Node3D) -> void:
+	## This function empties the hands of players who no longer hold a crate and fills the hands of those who do (server only)
+	# before: the holder and helper ids before the change
+	# crate: the crate (its holders already changed)
+	var now = [crate.holder_id, crate.helper_id]
+
+	# letting go: their hands are free again
+	for old_id in before:
+		var hands = _hands(old_id)
+		if old_id != 0 and not now.has(old_id) and hands != null:
+			hands.release(self)
+
+	# holding: hands full, no sprinting, slower once a heavy crate is up
+	var speed = HEAVY_SPEED if crate.heavy and crate.is_lifted() else 1.0
+	for new_id in now:
+		var hands = _hands(new_id)
+		if new_id != 0 and hands != null:
+			hands.pick_up(ITEM, self, speed, false)
 
 
 func _drop(crate: Node3D, player: Node3D) -> void:
@@ -158,9 +205,11 @@ func _place_at(crate: Node3D, spot: Transform3D) -> void:
 	# spot: where it sits (origin is the crate's bottom)
 	var in_plane = _in_plane(spot.origin)
 
+	var before = [crate.holder_id, crate.helper_id]
 	if in_plane:
-		crate_loaded.emit(crate.name, [crate.holder_id, crate.helper_id].filter(func(id): return id != 0))
+		crate_loaded.emit(crate.name, before.filter(func(id): return id != 0))
 	_set_placed.rpc(crate.name, spot, in_plane)
+	_update_hands(before, crate)
 
 
 func _spot_for(crate: Node3D, player: Node3D) -> Vector3:
@@ -368,6 +417,15 @@ func loaded_value() -> int:
 func _emit_count() -> void:
 	## This function tells the HUD how many crates are loaded
 	cargo_changed.emit(_loaded_count(), _crates.get_child_count())
+
+
+func _hands(id: int) -> Carry:
+	## This function finds a player's hands by peer id (or null)
+	# id: the peer (0 = nobody)
+	# Guard case for nobody
+	if id == 0:
+		return null
+	return Carry.of(_player(id))
 
 
 func _player(id: int) -> Node3D:

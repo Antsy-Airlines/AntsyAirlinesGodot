@@ -66,9 +66,7 @@ func _unload_airport() -> void:
 			continue
 		if node.seat != null:
 			node.leave_seat(node.seat)
-		node.held_item = ""
-		node.speed_mul = 1.0
-		node.hands_free = true
+		node.carry.reset()
 
 	_airport.queue_free()
 	_airport = null

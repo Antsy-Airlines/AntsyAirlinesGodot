@@ -19,9 +19,6 @@ const STEP_PROBE_DISTANCE = 0.05 # how far past a ledge's edge the surface check
 @export var head_look: Vector2 = Vector2.ZERO # radians (yaw, pitch) the head turns while seated, set by our camera and synced
 var seat: Seat = null # the seat this player sits in (null when standing), set on every computer by the seat
 var username: String = "" # name from the title screen, set by the spawner before the player is added
-var speed_mul: float = 1.0 # walk speed scale, lowered by the cargo manager while carrying something heavy
-var hands_free := true # false while carrying or holding a crate (set by the cargo manager), which blocks sprinting
-var held_item: String = "" # "food" or "water" from the galley, "" for empty hands (set on every computer by the food service)
 
 
 @onready var char_mesh = $CharacterMesh
@@ -30,6 +27,7 @@ var held_item: String = "" # "food" or "water" from the galley, "" for empty han
 @onready var jump_sound = $JumpPlayer3D
 @onready var land_sound = $LandPlayer3D
 @onready var name_tag: Label3D = $NameTag # floating name above the player
+@onready var carry: Carry = $Carry # what this player holds, and how it slows them
 
 func _enter_tree() -> void:
 	set_multiplayer_authority(name.to_int())
@@ -90,11 +88,11 @@ func _physics_process(delta: float) -> void:
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 	direction = -1 * direction # multiply by negative 1 because rig is flipped backwards
-	# Shift runs, but only with free hands
-	var sprint := sprint_multiplier if hands_free and Input.is_action_pressed("sprint") else 1.0
+	# Shift runs, unless what we hold blocks it (crates); heavy things slow us down
+	var sprint := sprint_multiplier if carry.can_sprint and Input.is_action_pressed("sprint") else 1.0
 	if direction:
-		velocity.x = direction.x * SPEED * speed_mul * sprint
-		velocity.z = direction.z * SPEED * speed_mul * sprint
+		velocity.x = direction.x * SPEED * carry.speed_mul * sprint
+		velocity.z = direction.z * SPEED * carry.speed_mul * sprint
 	else:
 		velocity.x = move_toward(velocity.x, 0, SPEED)
 		velocity.z = move_toward(velocity.z, 0, SPEED)

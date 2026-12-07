@@ -341,8 +341,8 @@ func _state() -> Dictionary:
 	var me = _me()
 	if me != null:
 		s["prompt"] = me.get_node("Interactor").prompt # the E hint our screen shows
-		s["speed"] = me.speed_mul
-		s["held_item"] = me.held_item
+		s["speed"] = me.carry.speed_mul
+		s["held_item"] = me.carry.item
 
 	_add_passengers(s, me)
 	return s
