@@ -135,3 +135,22 @@ func test_the_old_kit_runways_are_gone() -> void:
 	var runways = _world.airport.get_node("Runways")
 	assert_int(runways.get_child_count()).is_equal(1)
 	assert_object(runways.get_node_or_null("Airfield/RunwayPaint")).is_not_null()
+
+
+func test_giant_props_stay_off_the_paved_areas() -> void:
+	const Runway := preload("res://scripts/airport/runway.gd")
+	var props = _world.airport.get_node("Buildings/AntScaleProps")
+	var shapes = props.find_children("*", "CollisionShape3D", true, false)
+	assert_int(shapes.size()).is_greater(0)
+	for s in shapes:
+		var p = s.global_position
+		var on_apron = p.x > -70.0 and p.x < 130.0 and absf(p.z) < 160.0
+		var on_runway = absf(p.x - Runway.CENTER_X) < Runway.WIDTH / 2.0 + 15.0
+		var on_taxiway = absf(p.x - Runway.TAXI_X) < Runway.TAXI_WIDTH / 2.0 + 5.0 and p.z < Runway.TAXI_SOUTH and p.z > Runway.TAXI_NORTH
+		assert_bool(on_apron or on_runway or on_taxiway).override_failure_message("prop collision at %s" % p).is_false()
+
+
+func test_props_are_at_ant_scale() -> void:
+	# a soda can is 12.2 cm tall: about 49 m to a 2 m ant
+	var props = _world.airport.get_node("Buildings/AntScaleProps")
+	assert_float(props.real(0.122)).is_equal_approx(48.8, 0.1)

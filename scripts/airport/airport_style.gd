@@ -148,6 +148,50 @@ static func _make(key: String) -> Material:
 			var mat := _surface(Color(0.33, 0.55, 0.2), 0.6, 0.25, 0.05)
 			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			return mat
+		"can_red": # glossy painted aluminium
+			var mat := _surface(Color(0.78, 0.06, 0.07), 0.22)
+			mat.metallic = 0.5
+			return mat
+		"can_metal": # bare aluminium / tin
+			var mat := _surface(Color(0.78, 0.8, 0.82), 0.25, 0.05, 0.05)
+			mat.metallic = 0.95
+			return mat
+		"paper_white":
+			var mat := _surface(Color(0.95, 0.94, 0.9), 0.85, 0.06, 0.08)
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			return mat
+		"cardboard":
+			return _surface(Color(0.62, 0.45, 0.28), 0.9, 0.15, 0.1)
+		"lid_brown":
+			return _surface(Color(0.24, 0.16, 0.11), 0.45)
+		"sugar": # sparkly white grains
+			var mat := _surface(Color(0.97, 0.97, 0.95), 0.55, 0.08, 0.4, true)
+			mat.normal_scale = 1.0
+			return mat
+		"pencil_yellow":
+			return _surface(Color(0.98, 0.72, 0.08), 0.4)
+		"eraser_pink":
+			return _surface(Color(0.95, 0.5, 0.55), 0.9)
+		"graphite":
+			var mat := _surface(Color(0.15, 0.15, 0.17), 0.35)
+			mat.metallic = 0.6
+			return mat
+		"coin_silver":
+			var mat := _surface(Color(0.8, 0.8, 0.78), 0.3, 0.1, 0.1)
+			mat.metallic = 1.0
+			return mat
+		"coin_copper":
+			var mat := _surface(Color(0.72, 0.42, 0.25), 0.35, 0.15, 0.1)
+			mat.metallic = 1.0
+			return mat
+		"label_peach": # the paper label on the tin can hangar
+			return _surface(Color(0.98, 0.62, 0.38), 0.8)
+		"water_still":
+			var mat := _surface(Color(0.2, 0.4, 0.5), 0.05)
+			mat.metallic = 0.3
+			return mat
+		"crumb": # baked crust
+			return _surface(Color(0.72, 0.5, 0.26), 0.9, 0.3, 0.5, true)
 	push_warning("AirportStyle: unknown material '%s'" % key)
 	return _surface(Color.MAGENTA, 0.5)
 
