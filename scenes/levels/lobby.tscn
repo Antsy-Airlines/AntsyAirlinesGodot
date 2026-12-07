@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/lobby_hud.tscn" id="5_hud"]
 
 [ext_resource type="PackedScene" path="res://scenes/gameplay/game_loop_manager.tscn" id="6_game_loop"]
+[ext_resource type="Script" path="res://scripts/gameplay/airline.gd" id="7_airline"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_dkdl3"]
 size = Vector3(18, 0.2, 18)
@@ -41,3 +42,6 @@ network_player = ExtResource("2_5gu6x")
 [node name="LobbyHud" parent="." instance=ExtResource("5_hud")]
 
 [node name="GameLoop" parent="." instance=ExtResource("6_game_loop")]
+
+[node name="Airline" type="Node" parent="."]
+script = ExtResource("7_airline")

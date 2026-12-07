@@ -96,6 +96,10 @@ func _bind_airport() -> void:
 		_binding = false
 
 		if multiplayer.is_server():
+			# the route the host picked makes this round's flight harder (and pay more)
+			var airline := get_parent().get_node_or_null("Airline")
+			if airline != null and phase == Phase.LOBBY:
+				airline.call("apply_route", _airport)
 			if phase == Phase.LOBBY:
 				round_number += 1
 				_set_phase(Phase.LOADING)

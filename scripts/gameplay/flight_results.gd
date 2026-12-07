@@ -3,7 +3,8 @@ extends Node
 ## the crew stats, and every computer shows the results screen (the ResultsScreen under this node).
 ## The game loop decides when the flight ends: end_flight() freezes the numbers the moment it ends, and
 ## show_results() shows them once the landing or crash cinematic is over. finish_flight() does both at once.
-## Payout = cargo value x (passenger rating / 5) + bonuses for fast fixes - damage taken. A crash pays nothing.
+## Payout = (cargo value x (passenger rating / 5) + bonuses for fast fixes - damage taken) x the route's pay.
+## A crash pays nothing. The payout is banked into the airline (see airline.gd), which lasts between rounds.
 ## Everyone presses Back to Lobby to ready up; once all are ready, or READY_TIME runs out, the server sends the
 ## whole crew back to the waiting room together.
 ## The server keeps the crew stats (crates loaded, requests served, fixes) and sends them with the results.
@@ -110,15 +111,32 @@ func end_flight(success: bool) -> void:
 
 	var damage = integrity.MAX_INTEGRITY - integrity.integrity
 	var value = cargo_value()
+	var airline = _airline()
+	var route_pay = airline.pay_multiplier() if airline != null else 1.0
+	var payout = roundi(payout_for(value, rating.rating, fast_fixes, damage, success) * route_pay)
 	final = {
 		"landed": success,
 		"cargo_value": value,
 		"rating": rating.rating,
 		"fix_bonus": fast_fixes * FAST_FIX_BONUS,
 		"damage_cost": roundi(damage * DAMAGE_COST),
-		"payout": payout_for(value, rating.rating, fast_fixes, damage, success),
+		"payout": payout,
 		"crew": _crew_stats(),
+		"route": Airline.route_info(airline.route).name if airline != null else "",
+		"route_pay": route_pay,
+		"bank": 0,
+		"unlocked": [],
 	}
+	if airline != null:
+		var banked = airline.bank_payout(payout)
+		final.bank = banked.bank
+		final.unlocked = banked.unlocked
+
+
+func _airline() -> Node:
+	## This function finds the airline next to the airport, if there is one (not in tests or tools)
+	var scene = get_tree().current_scene
+	return scene.get_node_or_null("Airline") if scene != null else null
 
 
 func show_results() -> void:

@@ -19,6 +19,11 @@ const COPIED_TIME := 1.5 # seconds the copy button says "Copied!"
 @onready var _status_label: Label = %StatusLabel # "You're the host" or "Waiting for the host"
 @onready var _status_hint: Label = %StatusHint # player count and what to do next
 
+# Declaring tracking variables
+var route_picker: OptionButton # host only, before the game: which route to fly (locked ones greyed out)
+var _airline: Node # the airline next to this overlay (null in tests without one)
+var _room: Array = [0, 0, false] # the last room state: host, count, started
+
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -42,6 +47,12 @@ func _ready() -> void:
 	HighLevelNetworkHandler.room_state_changed.connect(_show_room)
 	HighLevelNetworkHandler.game_started.connect(_on_game_started)
 	_start_button.pressed.connect(_on_start)
+
+	# the route picker sits under Start; the airline keeps the bank and route
+	_airline = get_parent().get_node_or_null("Airline") if get_parent() != null else null
+	_make_route_picker()
+	if _airline != null:
+		_airline.changed.connect(_on_airline_changed)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -95,9 +106,10 @@ func _show_room(host: int, count: int, started: bool) -> void:
 	# host: peer id of the host
 	# count: players in the lobby
 	# started: true once the game started
+	_room = [host, count, started]
 	var is_host = host == multiplayer.get_unique_id()
 	var enough = count >= HighLevelNetworkHandler.MIN_PLAYERS
-	var players = "%d/%d players" % [count, HighLevelNetworkHandler.MAX_PLAYERS]
+	var players = "%d/%d players" % [count, HighLevelNetworkHandler.MAX_PLAYERS] + _airline_text()
 
 	# Guard case for a game that already started (nothing to wait for)
 	if started:
@@ -116,6 +128,8 @@ func _show_room(host: int, count: int, started: bool) -> void:
 	# Start button only for the host, locked until enough players are in
 	_start_button.visible = is_host
 	_start_button.disabled = not enough
+	route_picker.visible = is_host and _airline != null
+	_fill_route_picker()
 	_start_button.text = "Start game" if enough else "Need %d players" % HighLevelNetworkHandler.MIN_PLAYERS
 
 
@@ -130,6 +144,8 @@ func _on_game_started() -> void:
 	## This function hides the lobby-only parts once everyone is in the airport
 	_status_panel.visible = false
 	_start_button.visible = false
+	if route_picker != null:
+		route_picker.visible = false
 
 
 func _on_copy() -> void:
@@ -140,3 +156,52 @@ func _on_copy() -> void:
 	_copy_button.text = "Copied!"
 	var tween = create_tween()
 	tween.tween_callback(func(): _copy_button.text = "Copy code").set_delay(COPIED_TIME)
+
+
+# ---------------- routes and the airline bank ----------------
+
+func _make_route_picker() -> void:
+	## This function adds the route picker under the Start button, hidden until we know we are the host
+	route_picker = OptionButton.new()
+	route_picker.name = "RoutePicker"
+	route_picker.add_theme_font_size_override("font_size", 16)
+	route_picker.visible = false
+	_start_button.get_parent().add_child(route_picker)
+	_start_button.get_parent().move_child(route_picker, _start_button.get_index() + 1)
+	route_picker.item_selected.connect(_on_route_picked)
+	_fill_route_picker()
+
+
+func _fill_route_picker() -> void:
+	## This function lists every route, greying out the ones the bank hasn't unlocked yet
+	if route_picker == null:
+		return
+	route_picker.clear()
+	for i in Airline.ROUTES.size():
+		var info = Airline.ROUTES[i]
+		var unlocked = _airline != null and _airline.is_unlocked(i)
+		var label = "Route: %s (pay x%.1f)" % [info.name, info.pay] if unlocked else "%s: locked, bank $%d" % [info.name, info.unlock]
+		route_picker.add_item(label, i)
+		route_picker.set_item_disabled(i, not unlocked)
+	if _airline != null:
+		route_picker.select(_airline.route)
+
+
+func _on_route_picked(index: int) -> void:
+	## This function asks the server to fly the picked route next
+	if _airline != null:
+		_airline.choose_route(route_picker.get_item_id(index))
+
+
+func _on_airline_changed() -> void:
+	## This function refreshes the picker and the status line when the bank or route changes
+	_fill_route_picker()
+	if _status_panel.visible:
+		_show_room(_room[0], _room[1], _room[2])
+
+
+func _airline_text() -> String:
+	## This function sums up the airline for the status line: the route and the bank
+	if _airline == null:
+		return ""
+	return " · %s · bank $%d" % [Airline.route_info(_airline.route).name, _airline.bank]

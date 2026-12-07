@@ -35,6 +35,7 @@ const COUNT_TIME := 0.6 # seconds the payout counts up
 
 # Declaring tracking variables
 var _tween: Tween # the lines fading in and the payout counting up
+var airline_line: RichTextLabel # the route flown, the airline's bank and any route it unlocked
 
 
 # Called when the node enters the scene tree for the first time.
@@ -46,6 +47,7 @@ func _ready() -> void:
 		return
 
 	visible = false
+	_make_airline_line()
 	_results.results_shown.connect(_show)
 	_results.ready_changed.connect(_show_ready)
 	_back_button.pressed.connect(_on_back)
@@ -92,9 +94,37 @@ func _show(results: Dictionary) -> void:
 	_set_value(_damage_value, "-$%d" % results.damage_cost, RatingHud.BAD_COLOR, landed)
 	_payout_value.add_theme_color_override("font_color", AMBER if landed else RatingHud.BAD_COLOR)
 
+	_show_airline(results)
 	_back_button.disabled = false
 	_show_ready(_results.ready_ids.size())
 	_play_in(results.payout)
+
+
+func _make_airline_line() -> void:
+	## This function adds the airline line under the payout
+	airline_line = RichTextLabel.new()
+	airline_line.name = "AirlineLine"
+	airline_line.bbcode_enabled = true
+	airline_line.fit_content = true
+	airline_line.scroll_active = false
+	airline_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	airline_line.add_theme_font_size_override("normal_font_size", 16)
+	airline_line.add_theme_font_size_override("bold_font_size", 16)
+	airline_line.visible = false
+	_card.get_node("Box").add_child(airline_line)
+
+
+func _show_airline(results: Dictionary) -> void:
+	## This function fills in the airline line: route and pay, the bank so far, and any route just unlocked
+	# Guard case for results without an airline (tests, tools)
+	if str(results.get("route", "")) == "":
+		airline_line.visible = false
+		return
+	airline_line.visible = true
+	var text = "[center]%s (pay x%.1f)  ·  Airline bank [b][color=#%s]$%d[/color][/b]" % [results.route, float(results.route_pay), AMBER.to_html(false), int(results.bank)]
+	for route_name in results.get("unlocked", []):
+		text += "\n[color=#%s][b]New route unlocked: %s![/b][/color]" % [RatingHud.GOOD_COLOR.to_html(false), route_name]
+	airline_line.text = text + "[/center]"
 
 
 func _make_tile(member: Dictionary) -> PanelContainer:
