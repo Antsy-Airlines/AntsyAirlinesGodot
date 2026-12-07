@@ -9,14 +9,14 @@ const RuntimeScript := preload("res://scripts/cutscenes/cutscene_runtime.gd")
 # Declaring tracking variables
 var _world # fresh airport for each test
 var _landing # the landing
-var _runtime # the cutscene runtime
+var _runtime: RuntimeScript # the cutscene runtime
 var _recorder # its landing recorder
 
 
 func before_test() -> void:
 	_world = TestWorld.new()
 	_landing = _world.airport.get_node("Plane/Landing")
-	_runtime = load("res://scenes/cutscenes/cutscene_runtime.tscn").instantiate()
+	_runtime = load("res://scenes/cutscenes/cutscene_runtime.tscn").instantiate() as RuntimeScript
 	_runtime.play_loading_intro = false
 	_world.airport.add_child(_runtime)
 	_recorder = _runtime.landing_recorder
@@ -64,8 +64,10 @@ func test_a_go_around_starts_a_new_recording() -> void:
 func test_the_cinematic_follows_the_recorded_line() -> void:
 	await _fly_approach(1.0, 6.0, 1.0)
 	# the end of the cinematic is the touchdown, the start is part way down the recording
-	assert_float(_runtime.replay_offset(1.0)).is_equal_approx(1.0, 0.01)
-	assert_float(_runtime.replay_offset(0.0)).is_between(1.0, 6.0)
+	var end_offset := _runtime.replay_offset(1.0)
+	var start_offset := _runtime.replay_offset(0.0)
+	assert_float(end_offset).is_equal_approx(1.0, 0.01)
+	assert_float(start_offset).is_between(1.0, 6.0)
 	assert_bool(_runtime.can_replay_landing()).is_true()
 
 
