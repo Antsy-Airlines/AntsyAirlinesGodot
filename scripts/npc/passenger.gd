@@ -50,6 +50,7 @@ const BLIP_LENGTH := 0.045 # seconds per blip
 const BLIP_TONE := 520.0 # Hz of the pulse wave at pitch scale 1
 const BLIP_DUTY := 0.35 # 0 to 1: how much of each wave is high (0.5 = plain square)
 const BLIP_LOUDNESS := 0.35 # 0 to 1 of full scale at the start (fades to 0 by the end)
+const BLIP_SLOT := &"passenger_blip" # Sfx slot that replaces the generated blip once a file is there
 
 # controls for the food and water thought cloud
 const CLOUD_ICONS := {
@@ -111,7 +112,8 @@ func _ready() -> void:
 		return
 	_voice = AudioStreamPlayer3D.new()
 	_voice.name = "Voice"
-	_voice.stream = blip_sound()
+	var file_blip: AudioStream = Sfx.stream_for(BLIP_SLOT) # an artist's blip (assets/sfx/passenger_blip.*), if there is one
+	_voice.stream = file_blip if file_blip != null else blip_sound()
 	_voice.pitch_scale = voice_pitch()
 	_voice.volume_db = VOICE_VOLUME
 	_voice.max_distance = VOICE_RANGE
