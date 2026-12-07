@@ -6,6 +6,7 @@ extends CanvasLayer
 
 # Declaring Default/Const variables
 const PANEL_STYLE := preload("res://scenes/ui/hud_panel_style.tres") # like the other HUD panels
+const DISPLAY_FONT := preload("res://assets/fonts/LilitaOne-Regular.ttf") # the marker is a sign, in the sign font
 const TITLE_COLOR := Color(0.98, 0.66, 0.22) # the HUD amber
 const STEP_COLOR := Color(1.0, 0.95, 0.85) # the step to do now
 const NOTE_COLOR := Color(0.72, 0.76, 0.84) # extra notes
@@ -169,6 +170,7 @@ func _build() -> void:
 	_marker.no_depth_test = true # seen through walls
 	_marker.fixed_size = true # the same size near or far
 	_marker.pixel_size = 0.0011
+	_marker.font = DISPLAY_FONT
 	_marker.font_size = 44
 	_marker.outline_size = 12
 	_marker.modulate = MARKER_COLOR

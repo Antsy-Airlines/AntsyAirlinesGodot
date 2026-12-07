@@ -97,6 +97,7 @@ theme_override_constants/separation = 2
 
 [node name="CodeTitle" type="Label" parent="CodePanel/CodeBox"]
 layout_mode = 2
+theme_type_variation = &"DisplayLabel"
 theme_override_colors/font_color = Color(0.62, 0.68, 0.8, 1)
 theme_override_font_sizes/font_size = 12
 text = "LOBBY CODE"
@@ -105,6 +106,7 @@ horizontal_alignment = 1
 [node name="CodeLabel" type="Label" parent="CodePanel/CodeBox"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"DisplayLabel"
 theme_override_colors/font_color = Color(0.98, 0.66, 0.22, 1)
 theme_override_font_sizes/font_size = 28
 horizontal_alignment = 1
@@ -136,6 +138,7 @@ theme_override_constants/separation = 2
 [node name="StatusLabel" type="Label" parent="StatusPanel/StatusBox"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"DisplayLabel"
 theme_override_colors/font_color = Color(1, 0.95, 0.86, 1)
 theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
@@ -184,6 +187,7 @@ theme_override_constants/separation = 12
 
 [node name="MenuTitle" type="Label" parent="Menu/Center/Card/Box"]
 layout_mode = 2
+theme_type_variation = &"DisplayLabel"
 theme_override_colors/font_color = Color(1, 0.95, 0.86, 1)
 theme_override_font_sizes/font_size = 30
 text = "Lobby"
