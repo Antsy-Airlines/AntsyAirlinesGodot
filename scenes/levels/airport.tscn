@@ -66,6 +66,7 @@
 [ext_resource type="Script" path="res://scripts/ui/hint_hud.gd" id="63_hint_hud"]
 [ext_resource type="Script" path="res://scripts/ui/objective_hud.gd" id="64_objective_hud"]
 [ext_resource type="Environment" path="res://assets/env/airport_day.tres" id="90_env_airport_day"]
+[ext_resource type="Script" path="res://scripts/polish/cabin_lights.gd" id="91_cabin_lights"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
 albedo_color = Color(0.42, 0.56, 0.32, 1)
@@ -521,6 +522,12 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.92, 0.2, -11.6)
 script = ExtResource("55_electrical_box")
 toolkit = NodePath("../Toolkit")
 integrity = NodePath("../../Integrity")
+
+[node name="CabinLights" type="Node3D" parent="Plane" node_paths=PackedStringArray("electrical_box", "turbulence", "emergency_door")]
+script = ExtResource("91_cabin_lights")
+electrical_box = NodePath("../ElectricalBox")
+turbulence = NodePath("../Turbulence")
+emergency_door = NodePath("../EmergencyDoor")
 
 [node name="Turbulence" type="Node3D" parent="Plane" unique_id=1166477785 node_paths=PackedStringArray("integrity", "rating", "escort", "director")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0.12, 12.5)
