@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/lobby_hud.tscn" id="5_hud"]
 
 [ext_resource type="PackedScene" path="res://scenes/gameplay/game_loop_manager.tscn" id="6_game_loop"]
+[ext_resource type="Environment" path="res://assets/env/lobby_interior.tres" id="7_env_lobby"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_dkdl3"]
 size = Vector3(18, 0.2, 18)
@@ -15,6 +16,9 @@ size = Vector3(18, 0.2, 18)
 
 [node name="lobby" type="Node3D" unique_id=1416941139]
 script = ExtResource("1_nqcc7")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("7_env_lobby")
 
 [node name="LobbyRoom" type="Node3D" parent="."]
 
