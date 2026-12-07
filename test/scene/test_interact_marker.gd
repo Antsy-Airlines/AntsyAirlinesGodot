@@ -54,11 +54,11 @@ func test_the_marker_floats_over_what_e_would_use() -> void:
 	assert_str(hands.marker.text).is_equal(WorldMarker.ARROW)
 
 
-func test_the_marker_is_plain_and_hidden_by_walls() -> void:
+func test_the_marker_is_yellow_and_hidden_by_walls() -> void:
 	var me = _by_kit()
 	await await_millis(100)
 	var marker: WorldMarker = me.get_node("Interactor").marker
-	assert_int(marker.kind).is_equal(WorldLabel.Kind.LABEL)
+	assert_int(marker.kind).is_equal(WorldLabel.Kind.WARNING)
 	assert_bool(marker.see_through).is_false()
 	assert_bool(marker.no_depth_test).is_false()
 

@@ -42,7 +42,7 @@ func _ready() -> void:
 		return
 	marker = WorldMarker.new()
 	marker.name = "InteractMarker"
-	marker.kind = WorldLabel.Kind.LABEL # plain, so it reads apart from the amber task marker
+	marker.kind = WorldLabel.Kind.WARNING # yellow, so it reads apart from the amber task marker
 	marker.top_level = true # placed in world space, wherever we are
 	add_child(marker)
 
