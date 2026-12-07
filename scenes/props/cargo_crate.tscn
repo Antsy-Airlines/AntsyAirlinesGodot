@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/props/cargo_crate.gd" id="1_crate"]
+[ext_resource type="Script" path="res://scripts/props/prop_visual.gd" id="2_visual"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wood"]
 albedo_color = Color(0.62, 0.43, 0.24, 1)
@@ -25,15 +26,19 @@ size = Vector3(0.8, 0.8, 0.8)
 script = ExtResource("1_crate")
 sync_to_physics = false
 
-[node name="Box" type="MeshInstance3D" parent="."]
+[node name="Visual" type="Node3D" parent="."]
+script = ExtResource("2_visual")
+prop_name = "crate"
+
+[node name="Box" type="MeshInstance3D" parent="Visual"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
 mesh = SubResource("BoxMesh_box")
 
-[node name="StrapLow" type="MeshInstance3D" parent="."]
+[node name="StrapLow" type="MeshInstance3D" parent="Visual"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 mesh = SubResource("BoxMesh_strap")
 
-[node name="StrapHigh" type="MeshInstance3D" parent="."]
+[node name="StrapHigh" type="MeshInstance3D" parent="Visual"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
 mesh = SubResource("BoxMesh_strap")
 

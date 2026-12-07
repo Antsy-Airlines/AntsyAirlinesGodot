@@ -141,6 +141,7 @@ func _play_in(payout: int) -> void:
 	for i in _lines.size():
 		_tween.parallel().tween_property(_lines[i], "modulate:a", 1.0, LINE_GAP).set_delay(i * LINE_GAP)
 	_tween.tween_method(_show_payout, 0.0, float(payout), COUNT_TIME).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_tween.tween_callback(Sfx.play_ui.bind(&"results_cash")) # ka-ching once the payout is counted up
 
 
 func _show_payout(value: float) -> void:
@@ -157,5 +158,6 @@ func _show_ready(ready_count: int) -> void:
 
 func _on_back() -> void:
 	## This function readies us up for the lobby (once)
+	Sfx.play_ui(&"ui_click")
 	_back_button.disabled = true
 	_results.ready_up()

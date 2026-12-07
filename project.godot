@@ -21,6 +21,7 @@ HighLevelNetworkHandler="*uid://0x5k7hcmcu2"
 LobbyDirectory="*res://scripts/network/lobby_directory.gd"
 SceneTransition="*res://scenes/transitions/scene_transition.tscn"
 UiStyles="*res://scripts/ui/ui_styles.gd"
+Sfx="*res://scripts/audio/sfx.gd"
 
 [display]
 

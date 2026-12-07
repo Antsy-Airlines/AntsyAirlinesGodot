@@ -462,6 +462,7 @@ func _crash_frame(progress: float) -> void:
 		var fire := _stage_sphere(Color(1.0, 0.43, 0.11, 0.9), 5.5)
 		fire.position = _stage_plane.position + Vector3(0.0, -4.0, 0.0)
 		create_tween().tween_property(fire, "scale", Vector3.ONE * 7.0, 1.5)
+		Sfx.play_ui(&"explosion") # not positional: the camera is far from the fireball
 
 	if progress < 0.42:
 		_set_caption("MAYDAY  |  EMERGENCY DESCENT")

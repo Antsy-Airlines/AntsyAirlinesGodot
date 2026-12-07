@@ -145,6 +145,10 @@ func _start(at_time: float) -> void:
 	_play_fade()
 	phase_changed.emit(phase)
 
+	# the roar of the takeoff, only for a takeoff starting now (not a late joiner catching up)
+	if at_time == 0.0:
+		Sfx.play(&"takeoff", plane.global_position)
+
 
 func _move_my_player() -> void:
 	## This function moves our own player to their spot in the cockpit (only we move our player)
