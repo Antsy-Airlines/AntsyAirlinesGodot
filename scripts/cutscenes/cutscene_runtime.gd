@@ -36,6 +36,8 @@ const SMOKE_END := 0.85 # crash progress after which no more smoke puffs come
 const FIRE_AT := 0.83 # crash progress at which the fireball appears (and the plane hits: the impact sound)
 const TOUCHDOWN_AT := 0.69 # landing progress at which the wheels meet the runway (the impact sound)
 const IMPACT_SLOT := &"plane_impact" # the touchdown / crash sound slot
+const EXPLOSION_SLOT := &"explosion" # the crash's fireball sound slot
+const EXPLOSION_DB := -4.0 # decibels: the explosion sits a little under the impact it plays with
 const CRASH_TRAVEL := 130.0 # metres the crashing plane travels forward (+Z, its nose) over the cinematic, past its run-in
 const CRASH_SINK := 87.0 # metres the crashing plane drops over the cinematic
 const CRASH_FIRST_SINK := 0.3 # share of CRASH_SINK that is a steady drop from the first frame (the rest speeds up)
@@ -74,6 +76,7 @@ var _next_smoke := SMOKE_STEP # crash progress at which the next smoke puff come
 var _fire_spawned := false # true once the crash fireball appeared
 var _touched_down := false # true once the landing reached touchdown (its sound played, or was skipped past)
 var _impact_player: AudioStreamPlayer # the UI player the touchdown / crash sound plays on (null when none)
+var _explosion_player: AudioStreamPlayer # the UI player the crash's explosion plays on (null when none)
 
 
 # Called when the node enters the scene tree for the first time.
@@ -100,7 +103,7 @@ func _exit_tree() -> void:
 	# putting the live plane and the scenery back when the airport goes away mid-cinematic (the director puts back
 	# our player and the HUDs itself)
 	_clear_stage()
-	_stop_impact_sound()
+	_stop_cinematic_sounds(0.0)
 	if is_instance_valid(_my_life) and _my_life.dead_changed.is_connected(_on_my_dead_changed):
 		_my_life.dead_changed.disconnect(_on_my_dead_changed)
 	_my_life = null
@@ -358,6 +361,8 @@ func _on_cinematic_skipped() -> void:
 	if director.skip_mode() != Cutscene.Skip.CREW_VOTE:
 		return
 	director.skip_to_end()
+	# the touchdown / crash sounds fade out with the picture
+	_stop_cinematic_sounds(director.fade_seconds)
 
 
 func end_reason() -> int:
@@ -687,17 +692,17 @@ func _play_impact_sound(progress: float, crash: bool) -> void:
 
 	_impact_player = Sfx.play_ui(IMPACT_SLOT)
 	if crash:
-		Sfx.play_ui(&"explosion")
+		_explosion_player = Sfx.play_ui(EXPLOSION_SLOT, EXPLOSION_DB)
 
 
-func _stop_impact_sound() -> void:
-	## This function stops the long touchdown / crash sound when the airport goes away (back to the waiting room),
-	## unless its shared UI player already moved on to another sound
-	# Guard case for no impact sound, or a player reused for something else
-	if not is_instance_valid(_impact_player) or _impact_player.stream != Sfx.stream_for(IMPACT_SLOT):
-		return
-	_impact_player.stop()
+func _stop_cinematic_sounds(seconds: float) -> void:
+	## This function fades out the long touchdown / crash sound and the explosion (a crew skip, or the airport going
+	## back to the waiting room), unless their shared UI players already moved on to other sounds
+	# seconds: how long the fade takes (0 stops them right away)
+	Sfx.fade_out(_impact_player, IMPACT_SLOT, seconds)
+	Sfx.fade_out(_explosion_player, EXPLOSION_SLOT, seconds)
 	_impact_player = null
+	_explosion_player = null
 
 
 # ---------------- caption ----------------
