@@ -101,7 +101,7 @@ func test_getting_up_says_a_line_and_shows_the_warning() -> void:
 	var p = _passenger(seat_name)
 	assert_bool(p.is_out()).is_true()
 	assert_int(p.state).is_equal(Passenger.State.OUT)
-	assert_bool(EscortScript.UP_LINES.has(p.bubble.text)).is_true()
+	assert_bool(EscortScript.UP_LINES.has(p.line)).is_true()
 	assert_bool(_escort.out.has(seat_name)).is_true()
 
 	await await_millis(UP_TIME)
@@ -335,7 +335,7 @@ func test_reaching_their_row_sits_them_back_down() -> void:
 	await await_millis(1500)
 	assert_bool(_escort.out.has(p.seat.name)).is_false()
 	assert_str(me.carry.item).is_equal("")
-	assert_bool(EscortScript.THANKS_LINES.has(p.bubble.text)).is_true()
+	assert_bool(EscortScript.THANKS_LINES.has(p.line)).is_true()
 	assert_int(_fixed.size()).is_equal(1)
 	assert_array(_fixed[0][0]).contains_exactly([1])
 	assert_float(_fixed[0][1]).is_greater(0.5)
@@ -419,7 +419,7 @@ func test_knock_out_throws_passengers_out_with_a_line() -> void:
 		var p = _passenger(seat_name)
 		assert_bool(p.is_out()).is_true()
 		assert_bool(_escort.out[seat_name].knocked).is_true()
-		assert_bool(EscortScript.KNOCKED_LINES.has(p.bubble.text)).is_true()
+		assert_bool(EscortScript.KNOCKED_LINES.has(p.line)).is_true()
 	assert_int(_escort.active_count()).is_equal(2)
 
 
