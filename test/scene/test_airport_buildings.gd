@@ -115,3 +115,23 @@ func test_the_pier_has_walls() -> void:
 	var hit = _ray(Vector3(x, 4.0, -15.0), Vector3(x, 4.0, -25.0))
 	assert_dict(hit).is_not_empty()
 	assert_float(hit.position.z).is_greater(-17.5)
+
+
+func test_the_plane_lines_up_on_the_runway_centreline_inside_the_threshold() -> void:
+	const Runway := preload("res://scripts/airport/runway.gd")
+	var start = _world.airport.get_node("RunwayStart").global_transform
+	assert_float(start.origin.x).is_equal_approx(Runway.CENTER_X, 0.01)
+	assert_float(start.origin.z).is_less(Runway.SOUTH_END - Runway.THRESHOLD_IN)
+	# the takeoff rolls along the start's +z, which must point down the runway (towards the far end)
+	var roll = start.basis.z
+	assert_float(roll.z).is_less(-0.99)
+	# the whole takeoff roll stays on the paved runway
+	var takeoff = _world.airport.get_node("Takeoff")
+	var liftoff = start * takeoff.path_at(takeoff.roll_time)
+	assert_float(liftoff.origin.z).is_greater(Runway.NORTH_END + Runway.THRESHOLD_IN)
+
+
+func test_the_old_kit_runways_are_gone() -> void:
+	var runways = _world.airport.get_node("Runways")
+	assert_int(runways.get_child_count()).is_equal(1)
+	assert_object(runways.get_node_or_null("Airfield/RunwayPaint")).is_not_null()
