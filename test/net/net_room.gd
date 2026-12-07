@@ -75,7 +75,7 @@ func _run(parts: PackedStringArray) -> bool:
 			_walk_away(_sent)
 		"quick": # quick: a short loading countdown and takeoff, challenges every second, short cinematics
 			_quick()
-		"land": # land: the flight lands now (like the host's F8)
+		"land": # land: the flight lands now (like the debug panel's Land now)
 			_loop().finish_flight(true)
 		"crash": # crash: Integrity drops to 0, which crashes the plane
 			current_scene.get_node("Airport/Integrity").damage(1000.0)
