@@ -43,8 +43,9 @@ nothing.
 | `passenger_seated` | positional | A led passenger sits back down | no file (silent) |
 | `challenge_fixed` | positional | The electrical box is repaired, the door is shut, or the turbulence climb is done | real (`task_completed`) |
 | `integrity_low` | UI | Integrity drops to 25 or below | real (`task_failed`) |
-| `explosion` | UI | The fireball in the crash cinematic (with `plane_impact`, 4 dB quieter; not when a crew skip jumps past it, and fades out on a skip) | real (`explosion_8_bit`) |
-| `plane_impact` | UI | The wheels touch the runway in the landing cinematic, and the plane hits in the crash cinematic (not when a crew skip jumps past it, and fades out on a skip) | real (`landing_or_crash`) |
+| `explosion` | UI | The fireball in the crash cinematic (with `crash_impact`, 4 dB quieter; not when a crew skip jumps past it, and fades out on a skip) | real (`explosion_8_bit`) |
+| `plane_impact` | UI | The wheels touch the runway in the landing cinematic (not when a crew skip jumps past it, and fades out on a skip). 2.27 s: the start of the clip, trimmed to end as the landing fades to black (0.4 s fade-in, 0.15 s fade-out) | real (`landing_or_crash`, trimmed) |
+| `crash_impact` | UI | The plane hits in the crash cinematic (not when a crew skip jumps past it, and fades out on a skip). 1.13 s: the start of the clip, trimmed to end as the crash fades to black (0.25 s fade-in, 0.12 s fade-out) | real (`landing_or_crash`, trimmed) |
 | `applause` | UI | The passengers clap when the results show after a safe landing (not after a crash) | no file (silent) |
 | `flight_success` | UI | Stinger when the results show after a safe landing (with the applause) | real (`flight_success`) |
 | `flight_fail` | UI | Stinger when the results show after a crash | real (`flight_fail`) |

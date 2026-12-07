@@ -125,7 +125,7 @@ func test_every_button_clicks_once_even_after_moving() -> void:
 
 
 func test_the_new_slots_have_files() -> void:
-	for slot in [&"request_failed", &"electrical_repair", &"flight_success", &"flight_fail", &"plane_impact"]:
+	for slot in [&"request_failed", &"electrical_repair", &"flight_success", &"flight_fail", &"plane_impact", &"crash_impact"]:
 		assert_bool(Sfx.has_slot(slot)).override_failure_message("no file for %s" % slot).is_true()
 
 

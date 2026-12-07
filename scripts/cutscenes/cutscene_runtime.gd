@@ -35,7 +35,8 @@ const SMOKE_STEP := 0.07 # crash progress between two smoke puffs
 const SMOKE_END := 0.85 # crash progress after which no more smoke puffs come
 const FIRE_AT := 0.83 # crash progress at which the fireball appears (and the plane hits: the impact sound)
 const TOUCHDOWN_AT := 0.69 # landing progress at which the wheels meet the runway (the impact sound)
-const IMPACT_SLOT := &"plane_impact" # the touchdown / crash sound slot
+const IMPACT_SLOT := &"plane_impact" # the touchdown sound slot (trimmed to end as the landing fades to black)
+const CRASH_IMPACT_SLOT := &"crash_impact" # the crash hit sound slot (trimmed to end as the crash fades to black)
 const EXPLOSION_SLOT := &"explosion" # the crash's fireball sound slot
 const EXPLOSION_DB := -4.0 # decibels: the explosion sits a little under the impact it plays with
 const CRASH_TRAVEL := 130.0 # metres the crashing plane travels forward (+Z, its nose) over the cinematic, past its run-in
@@ -76,6 +77,7 @@ var _next_smoke := SMOKE_STEP # crash progress at which the next smoke puff come
 var _fire_spawned := false # true once the crash fireball appeared
 var _touched_down := false # true once the landing reached touchdown (its sound played, or was skipped past)
 var _impact_player: AudioStreamPlayer # the UI player the touchdown / crash sound plays on (null when none)
+var _impact_slot := IMPACT_SLOT # the slot _impact_player plays (the touchdown or the crash hit)
 var _explosion_player: AudioStreamPlayer # the UI player the crash's explosion plays on (null when none)
 
 
@@ -690,7 +692,8 @@ func _play_impact_sound(progress: float, crash: bool) -> void:
 	if progress >= 1.0:
 		return
 
-	_impact_player = Sfx.play_ui(IMPACT_SLOT)
+	_impact_slot = CRASH_IMPACT_SLOT if crash else IMPACT_SLOT
+	_impact_player = Sfx.play_ui(_impact_slot)
 	if crash:
 		_explosion_player = Sfx.play_ui(EXPLOSION_SLOT, EXPLOSION_DB)
 
@@ -699,7 +702,7 @@ func _stop_cinematic_sounds(seconds: float) -> void:
 	## This function fades out the long touchdown / crash sound and the explosion (a crew skip, or the airport going
 	## back to the waiting room), unless their shared UI players already moved on to other sounds
 	# seconds: how long the fade takes (0 stops them right away)
-	Sfx.fade_out(_impact_player, IMPACT_SLOT, seconds)
+	Sfx.fade_out(_impact_player, _impact_slot, seconds)
 	Sfx.fade_out(_explosion_player, EXPLOSION_SLOT, seconds)
 	_impact_player = null
 	_explosion_player = null
