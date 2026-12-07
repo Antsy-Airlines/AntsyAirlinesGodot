@@ -194,7 +194,8 @@ func _make_fade() -> void:
 	add_child(layer)
 
 	_fade = ColorRect.new()
-	_fade.color = Color(0, 0, 0, 0)
+	_fade.color = Color(Color.BLACK, 0.0)
+	UiStyles.fade(_fade) # dithered steps in the pixel look
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_fade)

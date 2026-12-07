@@ -14,8 +14,6 @@ const CRATE_SIGN_HEIGHT := 3.7 # metres above the first crate the objective sign
 const RAMP_SIGN_HEIGHT := 3.3 # metres above the ramp's reach point the second sign floats
 const SUBTITLE_DROP := 0.75 # metres under a sign its hint line sits
 const LABEL_PIXEL := 0.0065 # metres per font pixel for the signs
-const TITLE_COLOR := Color(1.0, 0.84, 0.43) # gold sign titles
-const HINT_COLOR := Color(0.82, 0.95, 1.0) # pale blue hint lines
 const ZONE_COLOR := Color(0.06, 0.33, 0.60, 0.20) # see-through blue crate zone
 const EDGE_COLOR := Color(0.97, 0.69, 0.14, 0.92) # gold zone edges
 const ROUTE_COLOR := Color(0.12, 0.73, 0.87, 0.78) # cyan route marks
@@ -77,12 +75,12 @@ func _build_signs(crate: Node3D, ramp: Node3D) -> void:
 	# crate: the first crate (the sign goes over it)
 	# ramp: the ramp's outside reach point
 	var crate_sign := crate.global_position + Vector3.UP * CRATE_SIGN_HEIGHT
-	_label("CrateObjective", "01  PICK UP THE CARGO", to_local(crate_sign), 53, TITLE_COLOR)
-	_label("CrateHint", "LIGHT: 1 PLAYER   /   HEAVY: 2 PLAYERS", to_local(crate_sign + Vector3.DOWN * SUBTITLE_DROP), 26, HINT_COLOR)
+	_label("CrateObjective", "01  PICK UP THE CARGO", to_local(crate_sign), 48, WorldLabel.Kind.SIGN)
+	_label("CrateHint", "LIGHT: 1 PLAYER   /   HEAVY: 2 PLAYERS", to_local(crate_sign + Vector3.DOWN * SUBTITLE_DROP), 24, WorldLabel.Kind.LABEL)
 
 	var door_sign := ramp.global_position + Vector3.UP * RAMP_SIGN_HEIGHT
-	_label("RampObjective", "02  LOAD INTO THE AIRCRAFT", to_local(door_sign), 49, TITLE_COLOR)
-	_label("RampHint", "CARRY THE CRATES TO THE REAR RAMP", to_local(door_sign + Vector3.DOWN * SUBTITLE_DROP), 26, HINT_COLOR)
+	_label("RampObjective", "02  LOAD INTO THE AIRCRAFT", to_local(door_sign), 48, WorldLabel.Kind.SIGN)
+	_label("RampHint", "CARRY THE CRATES TO THE REAR RAMP", to_local(door_sign + Vector3.DOWN * SUBTITLE_DROP), 24, WorldLabel.Kind.LABEL)
 
 
 func _build_light(crate: Node3D) -> void:
@@ -130,20 +128,19 @@ func _box(item_name: String, place: Vector3, dimensions: Vector3, mat: Material)
 	add_child(part)
 
 
-func _label(item_name: String, words: String, place: Vector3, size: int, color: Color) -> void:
+func _label(item_name: String, words: String, place: Vector3, size: int, kind: WorldLabel.Kind) -> void:
 	## This function adds a billboard sign
 	# item_name: the node's name
 	# words: what it says
 	# place: where it floats, in this node's space
-	# size: font size
-	# color: text colour
-	var label := Label3D.new()
+	# size: font size (px, a multiple of 8 so the pixel font stays crisp)
+	# kind: the sign's colour (amber titles, off-white lines under them)
+	var label := WorldLabel.new()
+	label.kind = kind
 	label.name = item_name
 	label.text = words
 	label.font_size = size
 	label.pixel_size = LABEL_PIXEL
-	label.modulate = color
-	label.outline_size = 8
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = place
 	add_child(label)

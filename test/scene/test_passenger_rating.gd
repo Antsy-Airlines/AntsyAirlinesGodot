@@ -6,7 +6,7 @@ extends GdUnitTestSuite
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
 const RatingScript := preload("res://scripts/gameplay/passenger_rating.gd") # the rating rules
-const HudScript := preload("res://scripts/ui/rating_hud.gd") # the bar colours
+const HudScript := preload("res://scripts/ui/rating_hud.gd") # the flash colour
 
 # Declaring Default/Const variables
 const AISLE_X := -1.315 # plane space: the middle of the aisle
@@ -121,11 +121,12 @@ func test_bar_shows_from_the_takeoff_on() -> void:
 
 
 func test_bar_goes_green_to_yellow_to_red() -> void:
-	assert_bool(HudScript.bar_color(5.0).is_equal_approx(HudScript.GOOD_COLOR)).is_true()
-	assert_bool(HudScript.bar_color(2.5).is_equal_approx(HudScript.OK_COLOR)).is_true()
-	assert_bool(HudScript.bar_color(0.0).is_equal_approx(HudScript.BAD_COLOR)).is_true()
-	_rating.change(-4.0)
-	assert_bool(_hud._fill.bg_color.is_equal_approx(HudScript.bar_color(1.0))).is_true()
+	var bar: PixelMeter = _hud.get_node("%RatingBar")
+	assert_that(bar.current_color()).is_equal(UiPalette.GOOD)
+	_rating.change(-2.5)
+	assert_that(bar.current_color()).is_equal(UiPalette.WARN)
+	_rating.change(-1.5)
+	assert_that(bar.current_color()).is_equal(UiPalette.BAD)
 
 
 func test_bar_flashes_red_on_a_drop_only() -> void:

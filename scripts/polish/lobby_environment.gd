@@ -37,8 +37,8 @@ func _ready() -> void:
 	_box("MainSign", Vector3(0, 2.40, -8.58), Vector3(12.8, 1.55, 0.14), navy)
 	_box("SignTopAccent", Vector3(0, 3.19, -8.45), Vector3(12.9, 0.09, 0.10), gold)
 	# the airline sign over the windows
-	_label("AirlineName", "ANTSY AIRLINES", Vector3(0, 2.42, -8.35), 76, Color(1.0, 0.84, 0.47))
-	_label("GateStatus", "CREW ASSEMBLY  /  GATE A1", Vector3(0, 1.25, -8.35), 36, Color(0.90, 0.96, 1.0))
+	_label("AirlineName", "ANTSY AIRLINES", Vector3(0, 2.42, -8.35), 72, WorldLabel.Kind.SIGN)
+	_label("GateStatus", "CREW ASSEMBLY  /  GATE A1", Vector3(0, 1.25, -8.35), 32, WorldLabel.Kind.LABEL)
 
 	# windows (opaque sky-coloured panels: cheap, consistent and safe in Forward+), with a bench under each
 	for side in [-1, 1]:
@@ -73,8 +73,8 @@ func _ready() -> void:
 
 	# a runway poster on the back wall
 	_box("RunwayPoster", Vector3(0, 0.45, 8.56), Vector3(9.8, 3.2, 0.09), runway)
-	_label("RunwayPosterTitle", "YOUR FLIGHT BEGINS HERE", Vector3(0, 1.0, 8.36), 45, Color(1.0, 0.87, 0.53))
-	_label("RunwayPosterSub", "LOAD CARGO  -  TAKE OFF  -  FLY TOGETHER", Vector3(0, -0.0, 8.36), 27, Color(0.79, 0.88, 0.98))
+	_label("RunwayPosterTitle", "YOUR FLIGHT BEGINS HERE", Vector3(0, 1.0, 8.36), 40, WorldLabel.Kind.SIGN)
+	_label("RunwayPosterSub", "LOAD CARGO  -  TAKE OFF  -  FLY TOGETHER", Vector3(0, -0.0, 8.36), 24, WorldLabel.Kind.LABEL)
 
 
 func _material(color: Color, glow: bool = false) -> StandardMaterial3D:
@@ -107,20 +107,19 @@ func _box(item_name: String, place: Vector3, dimensions: Vector3, mat: Material)
 	add_child(part)
 
 
-func _label(item_name: String, words: String, place: Vector3, size: int, color: Color) -> void:
+func _label(item_name: String, words: String, place: Vector3, size: int, kind: WorldLabel.Kind) -> void:
 	## This function adds a billboard sign
 	# item_name: the node's name
 	# words: what it says
 	# place: where it floats, in this node's space
-	# size: font size
-	# color: text colour
-	var label := Label3D.new()
+	# size: font size (px, a multiple of 8 so the pixel font stays crisp)
+	# kind: the sign's colour (amber titles, off-white lines under them)
+	var label := WorldLabel.new()
+	label.kind = kind
 	label.name = item_name
 	label.text = words
 	label.position = place
 	label.font_size = size
 	label.pixel_size = LABEL_PIXEL
-	label.modulate = color
-	label.outline_size = 8
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)

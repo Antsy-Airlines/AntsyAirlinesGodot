@@ -15,7 +15,6 @@ const BOX_SIZE := Vector3(0.5, 0.6, 0.18) # width, height, depth (metres)
 const BOX_COLOR := Color(0.45, 0.47, 0.5) # grey metal
 const OK_LIGHT := Color(0.2, 1.0, 0.35) # green while working
 const BROKEN_LIGHT := Color(1.0, 0.15, 0.1) # red while broken
-const WARNING_COLOR := Color(1.0, 0.75, 0.2) # the warning text
 
 @export var toolkit: Toolkit # what it needs to be repaired
 @export var integrity: Integrity # the integrity it drains
@@ -28,7 +27,7 @@ var progress: float = 0.0 # seconds of repair done, on every computer
 var repairer_id: int = 0 # who is repairing it (0 = nobody), on every computer
 var broken_for: float = 0.0
 var _light_mat: StandardMaterial3D # the light on the front, green or red
-var _warning: Label3D # text over the box while it is broken
+var _warning: WorldLabel # text over the box while it is broken
 
 
 # Called when the node enters the scene tree for the first time.
@@ -206,11 +205,10 @@ func _make_box() -> void:
 	light.material_override = _light_mat
 	add_child(light)
 
-	_warning = Label3D.new()
+	_warning = WorldLabel.new()
+	_warning.kind = WorldLabel.Kind.WARNING # yellow
 	_warning.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_warning.no_depth_test = true # seen through the seats
-	_warning.modulate = WARNING_COLOR
-	_warning.outline_size = 12
 	_warning.font_size = 40
 	_warning.fixed_size = true # the same size on screen near or far, so it reads from across the cabin
 	_warning.pixel_size = 0.0008

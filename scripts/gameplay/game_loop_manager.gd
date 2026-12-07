@@ -21,12 +21,11 @@ const GROUP := &"game_loop" # the game loop joins this group so the airport's HU
 const BIND_FRAMES := 120 # frames to wait for the lobby to add the airport after the game starts
 const GUIDES_SCENE := "res://scenes/polish/airport_loading_decor.tscn" # loading guides added to the airport on screens
 const TRANSITION_LAYER := 200 # canvas layer of the full-screen transition (over every HUD)
-const SHADE_COLOR := Color(0.02, 0.03, 0.06, 0.0) # transition shade colour (alpha is animated)
+const SHADE_COLOR := Color(UiPalette.INK, 0.0) # transition shade colour (alpha is animated)
 const SHADE_ALPHA := 0.93 # how dark the shade gets
 const SHADE_IN := 0.7 # seconds to fade the shade in
 const SHADE_OUT := 0.65 # seconds to fade it out
-const MESSAGE_FONT_SIZE := 40 # transition title font size
-const MESSAGE_COLOR := Color(1.0, 0.91, 0.73) # transition text colour
+const MESSAGE_LOOK := &"HeadingLabel" # the transition text's theme look (size and colour)
 
 @export_range(10.0, 900.0, 5.0) var flight_seconds: float = 600.0 # seconds the plane flies before it lands (the director ramps up over the first 8 minutes)
 @export_range(2.0, 60.0, 0.5) var landing_seconds: float = 13.5 # seconds the landing cinematic gets before the results show (it takes about 12 s)
@@ -422,6 +421,7 @@ func _make_transition_screen() -> void:
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shade.color = SHADE_COLOR
+	UiStyles.fade(_shade)
 
 	_message = Label.new()
 	_transition_layer.add_child(_message)
@@ -429,8 +429,7 @@ func _make_transition_screen() -> void:
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_message.add_theme_font_size_override("font_size", MESSAGE_FONT_SIZE)
-	_message.add_theme_color_override("font_color", MESSAGE_COLOR)
+	_message.theme_type_variation = MESSAGE_LOOK
 	_message.text = ""
 
 

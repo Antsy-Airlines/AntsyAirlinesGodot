@@ -7,7 +7,7 @@ extends Control
 
 # Declaring Default/Const variables
 const GAP := 2 # px between segments
-const EMPTY := Color(1, 1, 1, 0.08) # unlit segments
+const EMPTY := Color(UiPalette.TEXT, 0.08) # unlit segments: a faint light over the dark back
 
 @export var max_value: float = 100.0: # the value of a full bar
 	set(new_max):

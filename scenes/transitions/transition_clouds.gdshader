@@ -3,6 +3,8 @@ shader_type canvas_item;
 // Clouds that sweep in from the edges of the screen to fill it, a black screen with clouds drifting down it while
 // covered, and the clouds parting from the middle to reveal the scene again. SceneTransition drives fade.
 
+#include "res://assets/ui/shaders/dither.gdshaderinc"
+
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform float fade = 0.0; // 0 = clear, 1 = covered (black with clouds)
 uniform float speed = 0.08; // screens per second the nearest clouds drift down (the far ones are slower)
@@ -10,6 +12,7 @@ uniform float coverage = 0.52; // higher = fewer clouds while covered
 uniform float softness = 0.4; // how soft the cloud edges are
 uniform float brightness = 0.7; // how white the clouds get while covered
 uniform bool show_clouds = true; // off when SceneTransition has real cloud pictures to show instead
+uniform float dither_levels = 2.0; // hard steps the clouds and the black are drawn in (PSX dithering)
 
 float layer(vec2 uv, float scale, float drift, vec2 offset) {
 	// one parallax layer: a slice of the noise drifting down, swaying a little sideways
@@ -48,5 +51,5 @@ void fragment() {
 	float black = covered * smoothstep(0.15, 0.85, fade);
 	float alpha = cloud_alpha + black * (1.0 - cloud_alpha);
 	vec3 colour = alpha > 0.0 ? vec3(shade) * cloud_alpha / alpha : vec3(0.0);
-	COLOR = vec4(colour, alpha);
+	COLOR = vec4(colour, dither_alpha(alpha, FRAGCOORD.xy, dither_levels));
 }

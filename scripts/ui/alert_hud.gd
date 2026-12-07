@@ -5,10 +5,9 @@ extends CanvasLayer
 ## Every challenge keeps its state on every computer, so each player builds the list on their own.
 
 # Declaring Default/Const variables
-const PANEL_STYLE := preload("res://scenes/ui/hud_panel_style.tres") # like the other HUD panels
-const DANGER_COLOR := Color(1.0, 0.42, 0.36) # crash threats
-const PASSENGER_COLOR := Color(0.98, 0.66, 0.22) # passenger problems, like the HUD amber
-const DETAIL_COLOR := Color(0.78, 0.81, 0.88) # where to go and what to do
+const DANGER_COLOR := UiPalette.BAD # crash threats
+const PASSENGER_COLOR := UiPalette.ACCENT # passenger problems, like the HUD amber
+const DETAIL_COLOR := UiPalette.MUTED # where to go and what to do
 
 @export var takeoff: Takeoff # alerts only show while flying
 @export var door: EmergencyDoor # the emergency door
@@ -111,7 +110,7 @@ func _flying() -> bool:
 func _build() -> void:
 	## This function builds the panel in the top right corner
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", PANEL_STYLE)
+	# PanelContainer's own look is the HUD panel
 	_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_panel.offset_left = -360.0
@@ -135,6 +134,4 @@ func _make_row() -> RichTextLabel:
 	row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.custom_minimum_size = Vector2(320, 0)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_font_size_override("normal_font_size", 15)
-	row.add_theme_font_size_override("bold_font_size", 17)
 	return row
