@@ -6,6 +6,7 @@ const SPEED = 5.0
 const JUMP_VELOCITY = 4.5
 const MIN_STEP_HEIGHT = 0.01 # rises smaller than this are left to move_and_slide
 const STEP_PROBE_DISTANCE = 0.05 # how far past a ledge's edge the surface check looks
+const PUSH_FADE = 6.0 # metres per second the cabin's push fades every second
 
 ## Tallest ledge the player walks up (or down) without jumping or falling. Keep floor_snap_length similar.
 @export var max_step_height: float = 0.35
@@ -22,6 +23,7 @@ var username: String = "" # name from the title screen, set by the spawner befor
 var speed_mul: float = 1.0 # walk speed scale, lowered by the cargo manager while carrying something heavy
 var hands_free := true # false while carrying or holding a crate (set by the cargo manager), which blocks sprinting
 var held_item: String = "" # "food" or "water" from the galley, "" for empty hands (set on every computer by the food service)
+var push := Vector3.ZERO # extra slide from the cabin (a bag sliding into us, a blown-out window), set on our own computer by those hazards; fades by itself
 
 
 @onready var char_mesh = $CharacterMesh
@@ -98,6 +100,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, 0, SPEED)
 		velocity.z = move_toward(velocity.z, 0, SPEED)
+
+	# the cabin shoving us around (a sliding bag, the pull of a blown-out window), on top of walking
+	velocity.x += push.x
+	velocity.z += push.z
+	push = push.move_toward(Vector3.ZERO, PUSH_FADE * delta)
 
 	_try_step_up(delta)
 	move_and_slide()

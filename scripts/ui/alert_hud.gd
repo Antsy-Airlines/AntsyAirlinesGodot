@@ -20,6 +20,7 @@ const FLYING := 3 # GameLoopManager.Phase.FLYING
 @export var landing: Node # the final approach
 @export var route: Node # the route change
 @export var engine: Node # the engine failure
+@export var hazards: Array[Node] = [] # anything else with alert() -> [crash threat?, title, detail] or [] (loose luggage...)
 
 # Declaring tracking variables
 var _panel: PanelContainer # the whole list
@@ -81,12 +82,23 @@ func alerts() -> Array:
 	if turbulence != null and turbulence.active:
 		var doing = "climbing %d%%" % turbulence.percent() if turbulence.pilot_id != 0 else "climb at the cockpit control"
 		lines.append(_line(DANGER_COLOR, "TURBULENCE", "Cockpit: " + doing))
+	# the other hazards: crash threats join the red ones here, passenger problems go with the amber ones below
+	var amber = []
+	for hazard in hazards:
+		var a = hazard.alert() if hazard != null else []
+		if a.is_empty():
+			continue
+		if a[0]:
+			lines.append(_line(DANGER_COLOR, a[1], a[2]))
+		else:
+			amber.append(_line(PASSENGER_COLOR, a[1], a[2]))
 	if food != null and not food.requests.is_empty():
 		lines.append(_requests_line())
 	if escort != null and not escort.out.is_empty():
 		var count = escort.out.size()
 		var who = "1 passenger" if count == 1 else "%d passengers" % count
 		lines.append(_line(PASSENGER_COLOR, "OUT OF SEAT", "%s: hold left click to lead them back" % who))
+	lines.append_array(amber)
 	return lines
 
 
