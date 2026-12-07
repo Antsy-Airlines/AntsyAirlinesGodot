@@ -1,19 +1,11 @@
 extends GdUnitTestSuite
 ## Integrity in the real airport without a network: starting at 100, taking damage in whole points (rounded up,
-## so 0 only at a real 0), crashing at 0 and telling the game loop, and the bar that shows it from the takeoff on,
+## so 0 only at a real 0), crashing at 0 and firing `crashed` once (the game loop listens; see test_flight_ending.gd), and the bar that shows it from the takeoff on,
 ## changes colour, flashes red on damage and says when the plane crashed.
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
 const HudScript := preload("res://scripts/ui/integrity_hud.gd") # the bar colours
-
-
-class FakeGameLoop extends Node:
-	## Stands in for the game loop next to the airport: remembers how the flight finished
-	var finished: Variant = null # null until finish_flight() is called, then true or false
-
-	func finish_flight(success: bool) -> void:
-		finished = success
 
 
 # Declaring tracking variables
@@ -60,9 +52,7 @@ func test_nothing_or_negative_damage_does_nothing() -> void:
 	assert_float(_integrity.integrity).is_equal(100.0)
 
 
-func test_crashes_at_zero_and_tells_the_game_loop() -> void:
-	var loop = FakeGameLoop.new()
-	_world.root.add_child(loop)
+func test_crashes_at_zero_and_fires_crashed_once() -> void:
 	var signals = []
 	_integrity.crashed.connect(func(): signals.append(true))
 
@@ -74,7 +64,6 @@ func test_crashes_at_zero_and_tells_the_game_loop() -> void:
 	assert_float(_integrity.integrity).is_equal(0.0)
 	assert_bool(_integrity.has_crashed).is_true()
 	assert_int(signals.size()).is_equal(1)
-	assert_bool(loop.finished).is_false()
 	assert_str(_hud.get_node("%IntegrityLabel").text).is_equal("The plane crashed!")
 
 

@@ -1,18 +1,10 @@
 extends GdUnitTestSuite
 ## A whole round in the real airport without a network, sped up: the loading countdown runs out and starts the
-## takeoff by itself, the plane flies, the director starts challenges, and once Integrity hits 0 the plane crashes,
-## the game loop hears about it, and no more challenges come.
+## takeoff by itself, the plane flies, the director starts challenges, and once Integrity hits 0 the plane crashes
+## and no more challenges come. (The game loop ending the flight on a crash is in test_flight_ending.gd.)
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
-
-
-class FakeGameLoop extends Node:
-	## Stands in for the game loop next to the airport: remembers how the flight finished
-	var finished: Variant = null # null until finish_flight() is called, then true or false
-
-	func finish_flight(success: bool) -> void:
-		finished = success
 
 
 # Declaring tracking variables
@@ -37,8 +29,6 @@ func test_a_whole_round_from_loading_to_crash() -> void:
 	var director = airport.get_node("ChallengeDirector")
 	var integrity = airport.get_node("Integrity")
 	var plane = airport.get_node("Plane")
-	var loop = FakeGameLoop.new()
-	_world.root.add_child(loop)
 
 	# a short takeoff, and the first challenge right after it
 	takeoff.roll_time = 0.3
@@ -59,10 +49,9 @@ func test_a_whole_round_from_loading_to_crash() -> void:
 	assert_int(director.active_count()).is_greater_equal(1)
 	assert_int(_world.cargo().loaded_value()).is_equal(100) # the loaded crate came along
 
-	# crashing: the game loop hears it and no more challenges start
+	# crashing: no more challenges start
 	integrity.damage(1000.0)
 	assert_bool(integrity.has_crashed).is_true()
-	assert_bool(loop.finished).is_false()
 	var going = director.active_count()
 	director._next_in = 0.0
 	await await_millis(200)

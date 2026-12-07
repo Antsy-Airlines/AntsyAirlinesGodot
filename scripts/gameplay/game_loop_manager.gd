@@ -3,7 +3,7 @@ class_name GameLoopManager
 ## The round from start to finish, and the one place that decides when the flight ends.
 ## LOADING -> TAKEOFF -> FLYING, then the flight ends one of two ways:
 ##   landed: the plane has flown flight_seconds (or the host pressed F8 in a debug run)
-##   crashed: Integrity hit 0 (Integrity calls finish_flight(false)), or F9 in a debug run
+##   crashed: Integrity hit 0 (this listens for its `crashed` signal), or F9 in a debug run
 ## The moment it ends the server freezes the payout (FlightResults.end_flight), stops new challenges and stops
 ## Integrity draining. Everyone sees the landing or crash cinematic (LANDING / GAME_OVER), then the results
 ## screen (RESULTS). Back to Lobby on that screen sends the crew to the waiting room, and this goes back to LOBBY
@@ -13,6 +13,8 @@ signal phase_changed(phase: int, round_number: int)
 signal loading_complete(loaded: int, total: int)
 
 enum Phase { LOBBY, LOADING, TAKEOFF, FLYING, LANDING, GAME_OVER, RESULTS }
+
+const GROUP := &"game_loop" # the game loop joins this group so the airport's HUDs can find it (it lives in another scene)
 
 # How long the aircraft flies before it lands (the challenge director ramps up over the first 8 minutes).
 @export_range(10.0, 900.0, 5.0) var flight_seconds: float = 600.0
@@ -25,10 +27,12 @@ var round_number: int = 0
 var all_cargo_loaded: bool = false
 
 var _airport: Node3D
-var _takeoff: Node
-var _cargo: Node
-var _flight_loop: Node3D
-var _results: Node
+var _takeoff: Takeoff
+var _cargo: CargoManager
+var _flight_loop: FlightLoop
+var _results: FlightResults
+var _integrity: Integrity # the airport's integrity: its crash ends the flight
+var _director: ChallengeDirector # the airport's challenge director: stopped when the flight ends
 var _binding := false
 var _end_remaining := -1.0
 var _transition_layer: CanvasLayer
@@ -40,6 +44,10 @@ var _physics_was_on := true
 var _camera_input_was_on := true
 var _interactor_process_was_on := true
 var _interactor_input_was_on := true
+
+
+func _enter_tree() -> void:
+	add_to_group(GROUP)
 
 
 func _ready() -> void:
@@ -68,10 +76,12 @@ func _bind_airport() -> void:
 		if found == null:
 			continue
 		_airport = found
-		_takeoff = _airport.get_node_or_null("Takeoff")
-		_cargo = _airport.get_node_or_null("Cargo")
-		_flight_loop = _airport.get_node_or_null("FlightLoop") as Node3D
-		_results = _airport.get_node_or_null("FlightResults")
+		_takeoff = _airport.get_node_or_null("Takeoff") as Takeoff
+		_cargo = _airport.get_node_or_null("Cargo") as CargoManager
+		_flight_loop = _airport.get_node_or_null("FlightLoop") as FlightLoop
+		_results = _airport.get_node_or_null("FlightResults") as FlightResults
+		_integrity = _airport.get_node_or_null("Integrity") as Integrity
+		_director = _airport.get_node_or_null("ChallengeDirector") as ChallengeDirector
 		if _takeoff == null or _cargo == null or _flight_loop == null or _results == null:
 			push_error("Game loop: airport is missing Takeoff, Cargo, FlightLoop or FlightResults")
 			_binding = false
@@ -85,10 +95,12 @@ func _bind_airport() -> void:
 				guides.name = "LoadingGuides"
 				_airport.add_child(guides)
 
-		if not _takeoff.is_connected("phase_changed", _on_takeoff_phase_changed):
-			_takeoff.connect("phase_changed", _on_takeoff_phase_changed)
-		if not _cargo.is_connected("cargo_changed", _on_cargo_changed):
-			_cargo.connect("cargo_changed", _on_cargo_changed)
+		if not _takeoff.phase_changed.is_connected(_on_takeoff_phase_changed):
+			_takeoff.phase_changed.connect(_on_takeoff_phase_changed)
+		if not _cargo.cargo_changed.is_connected(_on_cargo_changed):
+			_cargo.cargo_changed.connect(_on_cargo_changed)
+		if _integrity != null and not _integrity.crashed.is_connected(_on_integrity_crashed):
+			_integrity.crashed.connect(_on_integrity_crashed)
 		_on_cargo_changed(int(_cargo.call("_loaded_count")), _cargo.get_node("Crates").get_child_count())
 		_binding = false
 
@@ -102,7 +114,7 @@ func _bind_airport() -> void:
 			_request_state.rpc_id(1)
 
 		# Takeoff can already be in progress if this is a late-joining client.
-		_on_takeoff_phase_changed(int(_takeoff.get("phase")))
+		_on_takeoff_phase_changed(_takeoff.phase)
 		return
 
 	_binding = false
@@ -132,7 +144,7 @@ func _process(delta: float) -> void:
 
 	if phase == Phase.FLYING and is_instance_valid(_flight_loop):
 		# Use the team's flight clock, including its late-join synchronization.
-		if float(_flight_loop.get("time_flying")) >= flight_seconds:
+		if _flight_loop.time_flying >= flight_seconds:
 			finish_flight(true)
 	elif phase == Phase.LANDING or phase == Phase.GAME_OVER:
 		_end_remaining -= delta
@@ -141,21 +153,23 @@ func _process(delta: float) -> void:
 			_show_results()
 
 
+func _on_integrity_crashed() -> void:
+	## This function ends the flight as a crash when Integrity hits 0 (it fires on every computer; only the server acts)
+	finish_flight(false)
+
+
 func finish_flight(success: bool) -> void:
 	## This function ends the flight, once: landed (success) or crashed (server only)
-	# Integrity calls this with false when it hits 0; a real landing system can call it with true.
+	# _on_integrity_crashed calls this with false; _process calls it with true once flight_seconds is up.
 	if not multiplayer.is_server() or phase != Phase.FLYING:
 		return
 	# freezing the payout now, so nothing during the cinematic changes it, and calming the plane down
 	if is_instance_valid(_results):
-		_results.call("end_flight", success)
-	if is_instance_valid(_airport):
-		var director := _airport.get_node_or_null("ChallengeDirector")
-		if director != null and director.has_method("stop"):
-			director.call("stop")
-		var integrity := _airport.get_node_or_null("Integrity")
-		if integrity != null and integrity.has_method("hold"):
-			integrity.call("hold")
+		_results.end_flight(success)
+	if is_instance_valid(_director):
+		_director.stop()
+	if is_instance_valid(_integrity):
+		_integrity.hold()
 	if success:
 		_begin_landing.rpc()
 	else:
@@ -203,7 +217,7 @@ func _crash_cinematic_active() -> bool:
 func _show_results() -> void:
 	## This function shows the frozen results once the cinematic is over (server only)
 	if is_instance_valid(_results):
-		_results.call("show_results")
+		_results.show_results()
 		_enter_results.rpc()
 	else:
 		# no results to show: straight back to the waiting room
@@ -226,6 +240,8 @@ func _on_game_ended() -> void:
 	_cargo = null
 	_flight_loop = null
 	_results = null
+	_integrity = null
+	_director = null
 	_binding = false
 	_end_remaining = -1.0
 	all_cargo_loaded = false

@@ -27,7 +27,7 @@ func _ready() -> void:
 	director.cutscene_started.connect(_hide_gameplay_ui)
 	director.cutscene_finished.connect(_restore_gameplay_ui)
 	_style_cinematic_caption()
-	var game_loop := get_parent().get_parent().get_node_or_null("GameLoop") as GameLoopManager
+	var game_loop := get_tree().get_first_node_in_group(GameLoopManager.GROUP) as GameLoopManager
 	if game_loop != null:
 		game_loop.phase_changed.connect(_on_game_loop_phase)
 	_wait_for_player_and_intro.call_deferred()
