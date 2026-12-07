@@ -44,10 +44,11 @@ jobs:
       - name: Import project
         run: $GODOT --headless --path . --import
 
-      # --remote-debug to port 0 stops Godot from waiting at a debug prompt if a script breaks
+      # no -d: headless Godot with a debugger stops at a debug prompt when a script breaks and the job hangs
       # -c keeps going after a failure, so one run shows every broken test
+      # gdUnit exits 101 when a test leaves orphan nodes, which fails this step even with every test passing
       - name: Run tests
-        run: $GODOT --headless --path . -s -d --remote-debug tcp://127.0.0.1:0 res://addons/gdUnit4/bin/GdUnitCmdTool.gd --ignoreHeadlessMode -c -a res://test
+        run: $GODOT --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd --ignoreHeadlessMode -c -a res://test
 
       # the gdUnit report, plus the logs of every server and bot from the network tests
       - name: Upload test report
