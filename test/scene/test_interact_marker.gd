@@ -122,3 +122,22 @@ func test_a_world_marker_puts_its_text_over_the_arrow() -> void:
 	assert_bool(marker.global_position.is_equal_approx(Vector3(1, 2, 3))).is_true()
 	marker.hide_marker()
 	assert_bool(marker.visible).is_false()
+
+
+func test_a_world_marker_bobs_over_its_spot_without_moving_the_spot() -> void:
+	# the bob is a sine between the spot and BOB_HEIGHT above it
+	for i in 40:
+		var up := WorldMarker.bob_offset(i * 0.05)
+		assert_float(up).is_between(0.0, WorldMarker.BOB_HEIGHT)
+	assert_float(WorldMarker.bob_offset(0.0)).is_equal_approx(WorldMarker.BOB_HEIGHT * 0.5, 0.001)
+
+	var marker := WorldMarker.new()
+	_world.airport.add_child(marker)
+	marker.point_at(Vector3(1, 2, 3))
+	var seen := {}
+	for i in 6:
+		await await_millis(70)
+		seen[snappedf(marker.offset.y, 0.5)] = true
+	assert_int(seen.size()).is_greater(1) # it moved
+	assert_bool(marker.global_position.is_equal_approx(Vector3(1, 2, 3))).is_true() # the spot did not
+	marker.queue_free()

@@ -12,8 +12,11 @@ const GROUP := &"world_marker" # every marker, so markers can find each other
 const ARROW := "v" # the pointer under the text
 const SIZE := 48 # px: the font size (a multiple of 8 for the pixel font)
 const SCREEN_PIXEL := 0.0011 # world size of one font pixel at fixed size, so the marker reads the same everywhere
+const BOB_HEIGHT := 12.0 # font px: how far the marker bobs up from its spot (never below it)
+const BOB_RATE := 1.2 # bobs per second
 
 @export var see_through: bool = false: set = set_see_through # true: drawn over walls and everything else
+@export var bob: bool = true # true: the marker bobs up and down over its spot
 
 
 # Called when the marker is made, before the scene's values are applied.
@@ -29,6 +32,20 @@ func _init() -> void:
 # Called when the node enters the scene tree.
 func _enter_tree() -> void:
 	add_to_group(GROUP)
+
+
+# Called every frame: bobs the text on screen. The node itself stays on its spot, so another_near still compares spots.
+func _process(_delta: float) -> void:
+	# Guard case for a hidden or still marker
+	if not visible or not bob:
+		return
+	offset.y = bob_offset(Time.get_ticks_msec() / 1000.0)
+
+
+static func bob_offset(time: float) -> float:
+	## This function gives how far up the marker is at a moment, in font pixels: a sine between 0 and BOB_HEIGHT
+	# time: seconds
+	return BOB_HEIGHT * 0.5 * (1.0 + sin(time * TAU * BOB_RATE))
 
 
 func set_see_through(on: bool) -> void:
