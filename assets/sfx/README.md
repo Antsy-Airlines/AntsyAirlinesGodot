@@ -52,7 +52,7 @@ nothing.
 | `ready_up` | UI | A player presses Back to Lobby on the results screen | temporary lever copy |
 | `ui_click` | UI | Any UI button press (title screen, lobby menu, results, debug panel); hooked up once in `Sfx`, a button with the meta `no_click` stays quiet | real (`ui_interact`) |
 | `skip_vote` | UI | We vote to skip the landing or crash cinematic (Space) | temporary lever copy |
-| `passenger_blip` | 3D (per passenger) | One letter of a passenger's typed speech; replaces the generated blip, pitched per passenger | temporary lever copy |
+| `passenger_blip` | 3D (per passenger) | One letter of a passenger's typed speech; replaces the generated blip, pitched per passenger | no file: uses the blip generated in code (add a file here to replace it) |
 | `death` | positional | A player dies in flight (fell out, or touched a spinning propeller) | temporary lever copy |
 
 Status: "temporary lever copy" slots still hold a copy of `assets/plane/Sounds/mechanical_lever.mp3` so you can hear
