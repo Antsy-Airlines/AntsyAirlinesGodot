@@ -71,3 +71,47 @@ func test_rebuilding_does_not_pile_up_copies() -> void:
 	var before_count = _terminal().get_child_count()
 	_terminal().rebuild()
 	assert_int(_terminal().get_child_count()).is_equal(before_count)
+
+
+func _walk_route() -> Array:
+	## This function gives points every half metre along the walk from the hall, through the pier, to the plane door
+	const Bridge := preload("res://scripts/airport/jet_bridge.gd")
+	var points = []
+	var x = Bridge.PIER_START - 2.0
+	while x < Bridge.ROTUNDA.x:
+		points.append(Vector3(x, 0, Bridge.PIER_Z))
+		x += 0.5
+	var z = Bridge.PIER_Z
+	while z > Bridge.DOOR_FACE_Z + 0.4:
+		points.append(Vector3(Bridge.ROTUNDA.x, 0, z))
+		z -= 0.5
+	return points
+
+
+func test_the_pier_and_bridge_can_be_walked_to_the_plane_door() -> void:
+	var body = CapsuleShape3D.new()
+	body.radius = 0.3
+	body.height = 1.9
+	var last_y = Terminal.FLOOR_Y
+	for p in _walk_route():
+		var hit = _ray(p + Vector3.UP * 6.0, p + Vector3.DOWN)
+		assert_dict(hit).override_failure_message("no floor at %s" % p).is_not_empty()
+		var y = hit.position.y
+		assert_float(absf(y - last_y)).override_failure_message("step of %.2f at %s" % [y - last_y, p]).is_less(0.2)
+		last_y = y
+		# room for a player standing there
+		var query = PhysicsShapeQueryParameters3D.new()
+		query.shape = body
+		query.transform = Transform3D(Basis(), Vector3(p.x, y + 1.05, p.z))
+		var in_the_way = _world.airport.get_world_3d().direct_space_state.intersect_shape(query)
+		assert_array(in_the_way.map(func(h): return str(h.collider.name))).override_failure_message("blocked at %s" % p).is_empty()
+	# and it ends at the door sill height
+	assert_float(last_y).is_equal_approx(2.82, 0.05)
+
+
+func test_the_pier_has_walls() -> void:
+	# across the pier where it is high up: glass on both sides
+	var x = -45.0
+	var hit = _ray(Vector3(x, 4.0, -15.0), Vector3(x, 4.0, -25.0))
+	assert_dict(hit).is_not_empty()
+	assert_float(hit.position.z).is_greater(-17.5)

@@ -2,12 +2,12 @@
 
 [ext_resource type="Script" uid="uid://dotsctmaskpj5" path="res://scripts/levels/airport.gd" id="1_airport"]
 [ext_resource type="Script" path="res://scripts/airport/terminal_building.gd" id="70_terminal"]
+[ext_resource type="Script" path="res://scripts/airport/jet_bridge.gd" id="71_jet_bridge"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/ad_stand.scn" id="3_ad_stand"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/airplane_1.scn" id="4_airplane_1"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/airplane_2.scn" id="5_airplane_2"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/airplane_3.scn" id="6_airplane_3"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/airplane_4.scn" id="7_airplane_4"]
-[ext_resource type="PackedScene" path="res://assets/airport/pieces/airplane_stairs.scn" id="8_airplane_stairs"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/backpack.scn" id="9_backpack"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/baggage_container.scn" id="10_baggage_container"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/baggage_truck_1.scn" id="11_baggage_truck_1"]
@@ -21,7 +21,6 @@
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/departure_sign.scn" id="20_departure_sign"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/fire_truck.scn" id="21_fire_truck"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/hangar.scn" id="22_hangar"]
-[ext_resource type="PackedScene" path="res://assets/airport/pieces/jet_bridge.scn" id="23_jet_bridge"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/luggage_trolley.scn" id="24_luggage_trolley"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/passenger_bus.scn" id="25_passenger_bus"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/plant.scn" id="26_plant"]
@@ -155,6 +154,7 @@ shape = SubResource("BoxShape3D_ground")
 
 [node name="Terminal" type="Node3D" parent="Buildings" unique_id=1166478001]
 script = ExtResource("70_terminal")
+with_pier_opening = true
 
 [node name="Hangar" parent="Buildings" unique_id=490979141 instance=ExtResource("22_hangar")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -94.6, 0, 127.63)
@@ -169,6 +169,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 130, 0.03, 134.6)
 
 [node name="Planes" type="Node3D" parent="." unique_id=1123557774]
 
+[node name="JetBridge" type="Node3D" parent="Planes" unique_id=1166478002]
+script = ExtResource("71_jet_bridge")
+
 [node name="Airplane1" parent="Planes" unique_id=1693033765 instance=ExtResource("4_airplane_1")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -21.2, 0, 136.78)
 
@@ -180,12 +183,6 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -36.64541, 0, -147.62456)
 
 [node name="Airplane4" parent="Planes" unique_id=468633172 instance=ExtResource("7_airplane_4")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -41.8, 0, -89.81842)
-
-[node name="JetBridge" parent="Planes" unique_id=661024827 instance=ExtResource("23_jet_bridge")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49.6, 0, 30.1)
-
-[node name="AirplaneStairs" parent="Planes" unique_id=224383633 instance=ExtResource("8_airplane_stairs")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 0, -86)
 
 [node name="Vehicles" type="Node3D" parent="." unique_id=906175098]
 
