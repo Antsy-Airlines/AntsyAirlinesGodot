@@ -123,6 +123,8 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_at_row()
 		"leave": # leave the lobby on purpose
 			_net.leave_lobby()
+		"skip": # press Space to vote to skip the cinematic
+			_press_interact("skip_cutscene")
 		"ready": # press Back to Lobby on the results screen
 			var results = current_scene.get_node_or_null("Airport/FlightResults")
 			if results != null:
@@ -201,8 +203,8 @@ func _stand_at_toolkit() -> void:
 
 
 func _press_interact(action: String = "interact") -> void:
-	## This function presses and lets go of E (or Q), through the normal input path
-	# action: "interact" for E, "pick_up" for Q
+	## This function presses and lets go of E (or Q, or Space), through the normal input path
+	# action: "interact" for E, "pick_up" for Q, "skip_cutscene" for Space
 	for down in [true, false]:
 		var ev = InputEventAction.new()
 		ev.action = action
@@ -286,6 +288,9 @@ func _state() -> Dictionary:
 	s["round"] = loop.round_number if loop != null else 0
 	var flight = current_scene.get_node_or_null("Airport/FlightResults") if current_scene != null else null
 	s["results"] = flight.results if flight != null else {}
+	var vote = loop.get_node_or_null("SkipVote") if loop != null else null
+	s["skip_votes"] = [vote.votes, vote.total] if vote != null else [0, 0]
+	s["skipped"] = vote.is_skipped if vote != null else false
 
 	# every player we can see: name and where they stand
 	if current_scene != null:

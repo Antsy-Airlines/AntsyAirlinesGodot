@@ -40,6 +40,7 @@ nothing.
 | `results_cash` | UI | The results screen finishes counting up the payout ("ka-ching") |
 | `ready_up` | UI | A player presses Back to Lobby on the results screen |
 | `ui_click` | UI | Title screen, lobby menu and results buttons |
+| `skip_vote` | UI | We vote to skip the landing or crash cinematic (Space) |
 | `passenger_blip` | 3D (per passenger) | One letter of a passenger's typed speech; replaces the generated blip, pitched per passenger |
 | `death` | positional | Reserved: a player dies (not built yet, nothing plays it) |
 

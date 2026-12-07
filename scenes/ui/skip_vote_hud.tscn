@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/skip_vote_hud.gd" id="1_skip_vote_hud"]
+
+[node name="SkipVoteHud" type="CanvasLayer"]
+layer = 210
+script = ExtResource("1_skip_vote_hud")
+
+[node name="SkipPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -160.0
+offset_top = 16.0
+offset_right = 160.0
+offset_bottom = 52.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="SkipLabel" type="Label" parent="SkipPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+text = "Press SPACE to skip  0/1"
+horizontal_alignment = 1
