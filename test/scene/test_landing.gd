@@ -135,8 +135,9 @@ func test_the_runway_comes_closer_and_lower_as_time_runs_out() -> void:
 
 
 func test_the_gear_lever_lowers_the_gear_during_the_approach() -> void:
-	var me = _world.add_player(1, _plane.to_global(AT_LEVER))
+	var me = _seat("PilotL", 1)
 	_start_calm()
+	assert_bool(_lever.can_interact(me)).is_true()
 	assert_str(_lever.get_prompt(me)).is_equal("Press E to lower the landing gear")
 	assert_float(_lever.pick_bonus()).is_greater(0.0)
 	_lever.interact(1)
