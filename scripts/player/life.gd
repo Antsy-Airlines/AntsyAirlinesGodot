@@ -8,7 +8,7 @@ extends Node
 ## (_request_die). The server decides: during the flight the player dies for everyone (_set_dead); in any other
 ## phase dying makes no sense, so the server tells the player's computer to put them back where the phase expects
 ## them instead (_set_respawn: the lobby's waiting room, the airport spawn while loading, the cockpit once the
-## plane has left). When the last living player dies in flight, the server crashes the plane (finish_flight(false)).
+## plane has left). When the last living player dies in flight, the server crashes the plane (finish_flight with CREW_DEAD).
 ## Like Carry, the server owns this node (authority 1) and late joiners ask for the dead state with _request_state.
 ## Every computer brings everyone back to life when the airport unloads at the end of a round (reset).
 
@@ -189,7 +189,7 @@ func _crash_if_everyone_dead(leaving: Node = null) -> void:
 	if loop == null:
 		return
 	print("[life] everyone is dead: the plane goes down")
-	loop.finish_flight(false)
+	loop.finish_flight(loop.EndReason.CREW_DEAD)
 
 
 func _any_propeller_spinning() -> bool:

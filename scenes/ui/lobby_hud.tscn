@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/ui/lobby_hud.gd" id="1_hud"]
 
-[node name="LobbyHud" type="CanvasLayer"]
+[node name="LobbyHud" type="CanvasLayer" groups=["cutscene_hidden"]]
 script = ExtResource("1_hud")
 
 [node name="CodePanel" type="PanelContainer" parent="."]

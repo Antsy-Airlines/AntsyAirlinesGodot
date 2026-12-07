@@ -1,17 +1,19 @@
 class_name CinematicSkipVote
 extends Node
-## Cinematic skip vote: while the landing or crash cinematic plays (the game loop's LANDING / GAME_OVER), a player
-## can press skip_cutscene to vote to skip it. The server counts one vote per player per cinematic, and only when
-## every connected player has voted does it tell everyone to skip: each screen jumps its cinematic to the last frame
-## and lets it end the normal way, and the server's game loop shows the results right after.
-## Players leaving mid-vote lower the total (the rest may then all have voted). Votes reset with every cinematic.
+## Cinematic skip vote: while the takeoff, landing or crash cinematic plays (the game loop's TAKEOFF / LANDING /
+## GAME_OVER), a player can press skip_cutscene to vote to skip it. The server counts one vote per player per
+## cinematic, and only when every connected player has voted does it tell everyone to skip: each screen jumps its
+## cinematic to the last frame and lets it end the normal way. After the landing or crash the server's game loop shows the results right after;
+## after the takeoff the server's game loop skips the takeoff itself, so the round goes straight to FLYING.
+## Players leaving mid-vote lower the total (the rest may then all have voted). Votes reset with every cinematic
+## (every game loop phase change closes the vote, and a skippable phase opens a fresh one).
 ## The game loop adds this as its child "SkipVote" on every computer (the RPCs need the same path everywhere).
 
 signal votes_changed(count: int, total: int) # everyone: the server counted a vote, or the crew changed
 signal skipped # everyone: the whole crew voted, so the cinematic jumps to its end
 
 # Declaring Default/Const variables
-const ACTION := &"skip_cutscene" # the input action that votes (Space)
+const ACTION := Cutscene.SKIP_ACTION # the input action that votes (Space)
 const VOTE_DELAY := 0.5 # seconds after a cinematic starts before our key counts (a jump pressed as the flight ends isn't a vote)
 const HUD_SCENE := "res://scenes/ui/skip_vote_hud.tscn" # the "Press SPACE to skip  n/N" prompt
 
@@ -88,12 +90,7 @@ func request_state() -> void:
 
 static func key_name() -> String:
 	## This function gives the name of the skip key, like "SPACE", for the prompt
-	for event in InputMap.action_get_events(ACTION):
-		var key := event as InputEventKey
-		if key != null:
-			var code := key.keycode if key.keycode != KEY_NONE else key.physical_keycode
-			return OS.get_keycode_string(code).to_upper()
-	return "SPACE"
+	return Cutscene.skip_key_name()
 
 
 func register_vote(id: int) -> void:
@@ -129,15 +126,21 @@ func crew_ids() -> Array[int]:
 
 # ---------------- opening and closing the vote ----------------
 
+static func is_skippable_phase(game_phase: int) -> bool:
+	## This function says if the game loop phase plays a cinematic the crew can vote to skip
+	# game_phase: the game loop's Phase
+	return game_phase in [GameLoopManager.Phase.TAKEOFF, GameLoopManager.Phase.LANDING, GameLoopManager.Phase.GAME_OVER]
+
+
 func _on_game_loop_phase(next_phase: int, _round_number: int) -> void:
-	## This function opens the vote when the landing or crash cinematic starts, and closes it after
+	## This function closes the vote when the game loop moves on, and opens a fresh one when the takeoff, landing or
+	## crash cinematic starts (so takeoff votes never carry over to the landing or crash)
 	# next_phase: the game loop's new Phase
 	# _round_number: which round (unused)
-	var skippable := next_phase == GameLoopManager.Phase.LANDING or next_phase == GameLoopManager.Phase.GAME_OVER
-	if skippable and not open:
-		_open_vote()
-	elif not skippable and open:
+	if open:
 		_close_vote()
+	if is_skippable_phase(next_phase):
+		_open_vote()
 
 
 func _open_vote() -> void:
@@ -275,7 +278,8 @@ func _request_state() -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _apply_state(count: int, crew_size: int, was_skipped: bool) -> void:
-	## This function runs on a late joiner with the votes so far (no cinematic plays for them, so nothing jumps)
+	## This function runs on a late joiner with the votes so far (nothing jumps: a late joiner sees the dark transition
+	## instead of the landing or crash, and the rest of the takeoff camera)
 	# count: votes so far
 	# crew_size: players who must vote
 	# was_skipped: true if the crew already skipped this cinematic

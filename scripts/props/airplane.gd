@@ -5,6 +5,7 @@ extends Node3D
 ## (Not named Plane: Godot already has a built-in Plane type.)
 
 # Declaring Default/Const variables
+const WHEEL_DROP := 3.4 # metres from the plane's origin down to the bottom of its wheels (where the ground goes)
 @export var landing_gear: LandingGear # the wheels that retract into the fuselage
 @export var propellers: Propellers # both propellers
 @export var doors_root: Node3D # parent of every PlaneDoor (side doors and the cargo ramp)

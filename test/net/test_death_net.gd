@@ -7,7 +7,7 @@ extends "res://test/helpers/net_suite.gd"
 const LOADING := 1 # GameLoopManager.Phase
 const FLYING := 3
 const FALL := "tp 0 -60 0 0" # far below Life's kill_height
-const TAKEOFF_WAIT := 45.0 # seconds for the takeoff (only the room's is sped up; the bots play the full 28 s one)
+const TAKEOFF_WAIT := 45.0 # seconds for the takeoff (only the room's is sped up; the bots play the full ~19 s one)
 
 # Declaring tracking variables
 var _a_id: int = 0 # peer id of bot a

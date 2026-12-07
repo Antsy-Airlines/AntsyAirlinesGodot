@@ -79,7 +79,7 @@ func _run(parts: PackedStringArray) -> bool:
 			_loop().landing_seconds = 30.0
 			_loop().game_over_seconds = 30.0
 		"land": # land: the flight lands now (like the debug panel's Land now)
-			_loop().finish_flight(true)
+			_loop().finish_flight(_loop().EndReason.LANDED)
 		"crash": # crash: Integrity drops to 0, which crashes the plane
 			current_scene.get_node("Airport/Integrity").damage(1000.0)
 		"quit":
