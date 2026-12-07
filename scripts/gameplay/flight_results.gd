@@ -164,8 +164,12 @@ func _show_results(result: Dictionary) -> void:
 	results = result
 	ready_ids = []
 	time_left = READY_TIME
+	# stingers only here, not on late join (_apply_state doesn't play them)
 	if result.landed:
-		Sfx.play_ui(&"applause") # the cabin cheers a safe landing (not on late join: _apply_state doesn't play it)
+		Sfx.play_ui(&"flight_success")
+		Sfx.play_ui(&"applause") # the cabin cheers a safe landing
+	else:
+		Sfx.play_ui(&"flight_fail")
 	results_shown.emit(results)
 
 

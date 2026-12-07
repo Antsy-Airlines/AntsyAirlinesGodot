@@ -33,7 +33,9 @@ const RAMP_SHOT_FROM := Vector3(11.3, 4.3, -13.0) # metres, plane space: the ram
 const RAMP_SHOT_TO := Vector3(5.8, 2.8, -9.0) # metres, plane space: the ramp shot's end, closer and lower
 const SMOKE_STEP := 0.07 # crash progress between two smoke puffs
 const SMOKE_END := 0.85 # crash progress after which no more smoke puffs come
-const FIRE_AT := 0.83 # crash progress at which the fireball appears
+const FIRE_AT := 0.83 # crash progress at which the fireball appears (and the plane hits: the impact sound)
+const TOUCHDOWN_AT := 0.69 # landing progress at which the wheels meet the runway (the impact sound)
+const IMPACT_SLOT := &"plane_impact" # the touchdown / crash sound slot
 const CRASH_TRAVEL := 130.0 # metres the crashing plane travels forward (+Z, its nose) over the cinematic, past its run-in
 const CRASH_SINK := 87.0 # metres the crashing plane drops over the cinematic
 const CRASH_FIRST_SINK := 0.3 # share of CRASH_SINK that is a steady drop from the first frame (the rest speeds up)
@@ -70,6 +72,8 @@ var _loop_was_running := true # was the flight scenery moving before the stage
 var _plane_was_visible := true # the live plane's visibility before the stage
 var _next_smoke := SMOKE_STEP # crash progress at which the next smoke puff comes
 var _fire_spawned := false # true once the crash fireball appeared
+var _touched_down := false # true once the landing reached touchdown (its sound played, or was skipped past)
+var _impact_player: AudioStreamPlayer # the UI player the touchdown / crash sound plays on (null when none)
 
 
 # Called when the node enters the scene tree for the first time.
@@ -96,6 +100,7 @@ func _exit_tree() -> void:
 	# putting the live plane and the scenery back when the airport goes away mid-cinematic (the director puts back
 	# our player and the HUDs itself)
 	_clear_stage()
+	_stop_impact_sound()
 	if is_instance_valid(_my_life) and _my_life.dead_changed.is_connected(_on_my_dead_changed):
 		_my_life.dead_changed.disconnect(_on_my_dead_changed)
 	_my_life = null
@@ -319,6 +324,7 @@ func _prepare_landing(_cutscene: Cutscene) -> bool:
 	if not is_inside_tree() or not _make_stage("LocalLandingStage"):
 		return false
 	_build_runway()
+	_touched_down = false
 	return true
 
 
@@ -603,7 +609,7 @@ func _landing_frame(progress: float) -> void:
 
 	# gliding in, flaring just before touchdown
 	var travel := lerpf(-250.0, 235.0, progress) # metres along the runway
-	var descent := clampf(progress / 0.69, 0.0, 1.0) # 0..1 through the descent (touchdown at 69 %)
+	var descent := clampf(progress / TOUCHDOWN_AT, 0.0, 1.0) # 0..1 through the descent (touchdown at 69 %)
 	var altitude := 72.0 * pow(1.0 - smoothstep(0.0, 1.0, descent), 1.2) # metres above the runway
 	var flare := -deg_to_rad(4.5) * sin(PI * clampf((progress - 0.49) / 0.26, 0.0, 1.0)) # radians nose-up
 	_stage_plane.transform = Transform3D(Basis(Vector3.RIGHT, flare), Vector3(0, altitude, travel))
@@ -614,6 +620,10 @@ func _landing_frame(progress: float) -> void:
 	var cam := director.cinematic_camera
 	cam.global_position = _stage_plane.global_position + _stage.global_basis * Vector3(41.0, camera_height, camera_back)
 	cam.look_at(_stage_plane.global_position + Vector3.UP * 2.0, Vector3.UP)
+
+	if progress >= TOUCHDOWN_AT and not _touched_down:
+		_touched_down = true
+		_play_impact_sound(progress, false)
 
 	if progress < 0.61:
 		_set_caption("FINAL APPROACH  |  DESCENDING")
@@ -658,9 +668,36 @@ func _crash_frame(progress: float) -> void:
 		var fire := _stage_sphere(Color(1.0, 0.43, 0.11, 0.9), 5.5)
 		fire.position = _stage_plane.position + Vector3(0.0, -4.0, 0.0)
 		create_tween().tween_property(fire, "scale", Vector3.ONE * 7.0, FIRE_GROW_SECONDS).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		Sfx.play_ui(&"explosion") # not positional: the camera is far from the fireball
+		_play_impact_sound(progress, true)
 
 	_set_caption(crash_caption(progress, end_reason()))
+
+
+# ---------------- sound ----------------
+
+func _play_impact_sound(progress: float, crash: bool) -> void:
+	## This function plays the touchdown or crash hit (and the crash's explosion) as the motion reaches it; not
+	## positional, since the camera is far away. A crew skip lands on the last frame (progress 1) behind the black:
+	## a skip that jumps past the moment stays quiet instead of firing every sound at once over the results
+	# progress: 0..1 through the landing or crash
+	# crash: true for the crash (the explosion plays too)
+	# Guard case for a skip landing on the last frame
+	if progress >= 1.0:
+		return
+
+	_impact_player = Sfx.play_ui(IMPACT_SLOT)
+	if crash:
+		Sfx.play_ui(&"explosion")
+
+
+func _stop_impact_sound() -> void:
+	## This function stops the long touchdown / crash sound when the airport goes away (back to the waiting room),
+	## unless its shared UI player already moved on to another sound
+	# Guard case for no impact sound, or a player reused for something else
+	if not is_instance_valid(_impact_player) or _impact_player.stream != Sfx.stream_for(IMPACT_SLOT):
+		return
+	_impact_player.stop()
+	_impact_player = null
 
 
 # ---------------- caption ----------------

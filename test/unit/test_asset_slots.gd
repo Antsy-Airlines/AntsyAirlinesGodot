@@ -78,6 +78,16 @@ func test_every_button_clicks_once_even_after_moving() -> void:
 	assert_int(hooks.size()).is_equal(1)
 
 
+func test_the_new_slots_have_files() -> void:
+	for slot in [&"request_failed", &"electrical_repair", &"flight_success", &"flight_fail", &"plane_impact"]:
+		assert_bool(Sfx.has_slot(slot)).override_failure_message("no file for %s" % slot).is_true()
+
+
+func test_the_cabin_noise_is_an_ogg_imported_as_a_loop() -> void:
+	var stream = Sfx.stream_for(&"cabin_noise")
+	assert_object(stream).is_instanceof(AudioStreamOggVorbis)
+	assert_bool(stream.loop).is_true()
+
 # ---------------- PropVisual ----------------
 
 func _visual(prop_name: String, dir: String) -> PropVisual:

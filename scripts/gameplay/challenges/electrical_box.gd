@@ -28,6 +28,8 @@ var repairer_id: int = 0 # who is repairing it (0 = nobody), on every computer
 var broken_for: float = 0.0
 var _light_mat: StandardMaterial3D # the light on the front, green or red
 var _warning: WorldLabel # text over the box while it is broken
+var _repair_noise: AudioStreamPlayer3D = null # the crackling loop while someone repairs (null otherwise, or no file)
+var _repair_sounding: bool = false # true while this computer is playing (or tried to play) the repair loop
 
 
 # Called when the node enters the scene tree for the first time.
@@ -46,6 +48,7 @@ func _process(delta: float) -> void:
 	if broken and repairer_id != 0:
 		progress += delta
 	_show_box()
+	_sound_repair()
 
 	# Guard case for clients, or a working box: the server decides the rest
 	if not multiplayer.is_server() or not broken:
@@ -231,6 +234,22 @@ func _show_box() -> void:
 		_warning.text = "REPAIRING %d%%" % percent()
 	else:
 		_warning.text = "ELECTRICAL FAILURE!\nBring the toolkit"
+
+
+func _sound_repair() -> void:
+	## This function keeps the electrical_repair loop going while someone repairs the broken box, on every computer
+	## (it follows the synced broken / repairer_id, so it stops on a pause, a fix, or a reset; it goes with the box)
+	var repairing := broken and repairer_id != 0 # true while the repair is under way
+	# Guard case for nothing changing since last frame
+	if repairing == _repair_sounding:
+		return
+
+	_repair_sounding = repairing
+	if repairing:
+		_repair_noise = Sfx.loop(&"electrical_repair", self)
+	else:
+		Sfx.stop(_repair_noise)
+		_repair_noise = null
 
 
 # ---------------- joining late ----------------
