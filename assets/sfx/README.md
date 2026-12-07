@@ -30,8 +30,8 @@ nothing.
 | `countdown_beep` | UI | Once a second in the last 10 s of the loading countdown | no file (silent) |
 | `sliding_door_open` | positional | The airport's automatic glass door slides open (a player walks up) | no file (silent) |
 | `sliding_door_close` | positional | The airport's automatic glass door slides shut (the last player walks away) | no file (silent) |
-| `takeoff` | UI | The takeoff starts (on top of the engine start sound); flat because the chase camera is far from the plane, and fades out when a crew skip jumps past the takeoff | real (`takeoff`) |
-| `cabin_noise` | loop | Cabin white noise while the plane is flying (the engines are paused then) | real (`airplane_white_noise_loop.ogg`, imported with Loop on) |
+| `takeoff` | UI | The takeoff starts; flat because the chase camera is far from the plane, and fades out when a crew skip jumps past the takeoff | real (`takeoff`) |
+| `cabin_noise` | loop | Cabin white noise while the plane is flying | real (`airplane_white_noise_loop.ogg`, imported with Loop on) |
 | `electrical_failure` | positional | The electrical box fails | real (`short_circuit`) |
 | `electrical_repair` | loop | Crackling at the electrical box while a player repairs it with the toolkit (stops on pause, fix or reset) | real (`electricity_sound`) |
 | `toolkit_pickup` | positional | A player takes the toolkit from its spot | real (`clothes_rustle`) |

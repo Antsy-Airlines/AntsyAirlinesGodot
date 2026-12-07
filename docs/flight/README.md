@@ -13,7 +13,7 @@ The cockpit and cabin windows (`assets/plane/glass.tres`) are a light 12% tint n
 
 ## Flight cabin
 
-`scenes/flight/flight_cabin.tscn` is also a child of the airport root (harmless on a headless server, where the engine sounds never play). When the plane starts flying it pauses the engine sound (`Plane.propellers.audio_players`) so the pressurized cabin is quiet, and unpauses it if the plane ever leaves the flying phase. It pauses rather than changing volume because the flight loop sets the engine volume every frame.
+`scenes/flight/flight_cabin.tscn` is also a child of the airport root (harmless on a headless server, where `Sfx` is silent). When the plane starts flying it loops the `cabin_noise` sound on the plane, and stops it if the plane ever leaves the flying phase.
 
 ## Flight transition
 
@@ -41,4 +41,4 @@ Hold Shift (`sprint` input action) to run at `sprint_multiplier` times walking s
 
 ## Test
 
-Run `test/scene/test_flight_sky.gd`, `test/scene/test_flight_cabin.gd` and `test_shift_runs_only_with_free_hands` in `test/scene/test_cargo.gd`, then fly a real game: after the climb the cabin should go quiet, and the sky outside the windows should stay blue when the clouds close in.
+Run `test/scene/test_flight_sky.gd`, `test/scene/test_flight_cabin.gd` and `test_shift_runs_only_with_free_hands` in `test/scene/test_cargo.gd`, then fly a real game: after the climb the cabin white noise should start, and the sky outside the windows should stay blue when the clouds close in.

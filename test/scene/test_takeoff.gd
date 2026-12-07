@@ -278,15 +278,13 @@ func test_islands_come_one_at_a_time_through_the_haze() -> void:
 		travelled += 50.0
 
 
-func test_clouds_close_in_and_the_engines_go_quiet() -> void:
+func test_clouds_close_in() -> void:
 	var loop = _takeoff.flight_loop
 	var sky = _world.airport.get_node("WorldEnvironment")
 	var old_env = sky.environment
 	loop.cloud_delay = 0.2
 	loop.cloud_fade_time = 0.2
 	_start_engines()
-	var engine = _plane.propellers.audio_players[0]
-	var loud = engine.volume_db
 	_takeoff.time_in = _total() - 0.01
 	await await_millis(100)
 
@@ -297,13 +295,10 @@ func test_clouds_close_in_and_the_engines_go_quiet() -> void:
 	assert_float(sky.environment.fog_depth_begin).is_equal(loop.haze_begin)
 	assert_float(sky.environment.fog_depth_end).is_equal(loop.haze_end)
 	assert_float(old_env.fog_depth_end).is_not_equal(loop.haze_end)
-	assert_float(engine.volume_db).is_equal_approx(loud, 0.01)
 
-	# after the delay and the fade: only clouds outside, and the engines barely heard
+	# after the delay and the fade: only clouds outside
 	await await_millis(600)
 	assert_float(loop.cloud_cover()).is_equal(1.0)
 	assert_bool(sky.environment.fog_enabled).is_true()
 	assert_float(sky.environment.fog_depth_begin).is_equal(0.0)
 	assert_float(sky.environment.fog_depth_end).is_equal_approx(loop.cloud_end, 0.0001)
-	for player in _plane.propellers.audio_players:
-		assert_float(player.volume_db).is_equal_approx(loud + loop.quiet_db, 0.01)

@@ -251,7 +251,6 @@ func _fly() -> void:
 
 	# the scenery goes under the plane, facing the way it flies
 	flight_loop.speed = flight_speed
-	flight_loop.quiet_sounds = plane.propellers.audio_players # the engines fade as the clouds come
 	flight_loop.start(plane.global_transform)
 	# a late joiner catches up: the clouds and the islands are where everyone else sees them
 	flight_loop.skip_ahead(maxf(time_in - roll_time - climb_time, 0.0))

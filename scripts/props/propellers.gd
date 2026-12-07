@@ -4,8 +4,6 @@ extends Node3D
 ## Each blade turns about its own axis (local, so it keeps working while the plane moves).
 ## The server decides on or off; every computer plays the spin itself, so only one bool goes over the network
 ## (blade angles are not synced, nobody can tell).
-## Sound: starting plays the start sound, then the engine loop once it ends; stopping plays the stop sound.
-## A late joiner hears the loop straight away if the engines are already running.
 ## Each blade also gets a flat cylinder Area3D around its disc (sized from the blade's mesh): touching it while the
 ## blades turn kills a player (Life asks touches()).
 
@@ -16,12 +14,6 @@ const GROUP := &"propellers" # every Propellers joins this group, so players can
 @export var spin_axis: Vector3 = Vector3.BACK # turning axis in each blade's own space
 @export var max_speed: float = 6.0 # revolutions per second at full speed
 @export var spin_up_time: float = 2.0 # seconds from stopped to full speed (and back)
-@export var audio_players: Array[SoundCuePlayer] = [] # one per engine, where the sounds come from (empty = silent)
-@export var start_sound: AudioStream # played when the engines start
-@export var loop_sound: AudioStream # played on repeat once the start sound ends (import it with loop on)
-@export var stop_sound: AudioStream # played when the engines stop
-@export var start_sound_offset: float = 0.0 # seconds; > 0 waits before playing, < 0 skips that far into the sound
-@export var stop_sound_offset: float = 0.0 # seconds; > 0 waits before playing, < 0 skips that far into the sound
 @export var hazard_margin: float = 0.3 # metres added around each blade's disc that still count as touching it
 @export var hazard_depth: float = 0.6 # metres: thickness of the deadly disc along the spin axis
 
@@ -45,10 +37,6 @@ func _ready() -> void:
 		_rest.append(blade.quaternion)
 		_hazards.append(_make_hazard(blade))
 	_place_hazards()
-
-	# the loop takes over from the start sound when it ends
-	for player in audio_players:
-		player.finished.connect(_on_sound_finished.bind(player))
 
 	# a computer that joins late asks whether the propellers are running
 	if not multiplayer.is_server():
@@ -154,8 +142,6 @@ func _set_spinning(on: bool) -> void:
 	## This function runs on everyone when the propellers are started or stopped; _physics_process winds them
 	# on: true to start, false to stop
 	is_spinning = on
-	for player in audio_players:
-		player.play_cue(start_sound if on else stop_sound, start_sound_offset if on else stop_sound_offset)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -170,19 +156,3 @@ func _apply_state(on: bool) -> void:
 	# on: whether the propellers are running
 	is_spinning = on
 	speed = max_speed if on else 0.0
-
-	# running engines are heard from the moment you join (no start sound); stopped ones are silent
-	for player in audio_players:
-		if on:
-			player.play_cue(loop_sound)
-		else:
-			player.cancel()
-
-
-func _on_sound_finished(player: SoundCuePlayer) -> void:
-	## This function moves an engine from its start sound to the loop once the start sound ends
-	# player: the engine's sound player that finished
-	# Guard case for the stop sound ending, or engines stopped meanwhile
-	if not is_spinning or player.stream != start_sound:
-		return
-	player.play_cue(loop_sound)
