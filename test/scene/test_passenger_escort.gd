@@ -378,6 +378,19 @@ func test_letting_go_leaves_them_wandering() -> void:
 	assert_str(_escort.get_prompt(me)).is_equal("Hold left click to lead them back")
 
 
+func test_dropping_with_g_lets_go_of_the_passenger() -> void:
+	var p = await _up()
+	var me = _beside(p)
+	_escort.interact(1)
+	await await_idle_frame()
+
+	me.get_node("Interactor")._request_drop() # what the server runs when we press G
+	await await_idle_frame()
+	assert_int(_escort.out[p.seat.name].leader).is_equal(0)
+	assert_bool(me.carry.is_empty()).is_true()
+	assert_bool(p.is_wandering()).is_true()
+
+
 func test_letting_go_without_leading_does_nothing() -> void:
 	var p = await _up()
 	_beside(p)
