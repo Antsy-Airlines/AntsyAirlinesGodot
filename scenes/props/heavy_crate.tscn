@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/props/cargo_crate.gd" id="1_crate"]
+[ext_resource type="Script" path="res://scripts/ui/world_label.gd" id="wl_world_label"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_metal"]
 albedo_color = Color(0.3, 0.36, 0.43, 1)
@@ -37,10 +38,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 mesh = SubResource("BoxMesh_stripe")
 
 [node name="Tag" type="Label3D" parent="."]
+script = ExtResource("wl_world_label")
+kind = 1
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
 billboard = 1
-modulate = Color(0.95, 0.72, 0.15, 1)
-outline_size = 6
 text = "HEAVY"
 font_size = 40
 

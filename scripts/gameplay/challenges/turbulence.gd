@@ -18,7 +18,6 @@ const LEVER_SIZE := Vector3(0.08, 0.22, 0.08) # the altitude lever (metres)
 const BASE_SIZE := Vector3(0.24, 0.05, 0.18) # the plate it sits on
 const LEVER_COLOR := Color(0.95, 0.75, 0.15) # yellow, stands out on the console
 const BASE_COLOR := Color(0.18, 0.2, 0.24)
-const WARNING_COLOR := Color(1.0, 0.55, 0.2) # the warning text
 const LATE_FROM := 0.5 # director difficulty (0 to 1) from which turbulence throws out knock_late passengers
 
 @export var integrity: Integrity # the integrity it drains
@@ -39,7 +38,7 @@ var pilot_id: int = 0 # who is at the control (0 = nobody), on every computer
 var _scare_in: float = 0.0 # server: seconds until the next rating drop
 var _shake_time: float = 0.0 # this computer: drives the jolts
 var _shaken: Camera3D = null # this computer: the camera we moved, so it can be put back
-var _warning: Label3D # text over the control while it lasts
+var _warning: WorldLabel # text over the control while it lasts
 
 
 # Called when the node enters the scene tree for the first time.
@@ -234,7 +233,7 @@ func _make_control() -> void:
 	add_child(lever)
 
 	# standing over the lever, facing back toward the pilot (-z), so it reads the right way round
-	var label = Label3D.new()
+	var label = WorldLabel.new()
 	label.text = "ALTITUDE"
 	label.font_size = 24
 	label.pixel_size = 0.003
@@ -242,11 +241,10 @@ func _make_control() -> void:
 	label.rotation_degrees.y = 180.0
 	add_child(label)
 
-	_warning = Label3D.new()
+	_warning = WorldLabel.new()
+	_warning.kind = WorldLabel.Kind.WARNING # yellow
 	_warning.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_warning.no_depth_test = true # seen from the cabin too
-	_warning.modulate = WARNING_COLOR
-	_warning.outline_size = 12
 	_warning.font_size = 40
 	_warning.fixed_size = true # the same size on screen near or far, so it reads from across the cabin
 	_warning.pixel_size = 0.0008

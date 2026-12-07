@@ -80,9 +80,6 @@ func _build() -> void:
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_label.add_theme_font_size_override("font_size", 20)
-	_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
-	_label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.08))
-	_label.add_theme_constant_override("outline_size", 8)
+	_label.theme_type_variation = &"LargeLabel" # off-white with the theme's hard shadow, readable over the world
 	_label.modulate.a = 0.0
 	add_child(_label)

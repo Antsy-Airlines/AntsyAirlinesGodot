@@ -1,0 +1,7 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/ui/shaders/dither_fade.gdshader" id="1_dither"]
+
+[resource]
+shader = ExtResource("1_dither")
+shader_parameter/levels = 1.0

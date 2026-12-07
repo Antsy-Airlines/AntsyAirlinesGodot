@@ -6,7 +6,6 @@ extends GdUnitTestSuite
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
 const TimerScript := preload("res://scripts/gameplay/loading_timer.gd") # the clock text
-const HudScript := preload("res://scripts/ui/cargo_hud.gd") # the countdown colours
 
 # Declaring tracking variables
 var _world # fresh airport for each test
@@ -64,10 +63,10 @@ func test_counts_down_while_parked() -> void:
 func test_turns_red_near_the_end() -> void:
 	var clock = _hud.get_node("%Clock")
 	await await_idle_frame()
-	assert_bool(clock.get_theme_color("font_color").is_equal_approx(HudScript.CLOCK_COLOR)).is_true()
+	assert_bool(clock.get_theme_color("font_color").is_equal_approx(UiPalette.TEXT)).is_true()
 	_timer.time_left = 20.0
 	await await_idle_frame()
-	assert_bool(clock.get_theme_color("font_color").is_equal_approx(HudScript.HURRY_COLOR)).is_true()
+	assert_bool(clock.get_theme_color("font_color").is_equal_approx(UiPalette.BAD)).is_true()
 
 
 func test_running_out_starts_the_engines_and_the_takeoff() -> void:

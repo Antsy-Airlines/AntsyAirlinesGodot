@@ -19,7 +19,6 @@ const MIN_TAKEOFF_SHOT := 0.3 # seconds: shortest takeoff shot, when joining nea
 const CAPTION_WIDTH := 940.0 # pixels: caption box width
 const CAPTION_TOP := -112.0 # pixels from the bottom of the screen to the caption's top
 const CAPTION_BOTTOM := -53.0 # pixels from the bottom of the screen to the caption's bottom
-const CAPTION_FONT_SIZE := 29 # caption font size
 const CINEMATIC_FOV := 58.0 # degrees: the cinematic camera's field of view
 const SMOKE_STEP := 0.07 # crash progress between two smoke puffs
 const SMOKE_END := 0.85 # crash progress after which no more smoke puffs come
@@ -483,7 +482,7 @@ func _style_cinematic_caption() -> void:
 	title.offset_top = CAPTION_TOP
 	title.offset_bottom = CAPTION_BOTTOM
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", CAPTION_FONT_SIZE)
+	title.theme_type_variation = &"HeadingAccentLabel"
 	# only the display camera: the player's own camera keeps its lens
 	director.cinematic_camera.fov = CINEMATIC_FOV
 

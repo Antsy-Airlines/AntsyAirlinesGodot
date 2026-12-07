@@ -5,8 +5,8 @@ extends CanvasLayer
 
 # Declaring Default/Const variables
 const HURRY_TIME := 30.0 # seconds left when the countdown turns red
-const CLOCK_COLOR := Color(0.92, 0.94, 0.98) # the countdown normally
-const HURRY_COLOR := Color(1.0, 0.35, 0.3) # the countdown near the end
+const CLOCK_LOOK := &"" # the countdown normally: a plain label
+const HURRY_LOOK := &"DangerLabel" # the countdown near the end: red
 
 @export var loading_timer: LoadingTimer # the countdown to show (optional)
 
@@ -39,7 +39,7 @@ func _process(_delta: float) -> void:
 	_counter.visible = loading_timer.running()
 	_clock.visible = loading_timer.running()
 	_clock.text = "Takeoff in " + LoadingTimer.clock(loading_timer.time_left)
-	_clock.add_theme_color_override("font_color", HURRY_COLOR if loading_timer.time_left <= HURRY_TIME else CLOCK_COLOR)
+	_clock.theme_type_variation = HURRY_LOOK if loading_timer.time_left <= HURRY_TIME else CLOCK_LOOK
 
 
 func _show_count(loaded: int, total: int) -> void:

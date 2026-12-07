@@ -236,7 +236,7 @@ func test_crashed_screen_strikes_the_values_through() -> void:
 	_world.airport.get_node("Integrity").damage(200.0)
 	_results.finish_flight(false)
 	assert_str(_screen.get_node("%Header").text).is_equal("CRASHED")
-	assert_str(_screen.get_node("%CargoValue").text).is_equal("[right][s]$0[/s][/right]")
+	assert_str(_screen.get_node("%CargoValue").text).is_equal("[right][color=#%s][s]$0[/s][/color][/right]" % UiPalette.STRUCK.to_html(false))
 	assert_str(_screen.get_node("%PayoutValue").text).is_equal("$0")
 	var dim: ColorRect = _screen.get_node("%Dim")
 	assert_bool(dim.color.is_equal_approx(_screen.CRASH_DIM_COLOR)).is_true()

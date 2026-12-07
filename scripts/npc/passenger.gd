@@ -33,17 +33,17 @@ const CLOUD_ICONS := {
 	"food": preload("res://assets/challenges/food.png"),
 	"water": preload("res://assets/challenges/water.png"),
 }
-const CLOUD_CALM := Color(1, 1, 1) # plenty of time left
-const CLOUD_HURRY := Color(1.0, 0.72, 0.3) # orange at half time
-const CLOUD_LATE := Color(1.0, 0.35, 0.3) # red when time is almost up
+const CLOUD_CALM := Color.WHITE # plenty of time left (the cloud picture's own colours)
+const CLOUD_HURRY := UiPalette.ACCENT # amber at half time
+const CLOUD_LATE := UiPalette.BAD # red when time is almost up
 
 # Getting References for everyone in the scene
-@onready var bubble: Label3D = $Bubble # the speech bubble over the head
+@onready var bubble: WorldLabel = $Bubble # the speech bubble over the head
 @onready var request: Node3D = $Request # thought cloud for food or water, with a countdown beside it
 @onready var _cloud: Sprite3D = $Request/Cloud # the cloud itself (changes colour as time runs out)
 @onready var _icon: Sprite3D = $Request/Icon # food or water picture inside the cloud
-@onready var _time_label: Label3D = $Request/Time # seconds left
-@onready var warning: Label3D = $Warning # the "!" over a passenger who left their seat, seen through the seats
+@onready var _time_label: WorldLabel = $Request/Time # seconds left
+@onready var warning: WorldLabel = $Warning # the "!" over a passenger who left their seat, seen through the seats
 
 # Declaring tracking variables
 var seat: Seat = null # the seat this passenger walks to
@@ -216,7 +216,7 @@ func show_request(item: String, time_left: float, time_limit: float) -> void:
 	_icon.texture = CLOUD_ICONS.get(item)
 	_time_label.text = "%ds" % ceili(time_left)
 
-	# white while there is time, orange at half time, red near the end
+	# white while there is time, amber at half time, red near the end
 	var left = clampf(time_left / maxf(time_limit, 0.01), 0.0, 1.0)
 	var color = CLOUD_LATE.lerp(CLOUD_HURRY, left * 2.0)
 	if left > 0.5:
