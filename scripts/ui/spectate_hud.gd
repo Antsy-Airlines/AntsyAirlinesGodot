@@ -1,12 +1,12 @@
 extends CanvasLayer
-## Spectate HUD: "Spectating <name>" with "Click for next" under it, at the bottom of the screen while our dead
+## Spectate HUD: "Spectating <name>" with "Left click: next / Right click: back" under it, at the bottom of the screen while our dead
 ## player watches the living (Spectator). Hidden while we are alive.
 ## Sits under our own player and listens to its Spectator; freed on the server and on other players.
 
 # Declaring Default/Const variables
 const WATCHING_TEXT := "Spectating %s" # the top line, with the watched player's name
 const NOBODY_TEXT := "Nobody left to watch" # the top line when everyone is dead
-const NEXT_TEXT := "Click for next" # the hint line
+const NEXT_TEXT := "Left click: next / Right click: back" # the hint line
 
 # Getting References for everyone in the scene
 @onready var _panel: PanelContainer = %SpectatePanel # the box, hidden while alive
