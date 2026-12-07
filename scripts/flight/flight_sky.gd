@@ -5,7 +5,7 @@ extends Node
 # Part of airport.tscn. Harmless on a headless server: it only edits environment settings nothing renders there.
 
 @export var flight_sky: Sky
-@export var fog_color := Color(0.6, 0.75, 0.92)
+@export var fog_color := Color(0.72, 0.8, 0.88)
 
 @onready var airport: Node3D = get_parent()
 @onready var takeoff: Node = airport.get_node("Takeoff")
