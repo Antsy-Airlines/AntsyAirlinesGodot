@@ -167,6 +167,7 @@ func _set_broken(on: bool) -> void:
 	broken = on
 	progress = 0.0
 	repairer_id = 0
+	Sfx.play(&"electrical_failure" if on else &"challenge_fixed", global_position)
 
 
 @rpc("authority", "call_local", "reliable")

@@ -165,6 +165,9 @@ func _in_reach(id: int) -> bool:
 func _open(seconds: float) -> void:
 	## This function runs on everyone when the door bursts open, or the countdown starts over
 	# seconds: the countdown
+	# bursting open sounds; the countdown starting over on a door already open doesn't
+	if not active:
+		Sfx.play(&"door_burst", global_position)
 	active = true
 	time_left = seconds
 
@@ -172,6 +175,8 @@ func _open(seconds: float) -> void:
 @rpc("authority", "call_local", "reliable")
 func _close() -> void:
 	## This function runs on everyone when the door is shut
+	if active:
+		Sfx.play(&"challenge_fixed", global_position)
 	active = false
 	time_left = 0.0
 	pushers = []

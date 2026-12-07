@@ -48,10 +48,10 @@ func interact(id: int) -> void:
 	_service.use_counter(id, item)
 
 
-static func make_item(kind: String) -> Node3D:
+static func make_item(kind: String) -> PropVisual:
 	## This function builds a meal box or a water bottle, with its bottom at the origin
+	## (assets/props/food.glb or water.glb once they exist, the primitive placeholder until then)
 	# kind: "food" or "water"
-	var root = Node3D.new()
 	var shown = MeshInstance3D.new()
 	var mat = StandardMaterial3D.new()
 
@@ -74,5 +74,4 @@ static func make_item(kind: String) -> Node3D:
 		mat.albedo_color = FOOD_COLOR
 
 	shown.material_override = mat
-	root.add_child(shown)
-	return root
+	return PropVisual.wrap(kind, shown)

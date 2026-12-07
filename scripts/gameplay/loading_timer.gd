@@ -10,6 +10,7 @@ signal time_up # everyone: the countdown ran out and the plane is leaving
 
 # Declaring Default/Const variables
 const RESYNC_EVERY := 5.0 # seconds between the server sending its count, so clients don't drift
+const BEEP_FROM := 10.0 # seconds left from which every computer beeps once a second
 
 @export var plane: Airplane # its shift handle starts the takeoff
 @export var takeoff: Takeoff # the countdown only runs while the plane is parked
@@ -39,7 +40,9 @@ func _process(delta: float) -> void:
 	# Guard case for a plane that already left
 	if not running() or _paused:
 		return
+	var before = time_left # seconds left last frame
 	time_left = maxf(time_left - delta, 0.0)
+	_beep(before, time_left)
 
 	# Guard case for clients: the server decides when time is up
 	if not multiplayer.is_server():
@@ -55,6 +58,16 @@ func _process(delta: float) -> void:
 		_done = true
 		_time_up.rpc()
 		plane.shift_handle.set_open(true) # the takeoff and the propellers listen to the handle
+
+
+func _beep(before: float, after: float) -> void:
+	## This function beeps once a second in the last few seconds, as the shown clock ticks over (every computer)
+	# before: seconds left last frame
+	# after: seconds left now
+	# Guard case for time not nearly up yet, or the clock still on the same second
+	if after > BEEP_FROM or ceilf(after) == ceilf(before):
+		return
+	Sfx.play_ui(&"countdown_beep")
 
 
 func set_watching_cutscene(watching: bool) -> void:

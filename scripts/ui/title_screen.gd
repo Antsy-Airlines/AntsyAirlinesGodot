@@ -35,6 +35,8 @@ func _ready() -> void:
 	_create_button.pressed.connect(_on_create)
 	_join_button.pressed.connect(_on_join)
 	_quit_button.pressed.connect(get_tree().quit)
+	for button in [_create_button, _join_button, _quit_button]:
+		button.pressed.connect(Sfx.play_ui.bind(&"ui_click"))
 
 	# connecting the text boxes
 	_name_input.text_submitted.connect(func(_text): _code_input.grab_focus()) # enter moves on to the code box
