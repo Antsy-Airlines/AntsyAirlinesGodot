@@ -16,8 +16,8 @@ var _airport: Node3D # the loaded airport, null until the game starts
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	# Decorative lounge exists only on visual clients; lobby gameplay stays unchanged.
-	if DisplayServer.get_name() != "headless" and is_instance_valid(_lobby_room):
+	# the lounge's walls, benches and colliders exist everywhere; it only builds its visuals where they're seen
+	if is_instance_valid(_lobby_room):
 		var lounge_scene := load("res://scenes/polish/lobby_environment.tscn") as PackedScene
 		if lounge_scene != null:
 			_lobby_room.add_child(lounge_scene.instantiate())
