@@ -141,7 +141,8 @@ func interact(id: int) -> void:
 
 
 func drop_held(id: int) -> void:
-	## This function makes a player let go of their crate where they stand (server only, for Carry.drop)
+	## This function makes a player put their crate down like E does: a light one in front of them, a heavy one
+	## straight down for both carriers (server only, for Carry.drop)
 	# id: the player
 	var held = _held_by(id)
 
@@ -152,11 +153,17 @@ func drop_held(id: int) -> void:
 			hands.release(self)
 		return
 
-	# one side of a heavy crate still on the ground: letting go; otherwise it falls where it is
+	# one side of a heavy crate still on the ground: letting go
 	if not held.is_lifted():
 		_hold(held, 0, 0)
-	else:
+		return
+
+	# a carrier the server can't find any more: it falls where it is; otherwise it lands where E would put it
+	var player = _player(id)
+	if player == null:
 		_put_down(held)
+	else:
+		_drop(held, player)
 
 
 func _hold(crate: Node3D, id: int, help_id: int) -> void:

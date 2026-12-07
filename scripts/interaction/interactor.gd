@@ -7,11 +7,13 @@ extends Node
 ## Things you drag (a passenger out of their seat) use the left mouse button: pressing it asks the server to grab
 ## the nearest one and letting go asks it to let go. Holding is checked every frame, so a release we never got
 ## (the window lost focus, the Esc menu opened) still lets go.
+## G drops whatever our hands hold: it asks the server, which hands the item back to the system it came from (Carry.drop).
 
 signal prompt_changed(text: String) # this computer: what the E hint should say ("" hides it)
 
 # Declaring Default/Const variables
 const SERVER_SLACK := 0.75 # extra metres the server allows, since it sees our position a little late
+const DROP_LINE_ITEMS := ["food", "water", "toolkit"] # held items that get a "Press G" line (crates and passengers already have E or the mouse)
 
 # Getting References for everyone in the scene
 @onready var _player: Node3D = get_parent() # the player this belongs to
@@ -44,11 +46,14 @@ func _process(_delta: float) -> void:
 		_let_go()
 	_mouse_was_in_game = _mouse_in_game()
 
-	# one line for E, one for Q and one for the mouse, when there is something for each
+	# one line for E, one for Q and one for the mouse, when there is something for each, and one for G while holding
 	var lines = []
 	for thing in [target, pick_target, drag_target]:
 		if thing != null:
 			lines.append(thing.get_prompt(_player))
+	var drop_line = drop_prompt()
+	if drop_line != "":
+		lines.append(drop_line)
 	var text = "
 ".join(lines)
 	if text != prompt:
@@ -65,7 +70,25 @@ func clear_prompt() -> void:
 		prompt_changed.emit("")
 
 
+func drop_prompt() -> String:
+	## This function says what pressing G would drop for our player ("" if nothing worth a line)
+	var hands = Carry.of(_player)
+
+	# Guard case for empty hands, or an item whose own key already puts it down
+	if hands == null or not DROP_LINE_ITEMS.has(hands.item):
+		return ""
+	return "Press G to drop the %s" % hands.item
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	# G drops what we hold (the server checks again)
+	if event.is_action_pressed("drop"):
+		var hands = Carry.of(_player)
+		if hands != null and not hands.is_empty():
+			get_viewport().set_input_as_handled()
+			_request_drop.rpc_id(1)
+		return
+
 	# letting go of the mouse button lets go of what we drag
 	if event.is_action_released("drag"):
 		if dragging != null:
@@ -162,3 +185,23 @@ func _request_release(target_path: NodePath) -> void:
 		return
 
 	thing.release(get_multiplayer_authority())
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_drop() -> void:
+	## This function runs on the server when this player presses G to drop what they hold
+	drop_for(multiplayer.get_remote_sender_id())
+
+
+func drop_for(sender: int) -> void:
+	## This function drops what this player holds, if the request really came from them (server only)
+	# sender: the peer that asked (0 = this computer)
+	# Guard case for someone dropping for a player that isn't theirs
+	if sender != 0 and sender != get_multiplayer_authority():
+		return
+
+	# Guard case for empty hands (nothing to drop)
+	var hands = Carry.of(_player)
+	if hands == null or hands.is_empty():
+		return
+	hands.drop()
