@@ -18,11 +18,11 @@ const HEAVY_SPEED := 0.6 # walk speed while carrying a heavy crate (1 = normal)
 const ITEM := "crate" # what a carrier's hands hold (see Carry)
 
 @export var inside_size: Vector3 = Vector3(4.8, 2.5, 28.8) # width (x), height (y) and length (z) of the cabin, in metres
+@export var takeoff: Takeoff # crates can only be picked up while the plane is parked (none: always parked)
 
 # Getting References for everyone in the scene
 @onready var _crates: Node3D = $Crates # every crate in this level
 @onready var _inside: Node3D = $"../Plane/InsideZone" # middle of the cabin floor, moves with the plane
-@onready var _takeoff: Node = get_node_or_null("../Takeoff") # crates can only be picked up while the plane is parked
 
 
 # Called when the node enters the scene tree for the first time.
@@ -83,7 +83,7 @@ func _hint_for(me: Node3D) -> String:
 
 	# carrying: E drops it (or loads it if it is inside the plane)
 	if held != null:
-		return "Press E to load the crate" if _in_plane(_spot_for(held, me)) else "Press E to drop the crate"
+		return "Press E to load the crate" if is_in_plane(_spot_for(held, me)) else "Press E to drop the crate"
 
 	# Guard case for hands full with something else (food, water, the toolkit, a passenger), or a seated player
 	var hands = Carry.of(me)
@@ -204,7 +204,7 @@ func _place_at(crate: Node3D, spot: Transform3D) -> void:
 	## This function tells everyone where a crate was put down and if that is inside the plane (server only)
 	# crate: the crate being put down
 	# spot: where it sits (origin is the crate's bottom)
-	var in_plane = _in_plane(spot.origin)
+	var in_plane: bool = is_in_plane(spot.origin) # true if it lands inside the cabin
 
 	var before = [crate.holder_id, crate.helper_id]
 	if in_plane:
@@ -369,7 +369,7 @@ func _nearest_free(pos: Vector3, id: int) -> Node3D:
 
 func parked() -> bool:
 	## This function says if the plane is still at the airport, where crates can be picked up and moved
-	return _takeoff == null or _takeoff.phase == _takeoff.Phase.PARKED
+	return takeoff == null or takeoff.phase == Takeoff.Phase.PARKED
 
 
 func _floor_distance(a: Vector3, b: Vector3) -> float:
@@ -394,7 +394,7 @@ func _held_by(id: int) -> Node3D:
 	return null
 
 
-func _in_plane(spot: Vector3) -> bool:
+func is_in_plane(spot: Vector3) -> bool:
 	## This function says if a spot is inside the plane's cabin (not on the ground under it)
 	# spot: where a crate would land
 	var local = _inside.to_local(spot)

@@ -96,7 +96,7 @@ func test_the_whole_walk_stays_inside_the_cabin_on_the_floor() -> void:
 		var t = p.board_at
 		while t < p.board_at + p.walk_time():
 			_at(t)
-			assert_bool(cargo._in_plane(p.global_position)).override_failure_message("%s left the cabin at %.1f s" % [p.name, t]).is_true()
+			assert_bool(cargo.is_in_plane(p.global_position)).override_failure_message("%s left the cabin at %.1f s" % [p.name, t]).is_true()
 			assert_float(_plane_space(p).y).is_equal_approx(_boarding.floor_y, 0.01)
 			t += 0.25
 
