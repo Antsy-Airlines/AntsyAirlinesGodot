@@ -13,6 +13,7 @@ const COPIED_TIME := 1.5 # seconds the copy button says "Copied!"
 @onready var _copy_button: Button = %CopyButton # copies the code
 @onready var _back_button: Button = %BackButton # closes the menu
 @onready var _leave_button: Button = %LeaveButton # goes back to the title screen
+@onready var _settings_button: Button = %SettingsButton # opens the settings window over the menu
 @onready var _start_button: Button = %StartButton # host only: starts the game for everyone
 @onready var _status_panel: PanelContainer = %StatusPanel # top box: host / waiting and player count
 @onready var _status_label: Label = %StatusLabel # "You're the host" or "Waiting for the host"
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_copy_button.pressed.connect(_on_copy)
 	_back_button.pressed.connect(_close_menu)
 	_leave_button.pressed.connect(HighLevelNetworkHandler.leave_lobby)
+	_settings_button.pressed.connect(open_settings)
 
 	# showing who can start, and hiding it all once the game starts
 	HighLevelNetworkHandler.room_state_changed.connect(_show_room)
@@ -47,12 +49,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 
-	# Esc opens the menu, or closes it if it is open
-	if _menu.visible:
+	# Esc closes the settings window first, then the menu; or opens the menu
+	var settings = get_node_or_null("SettingsPanel")
+	if settings != null:
+		settings.queue_free()
+	elif _menu.visible:
 		_close_menu()
 	else:
 		_open_menu()
 	get_viewport().set_input_as_handled() # the camera doesn't need to see this Esc
+
+
+func open_settings() -> void:
+	## This function opens the settings window over the Esc menu
+	if get_node_or_null("SettingsPanel") == null:
+		add_child(GameSettings.make_panel())
 
 
 func _open_menu() -> void:
