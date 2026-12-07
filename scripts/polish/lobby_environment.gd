@@ -1,21 +1,32 @@
 extends Node3D
+## Lobby environment: a decorative terminal waiting room around the pre-game lobby (walls, sign, windows,
+## benches, floor seams, lights and a runway poster), built from plain boxes and labels in code.
+## Local visuals only: it never adds collision or touches the networked players.
+## Skipped on a headless computer (the server and tests).
 
-# A decorative terminal waiting room for the pre-game lobby.
-# Local visuals only: never adds collision or changes networked players.
+# Declaring Default/Const variables
+const LIGHT_COLOR := Color(0.77, 0.87, 1.0) # cool overhead light
+const LIGHT_ENERGY := 0.70 # overhead light brightness
+const LIGHT_RANGE := 10.0 # metres each overhead light reaches
+const LABEL_PIXEL := 0.007 # metres per font pixel for the signs
+const ROUGHNESS := 0.72 # every surface's roughness
+const GLOW_ENERGY := 0.5 # how bright glowing (gold) surfaces are
 
 
+# Called when the node enters the scene tree for the first time.
 func _ready() -> void:
+	# Guard case for a headless computer: nobody sees it
 	if DisplayServer.get_name() == "headless":
 		return
 
-	var navy := _material(Color(0.025, 0.060, 0.135))
-	var mid_blue := _material(Color(0.070, 0.180, 0.305))
-	var steel := _material(Color(0.30, 0.37, 0.44))
-	var floor_mat := _material(Color(0.18, 0.24, 0.29))
-	var gold := _material(Color(0.92, 0.66, 0.11), true)
-	var sky := _material(Color(0.33, 0.55, 0.74))
-	var runway := _material(Color(0.14, 0.20, 0.24))
-	var seat := _material(Color(0.12, 0.20, 0.32))
+	var navy := _material(Color(0.025, 0.060, 0.135)) # side and back walls, sign board
+	var mid_blue := _material(Color(0.070, 0.180, 0.305)) # front wall
+	var steel := _material(Color(0.30, 0.37, 0.44)) # ceiling, frames, legs, seams
+	var floor_mat := _material(Color(0.18, 0.24, 0.29)) # terminal floor
+	var gold := _material(Color(0.92, 0.66, 0.11), true) # glowing accents and light strips
+	var sky := _material(Color(0.33, 0.55, 0.74)) # window panes
+	var runway := _material(Color(0.14, 0.20, 0.24)) # runway poster
+	var seat := _material(Color(0.12, 0.20, 0.32)) # bench seats and backs
 
 	_box("TerminalFloor", Vector3(0, -3.84, 0), Vector3(17.75, 0.09, 17.75), floor_mat)
 	_box("FrontWall", Vector3(0, 0.25, -8.88), Vector3(18, 8.2, 0.30), mid_blue)
@@ -25,12 +36,13 @@ func _ready() -> void:
 	_box("Ceiling", Vector3(0, 4.32, 0), Vector3(18, 0.25, 18), steel)
 	_box("MainSign", Vector3(0, 2.40, -8.58), Vector3(12.8, 1.55, 0.14), navy)
 	_box("SignTopAccent", Vector3(0, 3.19, -8.45), Vector3(12.9, 0.09, 0.10), gold)
+	# the airline sign over the windows
 	_label("AirlineName", "ANTSY AIRLINES", Vector3(0, 2.42, -8.35), 76, Color(1.0, 0.84, 0.47))
 	_label("GateStatus", "CREW ASSEMBLY  /  GATE A1", Vector3(0, 1.25, -8.35), 36, Color(0.90, 0.96, 1.0))
 
-	# Windows are opaque sky-colored panels: inexpensive, consistent, and safe in Forward+.
+	# windows (opaque sky-coloured panels: cheap, consistent and safe in Forward+), with a bench under each
 	for side in [-1, 1]:
-		var x := float(side) * 6.35
+		var x := float(side) * 6.35 # metres: window centre, left or right of the sign
 		_box("Window", Vector3(x, 0.10, -8.43), Vector3(4.2, 2.6, 0.06), sky)
 		_box("WindowFrameTop", Vector3(x, 1.47, -8.32), Vector3(4.45, 0.14, 0.10), steel)
 		_box("WindowFrameBottom", Vector3(x, -1.27, -8.32), Vector3(4.45, 0.14, 0.10), steel)
@@ -40,7 +52,7 @@ func _ready() -> void:
 		for dx in [-1.1, 1.1]:
 			_box("BenchLeg", Vector3(x + dx, -3.45, 0.0), Vector3(0.10, 0.70, 0.60), steel)
 
-	# A departure-lounge floor layout and illuminated lane toward the status board.
+	# floor seams like a departure lounge, and a lit lane toward the status board
 	for x in [-7.5, -3.75, 0.0, 3.75, 7.5]:
 		_box("FloorSeam", Vector3(x, -3.775, 0), Vector3(0.025, 0.015, 17.1), steel)
 	for z in [-7.5, -3.75, 0.0, 3.75, 7.5]:
@@ -48,34 +60,43 @@ func _ready() -> void:
 	_box("WelcomeLane", Vector3(0, -3.757, -1.1), Vector3(0.20, 0.02, 11.0), gold)
 	_box("CeilingGoldStrip", Vector3(0, 4.15, -3.0), Vector3(7.0, 0.08, 0.11), gold)
 
+	# overhead light strips, each with a real light under it
 	for z in [-5.0, 4.5]:
 		for x in [-5.2, 5.2]:
 			_box("OverheadLight", Vector3(x, 4.08, z), Vector3(2.2, 0.06, 0.28), gold)
 			var light := OmniLight3D.new()
 			light.position = Vector3(x, 3.6, z)
-			light.light_color = Color(0.77, 0.87, 1.0)
-			light.light_energy = 0.70
-			light.omni_range = 10.0
+			light.light_color = LIGHT_COLOR
+			light.light_energy = LIGHT_ENERGY
+			light.omni_range = LIGHT_RANGE
 			add_child(light)
 
-	# A low-key runway vignette on the rear side of the lounge.
+	# a runway poster on the back wall
 	_box("RunwayPoster", Vector3(0, 0.45, 8.56), Vector3(9.8, 3.2, 0.09), runway)
 	_label("RunwayPosterTitle", "YOUR FLIGHT BEGINS HERE", Vector3(0, 1.0, 8.36), 45, Color(1.0, 0.87, 0.53))
 	_label("RunwayPosterSub", "LOAD CARGO  -  TAKE OFF  -  FLY TOGETHER", Vector3(0, -0.0, 8.36), 27, Color(0.79, 0.88, 0.98))
 
 
 func _material(color: Color, glow: bool = false) -> StandardMaterial3D:
+	## This function makes a plain material, optionally glowing in its own colour
+	# color: the albedo colour
+	# glow: true to make it emit light
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
-	mat.roughness = 0.72
+	mat.roughness = ROUGHNESS
 	if glow:
 		mat.emission_enabled = true
 		mat.emission = color
-		mat.emission_energy_multiplier = 0.5
+		mat.emission_energy_multiplier = GLOW_ENERGY
 	return mat
 
 
 func _box(item_name: String, place: Vector3, dimensions: Vector3, mat: Material) -> void:
+	## This function adds a box mesh
+	# item_name: the node's name
+	# place: its centre, in this node's space
+	# dimensions: its size in metres
+	# mat: its material
 	var mesh := BoxMesh.new()
 	mesh.size = dimensions
 	mesh.material = mat
@@ -87,12 +108,18 @@ func _box(item_name: String, place: Vector3, dimensions: Vector3, mat: Material)
 
 
 func _label(item_name: String, words: String, place: Vector3, size: int, color: Color) -> void:
+	## This function adds a billboard sign
+	# item_name: the node's name
+	# words: what it says
+	# place: where it floats, in this node's space
+	# size: font size
+	# color: text colour
 	var label := Label3D.new()
 	label.name = item_name
 	label.text = words
 	label.position = place
 	label.font_size = size
-	label.pixel_size = 0.007
+	label.pixel_size = LABEL_PIXEL
 	label.modulate = color
 	label.outline_size = 8
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

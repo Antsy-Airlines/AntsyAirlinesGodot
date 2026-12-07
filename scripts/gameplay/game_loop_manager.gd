@@ -1,6 +1,6 @@
-extends Node
 class_name GameLoopManager
-## The round from start to finish, and the one place that decides when the flight ends.
+extends Node
+## Game loop: the round from start to finish, and the one place that decides when the flight ends.
 ## LOADING -> TAKEOFF -> FLYING, then the flight ends one of two ways:
 ##   landed: the plane has flown flight_seconds (or the host pressed F8 in a debug run)
 ##   crashed: Integrity hit 0 (this listens for its `crashed` signal), or F9 in a debug run
@@ -8,58 +8,115 @@ class_name GameLoopManager
 ## Integrity draining. Everyone sees the landing or crash cinematic (LANDING / GAME_OVER), then the results
 ## screen (RESULTS). Back to Lobby on that screen sends the crew to the waiting room, and this goes back to LOBBY
 ## until the host starts the next round.
+## Sits in the lobby scene, next to the airport it binds to each round. The server decides the phase; late joiners
+## ask for it with _request_state.
 
-signal phase_changed(phase: int, round_number: int)
-signal loading_complete(loaded: int, total: int)
+signal phase_changed(phase: int, round_number: int) # everyone: the round moved to a new Phase
+signal loading_complete(loaded: int, total: int) # everyone: every crate got loaded during LOADING
 
 enum Phase { LOBBY, LOADING, TAKEOFF, FLYING, LANDING, GAME_OVER, RESULTS }
 
+# Declaring Default/Const variables
 const GROUP := &"game_loop" # the game loop joins this group so the airport's HUDs can find it (it lives in another scene)
+const BIND_FRAMES := 120 # frames to wait for the lobby to add the airport after the game starts
+const GUIDES_SCENE := "res://scenes/polish/airport_loading_decor.tscn" # loading guides added to the airport on screens
+const TRANSITION_LAYER := 200 # canvas layer of the full-screen transition (over every HUD)
+const SHADE_COLOR := Color(0.02, 0.03, 0.06, 0.0) # transition shade colour (alpha is animated)
+const SHADE_ALPHA := 0.93 # how dark the shade gets
+const SHADE_IN := 0.7 # seconds to fade the shade in
+const SHADE_OUT := 0.65 # seconds to fade it out
+const MESSAGE_FONT_SIZE := 40 # transition title font size
+const MESSAGE_COLOR := Color(1.0, 0.91, 0.73) # transition text colour
 
-# How long the aircraft flies before it lands (the challenge director ramps up over the first 8 minutes).
-@export_range(10.0, 900.0, 5.0) var flight_seconds: float = 600.0
-# How long the landing / crash cinematic gets before the results show (the cinematics take about 12 s).
-@export_range(2.0, 60.0, 0.5) var landing_seconds: float = 13.5
-@export_range(2.0, 60.0, 0.5) var game_over_seconds: float = 13.5
+@export_range(10.0, 900.0, 5.0) var flight_seconds: float = 600.0 # seconds the plane flies before it lands (the director ramps up over the first 8 minutes)
+@export_range(2.0, 60.0, 0.5) var landing_seconds: float = 13.5 # seconds the landing cinematic gets before the results show (it takes about 12 s)
+@export_range(2.0, 60.0, 0.5) var game_over_seconds: float = 13.5 # seconds the crash cinematic gets before the results show
 
-var phase: int = Phase.LOBBY
-var round_number: int = 0
-var all_cargo_loaded: bool = false
-
-var _airport: Node3D
-var _takeoff: Takeoff
-var _cargo: CargoManager
-var _flight_loop: FlightLoop
-var _results: FlightResults
+# Declaring tracking variables
+var phase: int = Phase.LOBBY # where the round is, on every computer
+var round_number: int = 0 # how many rounds the server started
+var all_cargo_loaded: bool = false # true while every crate sits in the plane
+var _airport: Node3D # this round's airport (null in the lobby)
+var _takeoff: Takeoff # the airport's takeoff: its phase drives TAKEOFF and FLYING
+var _cargo: CargoManager # the airport's cargo: tells when everything is loaded
+var _flight_loop: FlightLoop # the airport's flight clock: the flight lands once it reaches flight_seconds
+var _results: FlightResults # the airport's results: frozen when the flight ends, then shown
 var _integrity: Integrity # the airport's integrity: its crash ends the flight
 var _director: ChallengeDirector # the airport's challenge director: stopped when the flight ends
-var _binding := false
-var _end_remaining := -1.0
-var _transition_layer: CanvasLayer
-var _shade: ColorRect
-var _message: Label
-var _shade_tween: Tween
-var _locked_player: CharacterBody3D
-var _physics_was_on := true
-var _camera_input_was_on := true
-var _interactor_process_was_on := true
-var _interactor_input_was_on := true
+var _binding := false # true while waiting for the airport to appear
+var _end_remaining := -1.0 # server: seconds left of the landing or crash cinematic before the results
+var _transition_layer: CanvasLayer # full-screen transition (screens only), shown when no cinematic plays
+var _shade: ColorRect # the transition's dark shade
+var _message: Label # the transition's title and detail
+var _shade_tween: Tween # the shade's fade
+var _lock := PlayerLock.new() # keeps our player still behind the transition
 
 
+# Called when the node enters the scene tree.
 func _enter_tree() -> void:
 	add_to_group(GROUP)
 
 
+# Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	HighLevelNetworkHandler.game_started.connect(_on_game_started)
 	HighLevelNetworkHandler.game_ended.connect(_on_game_ended)
 	if DisplayServer.get_name() != "headless":
 		_make_transition_screen()
+
+	# joining a game that already started
 	if HighLevelNetworkHandler.is_started:
 		_on_game_started()
 
 
+# Called when the node leaves the scene tree.
+func _exit_tree() -> void:
+	_lock.unlock()
+
+
+# Called every frame. 'delta' is the elapsed time since the previous frame.
+func _process(delta: float) -> void:
+	# Guard case for clients: the server decides when the flight and the cinematic end
+	if not multiplayer.is_server():
+		return
+
+	# landing once the flight clock (synced for late joiners too) is up
+	if phase == Phase.FLYING and is_instance_valid(_flight_loop):
+		if _flight_loop.time_flying >= flight_seconds:
+			finish_flight(true)
+
+	# showing the results once the cinematic had its time
+	elif phase == Phase.LANDING or phase == Phase.GAME_OVER:
+		_end_remaining -= delta
+		if _end_remaining <= 0.0:
+			_end_remaining = INF
+			_show_results()
+
+
+# Called for input nothing else used.
+func _unhandled_input(event: InputEvent) -> void:
+	# F8 / F9 only work for the host in a debug run, after the takeoff
+	# Guard case for a release build, or not flying
+	if not OS.is_debug_build() or phase != Phase.FLYING:
+		return
+
+	# Guard case for anything but a fresh key press from the host
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if not HighLevelNetworkHandler.is_host():
+		return
+
+	if event.keycode == KEY_F8:
+		_request_debug_finish.rpc_id(1, true)
+	elif event.keycode == KEY_F9:
+		_request_debug_finish.rpc_id(1, false)
+
+
+# ---------------- binding to the airport ----------------
+
 func _on_game_started() -> void:
+	## This function starts looking for the new airport once the game starts
+	# Guard case for already looking
 	if _binding:
 		return
 	_binding = true
@@ -67,14 +124,19 @@ func _on_game_started() -> void:
 
 
 func _bind_airport() -> void:
-	# The lobby creates the airport after its own game_started callback.
-	for attempt in range(120):
+	## This function waits for the lobby to add the airport (it does so after its own game_started), then connects to it
+	for attempt in range(BIND_FRAMES):
 		await get_tree().process_frame
+
+		# Guard case for this node going away while waiting
 		if not is_inside_tree():
 			return
+
+		# Guard case for the airport not being there yet
 		var found := get_parent().get_node_or_null("Airport") as Node3D
 		if found == null:
 			continue
+
 		_airport = found
 		_takeoff = _airport.get_node_or_null("Takeoff") as Takeoff
 		_cargo = _airport.get_node_or_null("Cargo") as CargoManager
@@ -82,18 +144,14 @@ func _bind_airport() -> void:
 		_results = _airport.get_node_or_null("FlightResults") as FlightResults
 		_integrity = _airport.get_node_or_null("Integrity") as Integrity
 		_director = _airport.get_node_or_null("ChallengeDirector") as ChallengeDirector
+
+		# Guard case for an airport missing what the round needs
 		if _takeoff == null or _cargo == null or _flight_loop == null or _results == null:
 			push_error("Game loop: airport is missing Takeoff, Cargo, FlightLoop or FlightResults")
 			_binding = false
 			return
 
-		# Cosmetic guides appear on every playable client, never on the room server.
-		if DisplayServer.get_name() != "headless" and _airport.get_node_or_null("LoadingGuides") == null:
-			var guide_scene := load("res://scenes/polish/airport_loading_decor.tscn") as PackedScene
-			if guide_scene != null:
-				var guides := guide_scene.instantiate()
-				guides.name = "LoadingGuides"
-				_airport.add_child(guides)
+		_add_loading_guides()
 
 		if not _takeoff.phase_changed.is_connected(_on_takeoff_phase_changed):
 			_takeoff.phase_changed.connect(_on_takeoff_phase_changed)
@@ -101,9 +159,10 @@ func _bind_airport() -> void:
 			_cargo.cargo_changed.connect(_on_cargo_changed)
 		if _integrity != null and not _integrity.crashed.is_connected(_on_integrity_crashed):
 			_integrity.crashed.connect(_on_integrity_crashed)
-		_on_cargo_changed(int(_cargo.call("_loaded_count")), _cargo.get_node("Crates").get_child_count())
+		_on_cargo_changed(_cargo.loaded_count(), _cargo.crate_count())
 		_binding = false
 
+		# the server starts the round; a client shows LOADING and asks the server where the round really is
 		if multiplayer.is_server():
 			if phase == Phase.LOBBY:
 				round_number += 1
@@ -113,7 +172,7 @@ func _bind_airport() -> void:
 				_set_phase(Phase.LOADING)
 			_request_state.rpc_id(1)
 
-		# Takeoff can already be in progress if this is a late-joining client.
+		# a late joiner may arrive with the takeoff already going
 		_on_takeoff_phase_changed(_takeoff.phase)
 		return
 
@@ -121,37 +180,44 @@ func _bind_airport() -> void:
 	push_warning("Game loop: airport did not appear after the game started")
 
 
+func _add_loading_guides() -> void:
+	## This function adds the cosmetic loading guides to the airport, on computers with a screen (never the room server)
+	# Guard case for a headless computer, or guides already there
+	if DisplayServer.get_name() == "headless" or _airport.get_node_or_null("LoadingGuides") != null:
+		return
+
+	var guide_scene := load(GUIDES_SCENE) as PackedScene
+	if guide_scene != null:
+		var guides := guide_scene.instantiate()
+		guides.name = "LoadingGuides"
+		_airport.add_child(guides)
+
+
 func _on_cargo_changed(loaded: int, total: int) -> void:
-	var newly_complete: bool = not all_cargo_loaded and total > 0 and loaded == total
+	## This function tracks whether every crate is loaded, and says so once during LOADING
+	## (the cockpit lever still starts the takeoff: this never does)
+	# loaded: crates in the plane
+	# total: every crate
+	var newly_complete := not all_cargo_loaded and total > 0 and loaded == total
 	all_cargo_loaded = total > 0 and loaded == total
 	if newly_complete and phase == Phase.LOADING:
 		loading_complete.emit(loaded, total)
-	# The existing cockpit lever still controls departure. Do not activate it here.
 
 
 func _on_takeoff_phase_changed(takeoff_phase: int) -> void:
+	## This function follows the takeoff: rolling moves the round to TAKEOFF, levelling off to FLYING
+	# takeoff_phase: the takeoff's new Phase
+	# Guard case for a flight that already ended
 	if phase == Phase.LANDING or phase == Phase.GAME_OVER or phase == Phase.RESULTS:
 		return
-	if takeoff_phase == 1 and phase == Phase.LOADING:
+
+	if takeoff_phase == Takeoff.Phase.TAKEOFF and phase == Phase.LOADING:
 		_set_phase(Phase.TAKEOFF)
-	elif takeoff_phase == 2 and (phase == Phase.LOADING or phase == Phase.TAKEOFF):
+	elif takeoff_phase == Takeoff.Phase.FLYING and (phase == Phase.LOADING or phase == Phase.TAKEOFF):
 		_set_phase(Phase.FLYING)
 
 
-func _process(delta: float) -> void:
-	if not multiplayer.is_server():
-		return
-
-	if phase == Phase.FLYING and is_instance_valid(_flight_loop):
-		# Use the team's flight clock, including its late-join synchronization.
-		if _flight_loop.time_flying >= flight_seconds:
-			finish_flight(true)
-	elif phase == Phase.LANDING or phase == Phase.GAME_OVER:
-		_end_remaining -= delta
-		if _end_remaining <= 0.0:
-			_end_remaining = INF
-			_show_results()
-
+# ---------------- ending the flight ----------------
 
 func _on_integrity_crashed() -> void:
 	## This function ends the flight as a crash when Integrity hits 0 (it fires on every computer; only the server acts)
@@ -159,10 +225,12 @@ func _on_integrity_crashed() -> void:
 
 
 func finish_flight(success: bool) -> void:
-	## This function ends the flight, once: landed (success) or crashed (server only)
-	# _on_integrity_crashed calls this with false; _process calls it with true once flight_seconds is up.
+	## This function ends the flight, once: landed or crashed (server only)
+	# success: true for a landing (flight_seconds are up), false for a crash (Integrity hit 0)
+	# Guard case for clients, or a flight that isn't going
 	if not multiplayer.is_server() or phase != Phase.FLYING:
 		return
+
 	# freezing the payout now, so nothing during the cinematic changes it, and calming the plane down
 	if is_instance_valid(_results):
 		_results.end_flight(success)
@@ -170,16 +238,20 @@ func finish_flight(success: bool) -> void:
 		_director.stop()
 	if is_instance_valid(_integrity):
 		_integrity.hold()
+
 	if success:
-		_begin_landing.rpc()
+		_set_landing.rpc()
 	else:
-		_begin_game_over.rpc()
+		_set_game_over.rpc()
 
 
 @rpc("authority", "call_local", "reliable")
-func _begin_landing() -> void:
+func _set_landing() -> void:
+	## This function runs on everyone when the plane lands: the landing cinematic plays (or the dark transition)
+	# Guard case for a flight that already ended
 	if phase == Phase.LANDING or phase == Phase.GAME_OVER:
 		return
+
 	_set_phase(Phase.LANDING)
 	if multiplayer.is_server():
 		_end_remaining = landing_seconds
@@ -187,19 +259,13 @@ func _begin_landing() -> void:
 		_show_transition("LANDING", "Touching down")
 
 
-func _landing_cinematic_active() -> bool:
-	# Called after phase_changed, so the local cutscene has a chance to start.
-	# If a client cannot show it, retain the existing dark transition fallback.
-	if DisplayServer.get_name() == "headless" or not is_instance_valid(_airport):
-		return false
-	var runtime := _airport.get_node_or_null("CutsceneRuntime")
-	return runtime != null and runtime.has_method("landing_cinematic_active") and bool(runtime.call("landing_cinematic_active"))
-
-
 @rpc("authority", "call_local", "reliable")
-func _begin_game_over() -> void:
+func _set_game_over() -> void:
+	## This function runs on everyone when the plane crashes: the crash cinematic plays (or the dark transition)
+	# Guard case for a flight that already ended
 	if phase == Phase.GAME_OVER or phase == Phase.LANDING:
 		return
+
 	_set_phase(Phase.GAME_OVER)
 	if multiplayer.is_server():
 		_end_remaining = game_over_seconds
@@ -207,26 +273,42 @@ func _begin_game_over() -> void:
 		_show_transition("GAME OVER", "The plane went down")
 
 
+func _landing_cinematic_active() -> bool:
+	## This function says if this computer is playing the landing cinematic (checked right after phase_changed,
+	## so the cutscene runtime had its chance to start it); if not, the dark transition shows instead
+	var runtime := _cutscene_runtime()
+	return runtime != null and runtime.landing_cinematic_active()
+
+
 func _crash_cinematic_active() -> bool:
+	## This function says if this computer is playing the crash cinematic (see _landing_cinematic_active)
+	var runtime := _cutscene_runtime()
+	return runtime != null and runtime.crash_cinematic_active()
+
+
+func _cutscene_runtime() -> CutsceneRuntime:
+	## This function finds the airport's cutscene runtime (null on a headless computer, or with no airport)
+	# Guard case for a headless computer or no airport: no cinematics here
 	if DisplayServer.get_name() == "headless" or not is_instance_valid(_airport):
-		return false
-	var runtime := _airport.get_node_or_null("CutsceneRuntime")
-	return runtime != null and runtime.has_method("crash_cinematic_active") and bool(runtime.call("crash_cinematic_active"))
+		return null
+	return _airport.get_node_or_null("CutsceneRuntime") as CutsceneRuntime
 
 
 func _show_results() -> void:
 	## This function shows the frozen results once the cinematic is over (server only)
-	if is_instance_valid(_results):
-		_results.show_results()
-		_enter_results.rpc()
-	else:
-		# no results to show: straight back to the waiting room
+	# Guard case for no results to show: straight back to the waiting room
+	if not is_instance_valid(_results):
 		HighLevelNetworkHandler.end_game()
+		return
+
+	_results.show_results()
+	_set_results.rpc()
 
 
 @rpc("authority", "call_local", "reliable")
-func _enter_results() -> void:
+func _set_results() -> void:
 	## This function runs on everyone when the results screen comes up
+	# Guard case for no flight that just ended
 	if phase != Phase.LANDING and phase != Phase.GAME_OVER:
 		return
 	_set_phase(Phase.RESULTS)
@@ -245,7 +327,7 @@ func _on_game_ended() -> void:
 	_binding = false
 	_end_remaining = -1.0
 	all_cargo_loaded = false
-	_unlock_after_transition()
+	_lock.unlock()
 	if _shade_tween != null:
 		_shade_tween.kill()
 	if _transition_layer != null:
@@ -253,21 +335,30 @@ func _on_game_ended() -> void:
 	_set_phase(Phase.LOBBY)
 
 
+# ---------------- late joiners and the debug keys ----------------
+
 @rpc("any_peer", "call_remote", "reliable")
 func _request_state() -> void:
+	## This function runs on the server when a computer binds its airport and asks where the round is
+	# Guard case for not being the server
 	if not multiplayer.is_server():
 		return
-	var state_to_send: int = phase
-	var round_to_send: int = round_number
+
+	var state_to_send: int = phase # the phase to tell them
+	var round_to_send: int = round_number # the round to tell them
+
 	# the game started but the server hasn't bound the new airport yet: it is about to be the next round
 	if state_to_send == Phase.LOBBY and HighLevelNetworkHandler.is_started:
 		state_to_send = Phase.LOADING
 		round_to_send += 1
-	_send_state.rpc_id(multiplayer.get_remote_sender_id(), state_to_send, maxi(round_to_send, 1))
+	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), state_to_send, maxi(round_to_send, 1))
 
 
 @rpc("authority", "call_remote", "reliable")
-func _send_state(server_phase: int, server_round: int) -> void:
+func _apply_state(server_phase: int, server_round: int) -> void:
+	## This function runs on a client with the server's phase and round, and covers a cinematic it missed
+	# server_phase: the server's Phase
+	# server_round: the server's round number
 	round_number = server_round
 	_set_phase(server_phase)
 	if server_phase == Phase.LANDING:
@@ -280,6 +371,9 @@ func _send_state(server_phase: int, server_round: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_debug_finish(success: bool) -> void:
+	## This function runs on the server when the host presses F8 (land) or F9 (crash) in a debug run
+	# success: true to land, false to crash
+	# Guard case for not being the server, or someone other than the host asking
 	if not multiplayer.is_server():
 		return
 	if multiplayer.get_remote_sender_id() != HighLevelNetworkHandler.host_id:
@@ -287,21 +381,12 @@ func _request_debug_finish(success: bool) -> void:
 	finish_flight(success)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	# F8 / F9 only work for the host in Godot's debug run, after takeoff ends.
-	if not OS.is_debug_build() or phase != Phase.FLYING:
-		return
-	if not event is InputEventKey or not event.pressed or event.echo:
-		return
-	if not HighLevelNetworkHandler.is_host():
-		return
-	if event.keycode == KEY_F8:
-		_request_debug_finish.rpc_id(1, true)
-	elif event.keycode == KEY_F9:
-		_request_debug_finish.rpc_id(1, false)
-
+# ---------------- phases ----------------
 
 func _set_phase(next_phase: int) -> void:
+	## This function moves the round to a new phase on this computer and tells everyone listening here
+	# next_phase: the new Phase
+	# Guard case for no change
 	if phase == next_phase:
 		return
 	phase = next_phase
@@ -310,6 +395,8 @@ func _set_phase(next_phase: int) -> void:
 
 
 static func phase_name(which: int) -> String:
+	## This function gives a phase's name, for logs
+	# which: the Phase
 	match which:
 		Phase.LOBBY: return "LOBBY"
 		Phase.LOADING: return "LOADING"
@@ -321,9 +408,12 @@ static func phase_name(which: int) -> String:
 	return "UNKNOWN"
 
 
+# ---------------- the dark transition (when no cinematic plays) ----------------
+
 func _make_transition_screen() -> void:
+	## This function builds the full-screen shade and message, hidden until needed
 	_transition_layer = CanvasLayer.new()
-	_transition_layer.layer = 200
+	_transition_layer.layer = TRANSITION_LAYER
 	_transition_layer.visible = false
 	add_child(_transition_layer)
 
@@ -331,7 +421,7 @@ func _make_transition_screen() -> void:
 	_transition_layer.add_child(_shade)
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shade.color = Color(0.02, 0.03, 0.06, 0.0)
+	_shade.color = SHADE_COLOR
 
 	_message = Label.new()
 	_transition_layer.add_child(_message)
@@ -339,72 +429,40 @@ func _make_transition_screen() -> void:
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_message.add_theme_font_size_override("font_size", 40)
-	_message.add_theme_color_override("font_color", Color(1.0, 0.91, 0.73))
+	_message.add_theme_font_size_override("font_size", MESSAGE_FONT_SIZE)
+	_message.add_theme_color_override("font_color", MESSAGE_COLOR)
 	_message.text = ""
 
 
 func _show_transition(title: String, detail: String) -> void:
+	## This function fades the screen dark with a message and locks our player behind it
+	# title: the big line
+	# detail: the line under it
+	# Guard case for a headless computer (no transition screen)
 	if _transition_layer == null:
 		return
-	_lock_for_transition()
+
+	_lock.lock(get_parent().get_node_or_null(str(multiplayer.get_unique_id())) as CharacterBody3D)
 	if _shade_tween != null:
 		_shade_tween.kill()
 	_transition_layer.visible = true
 	_message.text = title + "\n" + detail
 	_shade.color.a = 0.0
 	_shade_tween = create_tween()
-	_shade_tween.tween_property(_shade, "color:a", 0.93, 0.7)
+	_shade_tween.tween_property(_shade, "color:a", SHADE_ALPHA, SHADE_IN)
 
 
 func _hide_transition() -> void:
+	## This function fades the dark transition away (the player stays locked behind the results screen)
+	# Guard case for a headless computer (no transition screen)
 	if _transition_layer == null:
 		return
+
 	if _shade_tween != null:
 		_shade_tween.kill()
 	_message.text = ""
 	_shade_tween = create_tween()
-	_shade_tween.tween_property(_shade, "color:a", 0.0, 0.65)
+	_shade_tween.tween_property(_shade, "color:a", 0.0, SHADE_OUT)
 	await _shade_tween.finished
 	if is_instance_valid(_transition_layer):
 		_transition_layer.visible = false
-
-
-func _lock_for_transition() -> void:
-	if is_instance_valid(_locked_player):
-		return
-	var player := get_parent().get_node_or_null(str(multiplayer.get_unique_id())) as CharacterBody3D
-	if player == null:
-		return
-	_locked_player = player
-	_physics_was_on = player.is_physics_processing()
-	player.set_physics_process(false)
-	var pivot := player.get_node_or_null("CameraPivot")
-	if pivot != null:
-		_camera_input_was_on = pivot.is_processing_unhandled_input()
-		pivot.set_process_unhandled_input(false)
-	var interactor := player.get_node_or_null("Interactor")
-	if interactor != null:
-		_interactor_process_was_on = interactor.is_processing()
-		_interactor_input_was_on = interactor.is_processing_unhandled_input()
-		interactor.set_process(false)
-		interactor.set_process_unhandled_input(false)
-
-
-func _unlock_after_transition() -> void:
-	if not is_instance_valid(_locked_player):
-		_locked_player = null
-		return
-	_locked_player.set_physics_process(_physics_was_on)
-	var pivot := _locked_player.get_node_or_null("CameraPivot")
-	if pivot != null:
-		pivot.set_process_unhandled_input(_camera_input_was_on)
-	var interactor := _locked_player.get_node_or_null("Interactor")
-	if interactor != null:
-		interactor.set_process(_interactor_process_was_on)
-		interactor.set_process_unhandled_input(_interactor_input_was_on)
-	_locked_player = null
-
-
-func _exit_tree() -> void:
-	_unlock_after_transition()

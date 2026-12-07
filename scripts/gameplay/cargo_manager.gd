@@ -396,7 +396,12 @@ func _in_plane(spot: Vector3) -> bool:
 	return in_box and local.y >= -0.5 and local.y <= inside_size.y
 
 
-func _loaded_count() -> int:
+func crate_count() -> int:
+	## This function counts every crate in this level, loaded or not
+	return _crates.get_child_count()
+
+
+func loaded_count() -> int:
 	## This function counts the crates sitting inside the plane
 	var count = 0
 	for crate in _crates.get_children():
@@ -416,7 +421,7 @@ func loaded_value() -> int:
 
 func _emit_count() -> void:
 	## This function tells the HUD how many crates are loaded
-	cargo_changed.emit(_loaded_count(), _crates.get_child_count())
+	cargo_changed.emit(loaded_count(), crate_count())
 
 
 func _hands(id: int) -> Carry:

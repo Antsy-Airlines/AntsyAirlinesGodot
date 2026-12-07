@@ -307,7 +307,7 @@ func _state() -> Dictionary:
 			"loaded": crate.loaded,
 			"pos": _vec(crate.global_position),
 		}
-	s["loaded"] = cargo._loaded_count()
+	s["loaded"] = cargo.loaded_count()
 
 	# who holds food or water, and who is asking for it
 	var food = current_scene.get_node_or_null("Airport/Plane/FoodService")
