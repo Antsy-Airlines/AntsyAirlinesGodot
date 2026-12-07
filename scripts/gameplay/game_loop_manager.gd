@@ -223,6 +223,11 @@ func _on_integrity_crashed() -> void:
 	finish_flight(false)
 
 
+func is_flying() -> bool:
+	## This function says if the plane is flying right now (the only phase where players can die)
+	return phase == Phase.FLYING
+
+
 func finish_flight(success: bool) -> void:
 	## This function ends the flight, once: landed or crashed (server only)
 	# success: true for a landing (flight_seconds are up), false for a crash (Integrity hit 0)

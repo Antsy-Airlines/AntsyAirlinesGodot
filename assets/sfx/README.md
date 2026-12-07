@@ -41,7 +41,7 @@ nothing.
 | `ready_up` | UI | A player presses Back to Lobby on the results screen |
 | `ui_click` | UI | Title screen, lobby menu and results buttons |
 | `passenger_blip` | 3D (per passenger) | One letter of a passenger's typed speech; replaces the generated blip, pitched per passenger |
-| `death` | positional | Reserved: a player dies (not built yet, nothing plays it) |
+| `death` | positional | A player dies in flight (fell out, or touched a spinning propeller) |
 
 Code: `Sfx.play(&"slot", position)`, `Sfx.play_ui(&"slot")`, `Sfx.loop(&"slot", node)` / `Sfx.stop(player)`
 (`scripts/audio/sfx.gd`). Add new slots to this table.

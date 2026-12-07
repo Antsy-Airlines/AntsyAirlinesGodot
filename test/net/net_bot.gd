@@ -287,11 +287,16 @@ func _state() -> Dictionary:
 	var flight = current_scene.get_node_or_null("Airport/FlightResults") if current_scene != null else null
 	s["results"] = flight.results if flight != null else {}
 
-	# every player we can see: name and where they stand
+	# every player we can see: name, where they stand, and whether they are dead (and hidden)
 	if current_scene != null:
 		for node in current_scene.get_children():
 			if node is CharacterBody3D:
-				s["players"][str(node.name)] = {"name": node.username, "pos": _vec(node.global_position)}
+				s["players"][str(node.name)] = {
+					"name": node.username,
+					"pos": _vec(node.global_position),
+					"dead": node.get_node_or_null("Life") != null and node.get_node("Life").dead, # read by node, not the Life class: naming it compiles it before the autoloads exist
+					"hidden": not node.get_node("CharacterMesh").visible,
+				}
 
 	# Guard case for no airport yet
 	var cargo = _cargo()
@@ -343,6 +348,8 @@ func _state() -> Dictionary:
 		s["prompt"] = me.get_node("Interactor").prompt # the E hint our screen shows
 		s["speed"] = me.carry.speed_mul
 		s["held_item"] = me.carry.item
+		var spectator = me.get_node_or_null("Spectator")
+		s["spectating"] = spectator.target_name() if spectator != null and spectator.spectating else "" # who our dead player watches
 
 	_add_passengers(s, me)
 	return s
