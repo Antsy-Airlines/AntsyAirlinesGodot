@@ -67,6 +67,7 @@
 [ext_resource type="Script" path="res://scripts/ui/objective_hud.gd" id="64_objective_hud"]
 [ext_resource type="Script" path="res://scripts/gameplay/landing.gd" id="65_landing"]
 [ext_resource type="Script" path="res://scripts/props/gear_lever.gd" id="66_gear_lever"]
+[ext_resource type="Script" path="res://scripts/audio/chaos_audio.gd" id="67_chaos_audio"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -642,3 +643,13 @@ script = ExtResource("64_objective_hud")
 takeoff = NodePath("../Takeoff")
 cargo = NodePath("../Cargo")
 plane = NodePath("../Plane")
+
+[node name="ChaosAudio" type="Node" parent="." unique_id=1166477902 node_paths=PackedStringArray("takeoff", "door", "box", "turbulence", "food", "landing", "gear_lever")]
+script = ExtResource("67_chaos_audio")
+takeoff = NodePath("../Takeoff")
+door = NodePath("../Plane/EmergencyDoor")
+box = NodePath("../Plane/ElectricalBox")
+turbulence = NodePath("../Plane/Turbulence")
+food = NodePath("../Plane/FoodService")
+landing = NodePath("../Plane/Landing")
+gear_lever = NodePath("../Plane/Landing/GearLever")
