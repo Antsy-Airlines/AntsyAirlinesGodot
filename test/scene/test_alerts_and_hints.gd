@@ -32,7 +32,7 @@ func _fly() -> void:
 	_takeoff.phase = _takeoff.Phase.FLYING
 
 
-func _panel() -> PanelContainer:
+func _panel() -> Control:
 	## This function gives the alert panel
 	return _alerts.get_child(0)
 
@@ -118,6 +118,53 @@ func test_the_payout_follows_the_damage_and_rating() -> void:
 	assert_int(bar.payout()).is_equal(280) # 350 x 4/5
 	await await_idle_frame()
 	assert_str(bar.payout_label.text).is_equal("$280")
+
+
+# ---------------- task cards ----------------
+
+func test_each_problem_gets_a_card_that_slides_in_and_out() -> void:
+	_fly()
+	var door = _plane.get_node("EmergencyDoor")
+	door.start()
+	await await_millis(600)
+	assert_bool(_alerts.cards.has("door")).is_true()
+	var slot = _alerts.cards["door"]
+	assert_float(slot.open).is_equal(1.0) # fully slid in
+	assert_str(slot.card.title_label.text).is_equal("DOOR OPEN")
+	assert_str(slot.card.time_label.text).ends_with("s")
+
+	door.shut()
+	await await_millis(100)
+	assert_bool(_alerts.cards.has("door")).is_false() # sliding out
+	await await_millis(600)
+	assert_bool(is_instance_valid(slot)).is_false() # and gone
+	assert_bool(_panel().visible).is_false()
+
+
+func test_a_card_goes_red_as_its_time_runs_out() -> void:
+	_fly()
+	var food = _plane.get_node("FoodService")
+	var seat_name = food.open_request("", "food")
+	await await_idle_frame()
+	var card = _alerts.cards["requests"].card
+	assert_bool(card.urgent).is_false()
+	assert_float(card.fraction).is_greater(0.9)
+	food.requests[seat_name].time_left = 1.0
+	await await_idle_frame()
+	assert_bool(card.urgent).is_true()
+	assert_bool(card.ring_color().is_equal_approx(card.color)).is_false() # on its way to red
+
+
+func test_a_long_list_drops_details_to_stay_clear_of_the_hint() -> void:
+	_fly()
+	for name in ["EmergencyDoor", "ElectricalBox", "RouteChange", "EngineFailure", "Turbulence"]:
+		_plane.get_node(name).start()
+	_plane.get_node("FoodService").open_request("", "food")
+	await await_millis(600)
+	var bottom = _panel().get_global_rect().end.y
+	var room = _alerts.get_viewport().get_visible_rect().size.y - _alerts.LIST_BOTTOM_GAP
+	assert_float(bottom).is_less_equal(room + 1.0)
+	assert_bool(_alerts.cards.values()[0].card.compact).is_false() # the most urgent keeps its detail
 
 
 # ---------------- the plane diagram ----------------
