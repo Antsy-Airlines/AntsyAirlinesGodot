@@ -83,6 +83,6 @@ func _label(item_name: String, words: String, place: Vector3, size: int, color: 
 	label.pixel_size = 0.0065
 	label.modulate = color
 	label.outline_size = 8
-	label.billboard = Label3D.BILLBOARD_ENABLED
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = place
 	add_child(label)
