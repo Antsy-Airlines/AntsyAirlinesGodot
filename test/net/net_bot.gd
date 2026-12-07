@@ -336,7 +336,9 @@ func _state() -> Dictionary:
 			}
 		s["seated"] = []
 		for p in escort.passengers.passengers:
-			if p.state == Passenger.State.SEATED:
+			# the enum is read through the instance: naming the Passenger class here would compile passenger.gd
+			# when this script loads, before the autoloads it uses exist, and the bot would fail to start
+			if p.state == p.State.SEATED:
 				s["seated"].append(str(p.seat.name))
 	var me = _me()
 	if me != null:
