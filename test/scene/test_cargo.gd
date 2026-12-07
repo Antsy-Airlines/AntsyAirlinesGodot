@@ -141,7 +141,7 @@ func test_load_a_crate_inside_the_plane() -> void:
 	var crate = _world.crate("Crate1")
 	assert_bool(crate.loaded).is_true()
 	assert_int(crate.holder_id).is_equal(0)
-	assert_bool(_cargo._in_plane(crate.global_position)).is_true()
+	assert_bool(_cargo.is_in_plane(crate.global_position)).is_true()
 	assert_float(crate.global_position.y).is_equal_approx(_zone().global_position.y, 0.05)
 	assert_array(_counts).contains(["1/8"])
 
@@ -194,8 +194,8 @@ func test_loaded_crates_stay_put_once_the_plane_leaves() -> void:
 func test_the_ground_under_the_plane_is_not_inside() -> void:
 	# the apron right under the cabin and right behind the cargo door
 	var mid = _zone().global_position
-	assert_bool(_cargo._in_plane(Vector3(mid.x, 0.0, mid.z))).is_false()
-	assert_bool(_cargo._in_plane(_world.airport.get_node("Plane/Doors/CargoDoor/OutsideReach").global_position)).is_false()
+	assert_bool(_cargo.is_in_plane(Vector3(mid.x, 0.0, mid.z))).is_false()
+	assert_bool(_cargo.is_in_plane(_world.airport.get_node("Plane/Doors/CargoDoor/OutsideReach").global_position)).is_false()
 
 
 func test_dropping_at_a_wall_keeps_the_crate_inside() -> void:
@@ -303,7 +303,7 @@ func test_two_players_lift_carry_and_load_a_heavy_crate() -> void:
 	_cargo.interact(2)
 
 	assert_bool(crate.loaded).is_true()
-	assert_bool(_cargo._in_plane(crate.global_position)).is_true()
+	assert_bool(_cargo.is_in_plane(crate.global_position)).is_true()
 	await await_millis(50)
 	assert_float(me.carry.speed_mul).is_equal(1.0)
 
@@ -404,14 +404,14 @@ func test_inside_edges() -> void:
 	var top = _cargo.inside_size.y
 
 	# the middle and just inside each edge count
-	assert_bool(_cargo._in_plane(zone.global_position)).is_true()
-	assert_bool(_cargo._in_plane(zone.to_global(Vector3(half.x - 0.05, top - 0.05, half.z - 0.05)))).is_true()
+	assert_bool(_cargo.is_in_plane(zone.global_position)).is_true()
+	assert_bool(_cargo.is_in_plane(zone.to_global(Vector3(half.x - 0.05, top - 0.05, half.z - 0.05)))).is_true()
 
 	# just past the sides, the ends, the ceiling and the floor do not
-	assert_bool(_cargo._in_plane(zone.to_global(Vector3(half.x + 0.05, 0, 0)))).is_false()
-	assert_bool(_cargo._in_plane(zone.to_global(Vector3(0, 0, -half.z - 0.05)))).is_false()
-	assert_bool(_cargo._in_plane(zone.to_global(Vector3(0, top + 0.05, 0)))).is_false()
-	assert_bool(_cargo._in_plane(zone.to_global(Vector3(0, -0.55, 0)))).is_false()
+	assert_bool(_cargo.is_in_plane(zone.to_global(Vector3(half.x + 0.05, 0, 0)))).is_false()
+	assert_bool(_cargo.is_in_plane(zone.to_global(Vector3(0, 0, -half.z - 0.05)))).is_false()
+	assert_bool(_cargo.is_in_plane(zone.to_global(Vector3(0, top + 0.05, 0)))).is_false()
+	assert_bool(_cargo.is_in_plane(zone.to_global(Vector3(0, -0.55, 0)))).is_false()
 
 
 func test_hud_shows_the_count_and_the_hint() -> void:

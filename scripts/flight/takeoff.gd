@@ -42,7 +42,7 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		plane.shift_handle.toggled.connect(_on_handle_toggled)
 		# the cargo ramp starts lowered, so loading is just carry in and press E (the takeoff closes it)
-		var ramp = plane.get_door("CargoDoor")
+		var ramp: PlaneDoor = plane.get_door("CargoDoor")
 		if ramp != null:
 			ramp.set_open(true)
 	else:
@@ -216,7 +216,7 @@ func _request_state() -> void:
 	if phase == Phase.PARKED:
 		return
 	# time_in stops once the plane levels off, so a flight already going adds the flight loop's own clock
-	var at_time = time_in
+	var at_time: float = time_in
 	if phase == Phase.FLYING:
 		at_time = roll_time + climb_time + flight_loop.time_flying
 	_start.rpc_id(multiplayer.get_remote_sender_id(), at_time)
