@@ -30,7 +30,7 @@ nothing.
 | `countdown_beep` | UI | Once a second in the last 10 s of the loading countdown | no file (silent) |
 | `sliding_door_open` | positional | The airport's automatic glass door slides open (a player walks up) | no file (silent) |
 | `sliding_door_close` | positional | The airport's automatic glass door slides shut (the last player walks away) | no file (silent) |
-| `takeoff` | positional | The takeoff starts (on top of the engine start sound) | real (`takeoff`) |
+| `takeoff` | UI | The takeoff starts (on top of the engine start sound); flat because the chase camera is far from the plane, and fades out when a crew skip jumps past the takeoff | real (`takeoff`) |
 | `cabin_noise` | loop | Cabin white noise while the plane is flying (the engines are paused then) | real (`airplane_white_noise_loop.ogg`, imported with Loop on) |
 | `electrical_failure` | positional | The electrical box fails | real (`short_circuit`) |
 | `electrical_repair` | loop | Crackling at the electrical box while a player repairs it with the toolkit (stops on pause, fix or reset) | real (`electricity_sound`) |
@@ -43,8 +43,8 @@ nothing.
 | `passenger_seated` | positional | A led passenger sits back down | no file (silent) |
 | `challenge_fixed` | positional | The electrical box is repaired, the door is shut, or the turbulence climb is done | real (`task_completed`) |
 | `integrity_low` | UI | Integrity drops to 25 or below | real (`task_failed`) |
-| `explosion` | UI | The fireball in the crash cinematic (with `plane_impact`; not when a crew skip jumps past it) | real (`explosion_8_bit`) |
-| `plane_impact` | UI | The wheels touch the runway in the landing cinematic, and the plane hits in the crash cinematic (not when a crew skip jumps past it) | real (`landing_or_crash`) |
+| `explosion` | UI | The fireball in the crash cinematic (with `plane_impact`, 4 dB quieter; not when a crew skip jumps past it, and fades out on a skip) | real (`explosion_8_bit`) |
+| `plane_impact` | UI | The wheels touch the runway in the landing cinematic, and the plane hits in the crash cinematic (not when a crew skip jumps past it, and fades out on a skip) | real (`landing_or_crash`) |
 | `applause` | UI | The passengers clap when the results show after a safe landing (not after a crash) | no file (silent) |
 | `flight_success` | UI | Stinger when the results show after a safe landing (with the applause) | real (`flight_success`) |
 | `flight_fail` | UI | Stinger when the results show after a crash | real (`flight_fail`) |
@@ -58,5 +58,6 @@ nothing.
 Status: "no file (silent)" slots have no sound yet; drop a file in to give them one. A "temporary lever copy" slot
 still holds a copy of `assets/plane/Sounds/mechanical_lever.mp3`; replace the file to give it its real sound.
 
-Code: `Sfx.play(&"slot", position)`, `Sfx.play_ui(&"slot")`, `Sfx.loop(&"slot", node)` / `Sfx.stop(player)`
+Code: `Sfx.play(&"slot", position)`, `Sfx.play_ui(&"slot")`, `Sfx.loop(&"slot", node)` / `Sfx.stop(player)`;
+stop or fade a kept one-shot player with `Sfx.stop_if_playing(player, &"slot")` / `Sfx.fade_out(player, &"slot", seconds)`
 (`scripts/audio/sfx.gd`). Add new slots to this table.
