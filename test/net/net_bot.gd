@@ -126,6 +126,10 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_at_bag()
 		"hole": # hole: stand in the aisle level with the blown window, facing it
 			_stand_at_hole()
+		"extinguisher": # extinguisher: stand beside the extinguisher at the front of the cabin
+			_stand_at_extinguisher()
+		"firespot": # firespot: stand a metre behind the first burning spot, facing it
+			_stand_at_fire()
 		"leave": # leave the lobby on purpose
 			_net.leave_lobby()
 		"ready": # press Back to Lobby on the results screen
@@ -224,6 +228,26 @@ func _stand_at_hole() -> void:
 	var spot = hole.global_position + hole.global_basis.z * 1.2
 	spot.y = plane.to_global(Vector3(0, -0.55, 0)).y
 	var look = -hole.global_basis.z
+	_tp(spot, rad_to_deg(atan2(look.x, look.z)))
+
+
+func _stand_at_extinguisher() -> void:
+	## This function moves our player beside the extinguisher, facing it (read from the level)
+	var ext = current_scene.get_node("Airport/Plane/Extinguisher")
+	var spot = ext.global_transform * Vector3(0.6, 0.05, 0)
+	var look = -ext.global_basis.x # the extinguisher is on our -x side, so we face it
+	_tp(spot, rad_to_deg(atan2(look.x, look.z)))
+
+
+func _stand_at_fire() -> void:
+	## This function moves our player a metre behind the first burning spot (toward the cockpit), facing it
+	var fire = current_scene.get_node("Airport/Plane/CabinFire")
+	var i = fire.burning.find(true)
+	# Guard case for nothing burning
+	if i < 0:
+		return
+	var spot = fire.to_global(fire.spots[i].position + Vector3(0, 0.05, 1.0))
+	var look = -fire.global_basis.z
 	_tp(spot, rad_to_deg(atan2(look.x, look.z)))
 
 
@@ -367,6 +391,7 @@ func _state() -> Dictionary:
 				s["seated"].append(str(p.seat.name))
 	s["bags"] = NetRoom.bags_state(current_scene.get_node("Airport/Plane"))
 	s["breach"] = NetRoom.breach_state(current_scene.get_node("Airport/Plane"))
+	s["fire"] = NetRoom.fire_state(current_scene.get_node("Airport/Plane"))
 	var me = _me()
 	if me != null:
 		s["prompt"] = me.get_node("Interactor").prompt # the E hint our screen shows

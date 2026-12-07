@@ -79,6 +79,11 @@ func _run(parts: PackedStringArray) -> bool:
 			var hole = _plane().get_node("Depressurization")
 			hole.start()
 			hole._set_active.rpc(true, parts[1].to_int() if parts.size() > 1 else 0)
+		"fire": # fire <spot> [spread]: a spot catches fire; it only spreads if "spread" is given
+			var fire = _plane().get_node("CabinFire")
+			if parts.size() < 3 or parts[2] != "spread":
+				fire.spread_chance = 0.0
+			fire.ignite(parts[1].to_int() if parts.size() > 1 else 0)
 		"quick": # quick: a short loading countdown and takeoff, challenges every second, short cinematics
 			_quick()
 		"land": # land: the flight lands now (like the host's F8)
@@ -166,6 +171,7 @@ func _state() -> Dictionary:
 		s["out"][seat_name] = {"leader": escort.out[seat_name].leader}
 	s["bags"] = bags_state(_plane())
 	s["breach"] = breach_state(_plane())
+	s["fire"] = fire_state(_plane())
 	return s
 
 
@@ -188,3 +194,15 @@ static func breach_state(plane: Node3D) -> Dictionary:
 	if hole == null:
 		return {}
 	return {"active": hole.active, "window": hole.window, "patcher": hole.patcher_id, "percent": hole.percent()}
+
+
+static func fire_state(plane: Node3D) -> Dictionary:
+	## This function gives which spots burn, who sprays which, and who holds the extinguisher
+	# plane: the plane
+	var fire = plane.get_node_or_null("CabinFire")
+	if fire == null:
+		return {}
+	var spraying = {}
+	for id in fire.sprayers:
+		spraying[str(id)] = fire.sprayers[id]
+	return {"burning": fire.burning.duplicate(), "sprayers": spraying, "holder": plane.get_node("Extinguisher").holder_id}
