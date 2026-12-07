@@ -6,6 +6,9 @@ extends Node3D
 ## - Landing / game over: a stand-in plane on a local stage lands on a runway, or crashes in the clouds.
 ## The server still owns the takeoff, the flight phase, the cargo and every player position: this never moves the
 ## live plane. While a cinematic plays it locks our own player and hides the gameplay HUDs, then restores them.
+## The landing and the crash can be skipped by a crew vote (CinematicSkipVote): they jump to their last frame and
+## end the normal way. The intro and the takeoff can't: the intro plays at a different time on each computer, and
+## the takeoff camera only follows the real takeoff, which goes on the same either way.
 ## The lobby adds it under the airport on computers with a screen; it frees itself on a headless one.
 
 # Declaring Default/Const variables
@@ -70,6 +73,8 @@ func _ready() -> void:
 	var game_loop := get_tree().get_first_node_in_group(GameLoopManager.GROUP) as GameLoopManager
 	if game_loop != null:
 		game_loop.phase_changed.connect(_on_game_loop_phase)
+		if game_loop.skip_vote != null:
+			game_loop.skip_vote.skipped.connect(_on_cinematic_skipped)
 	_intro_with_timer_waiting.call_deferred()
 
 
@@ -263,6 +268,15 @@ func _play_live_crash() -> void:
 		return
 	_clear_stage()
 	# the player stays locked behind the results screen; _exit_tree lets go when the airport goes away
+
+
+func _on_cinematic_skipped() -> void:
+	## This function jumps the landing or crash to its last frame when the crew voted to skip it; the director then
+	## ends it the normal way, so _play_live_landing / _play_live_crash clean up exactly as after a full run
+	# Guard case for no landing or crash stage playing here (a late joiner sees the dark transition instead)
+	if _stage == null or not director.playing:
+		return
+	director.skip_to_end()
 
 
 func _make_stage(stage_name: String) -> bool:

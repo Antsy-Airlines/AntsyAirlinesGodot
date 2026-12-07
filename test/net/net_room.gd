@@ -75,6 +75,9 @@ func _run(parts: PackedStringArray) -> bool:
 			_walk_away(_sent)
 		"quick": # quick: a short loading countdown and takeoff, challenges every second, short cinematics
 			_quick()
+		"slowend": # slowend: long cinematics (30 s), so a skip vote has time to happen
+			_loop().landing_seconds = 30.0
+			_loop().game_over_seconds = 30.0
 		"land": # land: the flight lands now (like the host's F8)
 			_loop().finish_flight(true)
 		"crash": # crash: Integrity drops to 0, which crashes the plane
@@ -151,6 +154,8 @@ func _state() -> Dictionary:
 	var loop = current_scene.get_node_or_null("GameLoop") if current_scene != null else null
 	s["phase"] = loop.phase if loop != null else -1
 	s["round"] = loop.round_number if loop != null else 0
+	var vote = loop.get_node_or_null("SkipVote") if loop != null else null
+	s["skip_votes"] = [vote.votes, vote.total] if vote != null else [0, 0]
 	# Guard case for no airport yet
 	if _plane() == null:
 		return s
