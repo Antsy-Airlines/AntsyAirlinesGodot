@@ -47,6 +47,18 @@ func _process(_delta: float) -> void:
 		_check_heavy()
 
 
+func get_marker_position(player: Node3D) -> Vector3:
+	## This function floats the marker over the crate E would pick up, and shows none while one is in our hands
+	## (see Interactable)
+	# player: the player asking
+	# Guard case for a crate in hand (E puts it down where we stand), or none in reach
+	var id: int = player.name.to_int()
+	var crate = _nearest_free(player.global_position, id) if _held_by(id) == null else null
+	if crate == null:
+		return NO_MARKER
+	return marker_over(crate)
+
+
 func get_prompt(player: Node3D) -> String:
 	## This function says what pressing E would do for a player right now (see Interactable)
 	# player: the player asking

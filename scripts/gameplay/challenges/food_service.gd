@@ -81,6 +81,15 @@ func get_distance(player: Node3D) -> float:
 	return _floor_distance(p.global_position, player.global_position)
 
 
+func get_marker_position(player: Node3D) -> Vector3:
+	## This function floats the marker over the passenger E would serve (see Interactable)
+	# player: the player asking
+	var p = _nearest_request(player)
+	if p == null:
+		return NO_MARKER
+	return marker_over(p)
+
+
 func get_prompt(player: Node3D) -> String:
 	## This function says what pressing E would do for the nearest passenger who asked (see Interactable)
 	# player: the player asking
@@ -118,7 +127,7 @@ func interact(id: int) -> void:
 # ---------------- the galley counters ----------------
 
 func counter_prompt(player: Node3D, item: String) -> String:
-	## This function says what pressing Q at a galley counter would do for a player ("" if nothing)
+	## This function says what pressing E at a galley counter would do for a player ("" if nothing)
 	# player: the player asking
 	# item: what that counter gives
 	var hands = Carry.of(player)
@@ -129,15 +138,15 @@ func counter_prompt(player: Node3D, item: String) -> String:
 
 	# empty hands take one; the same item goes back; anything else (the other item, a crate...) can't be swapped here
 	if hands.can_pick_up():
-		return "Press Q to take %s" % item
+		return "Press E to take %s" % item
 	if held.get(player.name.to_int(), "") == item:
-		return "Press Q to put the %s back" % item
+		return "Press E to put the %s back" % item
 	return ""
 
 
 func use_counter(id: int, item: String) -> void:
 	## This function takes an item from a counter or puts it back (server only; the Interactor checked the prompt)
-	# id: the player who pressed Q
+	# id: the player who pressed E
 	# item: what that counter gives
 	if held.get(id, "") == item:
 		_hand(id, "")

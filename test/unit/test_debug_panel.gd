@@ -11,14 +11,15 @@ var _allowed: bool = true # what the test action's availability check says
 func before_test() -> void:
 	_runs = 0
 	_allowed = true
-	_source = auto_free(Node.new())
+	_source = Node.new() # freed in after_test: auto_free frees too late and gdUnit counts it as an orphan
 	add_child(_source)
 
 
 func after_test() -> void:
 	DebugPanel.set_open(false)
-	if is_instance_valid(_source) and _source.is_inside_tree():
-		remove_child(_source)
+	# Guard case for a test that already freed it
+	if is_instance_valid(_source):
+		_source.free() # also leaves the tree, so its actions go
 
 
 func _add_test_action() -> void:

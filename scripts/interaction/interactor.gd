@@ -1,12 +1,13 @@
 class_name Interactor
 extends Node
-## Sits under a player. For our own player it finds the nearest Interactable we can use, shows its E prompt,
-## and asks the server to use it when E is pressed. The server checks again before anything happens.
-## Galley counters use Q instead (they stand next to the front doors), so the nearest Q thing is found
-## on its own, and when both are in reach the hint shows both lines.
-## Things you drag (a passenger out of their seat) use the left mouse button: pressing it asks the server to grab
-## the nearest one and letting go asks it to let go. Holding is checked every frame, so a release we never got
-## (the window lost focus, the Esc menu opened) still lets go.
+## Sits under a player. For our own player it picks the Interactable E would use, shows its prompt and a marker over
+## it, and asks the server to use it when E is pressed. The server checks again before anything happens.
+## Everything uses E. Of the things in reach, the one we aim at wins (how far it is off our view counts as extra
+## metres, AIM_WEIGHT), so a door and the galley counter beside it are told apart by looking at one. Something that
+## says it is 0 m away (a crate in our hands, a broken box with the toolkit) always wins, wherever we look.
+## Things you hold E on (hold_to_use: leading a passenger) are grabbed on the press and let go on the release.
+## Holding is checked every frame, so a release we never got (the window lost focus, the Esc menu opened) still
+## lets go.
 ## G drops whatever our hands hold: it asks the server, which hands the item back to the system it came from (Carry.drop).
 ## A dead player (Life) uses nothing: no prompt, no keys, and the server ignores their requests.
 
@@ -14,7 +15,10 @@ signal prompt_changed(text: String) # this computer: what the E hint should say 
 
 # Declaring Default/Const variables
 const SERVER_SLACK := 0.75 # extra metres the server allows, since it sees our position a little late
-const DROP_LINE_ITEMS := ["food", "water", "toolkit"] # held items that get a "Press G" line (crates and passengers already have E or the mouse)
+const DROP_LINE_ITEMS := ["food", "water", "toolkit"] # held items that get a "Press G" line (crates and passengers already have E)
+const AIM_WEIGHT := 1.5 # metres a thing counts as further away per radian it is off where we look (left/right)
+const EYE_HEIGHT := 1.75 # metres: where we look from when there is no camera pivot (matches the player rig)
+const SAME_SPOT := 0.6 # metres: our marker hides when a task marker already points within this of it
 
 # Getting References for everyone in the scene
 @onready var _player: Node3D = get_parent() # the player this belongs to
@@ -22,10 +26,8 @@ const DROP_LINE_ITEMS := ["food", "water", "toolkit"] # held items that get a "P
 # Declaring tracking variables
 var prompt: String = "" # what the E hint says right now
 var target: Interactable = null # what pressing E would use right now (null if nothing)
-var pick_target: Interactable = null # what pressing Q would use right now (null if nothing)
-var drag_target: Interactable = null # what holding left click would grab right now (null if nothing)
-var dragging: Interactable = null # what we asked to grab and haven't let go of yet (null if nothing)
-var _mouse_was_in_game: bool = false # if the mouse was captured last frame, so the click that takes it back never grabs
+var dragging: Interactable = null # what we hold E on and haven't let go of yet (null if nothing)
+var marker: WorldMarker = null # the marker over the target (our own player only; null elsewhere)
 
 
 # Called when the node enters the scene tree for the first time.
@@ -35,44 +37,49 @@ func _ready() -> void:
 	set_process(mine)
 	set_process_unhandled_input(mine)
 
+	# Guard case for other players and screenless servers: no marker to show
+	if not mine or HighLevelNetworkHandler.is_server_launch():
+		return
+	marker = WorldMarker.new()
+	marker.name = "InteractMarker"
+	marker.kind = WorldLabel.Kind.WARNING # yellow, so it reads apart from the amber task marker
+	marker.top_level = true # placed in world space, wherever we are
+	add_child(marker)
+
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(_delta: float) -> void:
-	# Guard case for a dead player: nothing to use, and nothing held to drag
+	# Guard case for a dead player: nothing to use, and nothing held
 	if Life.is_dead(_player):
 		dragging = null
 		clear_prompt()
 		return
 
-	target = _nearest_usable(&"interact")
-	pick_target = _nearest_usable(&"pick_up")
-	drag_target = _nearest_usable(&"drag")
+	target = _pick_target()
 
-	# letting go when the button isn't held any more, or the mouse left the game (Esc menu, focus lost)
-	if dragging != null and (not Input.is_action_pressed("drag") or not _mouse_in_game()):
+	# letting go when E isn't held any more, or the game lost the keyboard (Esc menu, focus lost)
+	if dragging != null and (not Input.is_action_pressed("interact") or not _mouse_in_game()):
 		_let_go()
-	_mouse_was_in_game = _mouse_in_game()
 
-	# one line for E, one for Q and one for the mouse, when there is something for each, and one for G while holding
+	# one line for E when there is something to use, and one for G while holding
 	var lines = []
-	for thing in [target, pick_target, drag_target]:
-		if thing != null:
-			lines.append(thing.get_prompt(_player))
+	if target != null:
+		lines.append(target.get_prompt(_player))
 	var drop_line = drop_prompt()
 	if drop_line != "":
 		lines.append(drop_line)
-	var text = "
-".join(lines)
+	var text = "\n".join(lines)
 	if text != prompt:
 		prompt = text
 		prompt_changed.emit(text)
+	_place_marker()
 
 
 func clear_prompt() -> void:
-	## This function drops what we were about to use and hides the E hint (for when this stops looking, like in a cutscene)
+	## This function drops what we were about to use and hides the E hint and marker (for when this stops looking, like in a cutscene)
 	target = null
-	pick_target = null
-	drag_target = null
+	if marker != null:
+		marker.hide_marker()
 	if prompt != "":
 		prompt = ""
 		prompt_changed.emit("")
@@ -101,47 +108,81 @@ func _unhandled_input(event: InputEvent) -> void:
 			_request_drop.rpc_id(1)
 		return
 
-	# letting go of the mouse button lets go of what we drag
-	if event.is_action_released("drag"):
+	# letting go of E lets go of what we hold E on
+	if event.is_action_released("interact"):
 		if dragging != null:
 			get_viewport().set_input_as_handled()
 			_let_go()
 		return
 
-	# E uses the E thing, Q the Q thing, left click grabs the drag thing; other keys don't matter here
-	var thing: Interactable = null
-	if event.is_action_pressed("interact"):
-		thing = target
-	elif event.is_action_pressed("pick_up"):
-		thing = pick_target
-	elif event.is_action_pressed("drag") and _mouse_was_in_game:
-		thing = drag_target
-		dragging = thing
-
-	# Guard case for nothing to use
-	if thing == null:
+	# Guard case for any other key, or E with nothing to use
+	if not event.is_action_pressed("interact") or target == null:
 		return
 
+	if target.hold_to_use:
+		dragging = target
 	get_viewport().set_input_as_handled()
-	_request_interact.rpc_id(1, thing.get_path())
+	_request_interact.rpc_id(1, target.get_path())
 
 
-func _nearest_usable(action: StringName) -> Interactable:
-	## This function finds the closest Interactable our player can use right now with a key (or null)
-	# action: "interact" (E), "pick_up" (Q) or "drag" (left click)
+func _pick_target() -> Interactable:
+	## This function picks what E would use right now: of the things in reach, the one we aim at, then the nearest
+	var eye: Transform3D = _eye()
 	var best: Interactable = null
-	var best_dist = INF
+	var best_score = INF
 	for node in get_tree().get_nodes_in_group(Interactable.GROUP):
 		var thing = node as Interactable
 		# Guard case for things out of reach or with nothing to do
-		if thing == null or thing.use_action != action or not thing.can_interact(_player):
+		if thing == null or not thing.can_interact(_player):
 			continue
 
-		var dist = thing.get_distance(_player) - thing.pick_bonus()
-		if dist < best_dist:
+		var dist: float = thing.get_distance(_player)
+		var score: float = dist - thing.pick_bonus()
+		# something that says it is 0 m away always wins wherever we look; the rest count how far off our view they are
+		if dist > 0.0:
+			score += AIM_WEIGHT * _off_aim(eye, thing)
+		if score < best_score:
 			best = thing
-			best_dist = dist
+			best_score = score
 	return best
+
+
+func _off_aim(eye: Transform3D, thing: Interactable) -> float:
+	## This function says how far a thing is off where we look, left or right only, in radians (0 = dead ahead,
+	## PI = behind us); up and down don't count, so something at our feet isn't beaten by something farther ahead
+	# eye: where we look from, looking down its -Z
+	# thing: what to measure
+	var spot: Vector3 = thing.get_marker_position(_player)
+	if not spot.is_finite():
+		spot = thing.global_position
+	var to_it := Vector2(spot.x - eye.origin.x, spot.z - eye.origin.z)
+	var look := Vector2(-eye.basis.z.x, -eye.basis.z.z)
+	# Guard case for a thing straight under or over us, or looking straight up or down
+	if to_it.length() < 0.05 or look.is_zero_approx():
+		return 0.0
+	return absf(look.angle_to(to_it))
+
+
+func _eye() -> Transform3D:
+	## This function says where our player looks from and which way (down its -Z): the camera pivot, or the body
+	var pivot := _player.get_node_or_null("CameraPivot") as Node3D
+	if pivot != null:
+		return pivot.global_transform
+	# the rig faces +Z, so turn it around to look down -Z
+	var body: Transform3D = _player.global_transform
+	return Transform3D(body.basis.rotated(body.basis.y.normalized(), PI), body.origin + Vector3.UP * EYE_HEIGHT)
+
+
+func _place_marker() -> void:
+	## This function floats our marker over the target, or hides it (nothing to use, or a task marker already points there)
+	# Guard case for no marker on this computer
+	if marker == null:
+		return
+	var spot: Vector3 = target.get_marker_position(_player) if target != null else Interactable.NO_MARKER
+	if not spot.is_finite() or WorldMarker.another_near(marker, spot, SAME_SPOT):
+		marker.hide_marker()
+		return
+	marker.point_at(spot)
 
 
 func _mouse_in_game() -> bool:
@@ -151,7 +192,7 @@ func _mouse_in_game() -> bool:
 
 
 func _let_go() -> void:
-	## This function asks the server to let go of what we drag
+	## This function asks the server to let go of what we hold E on
 	var thing = dragging
 	dragging = null
 
@@ -184,7 +225,7 @@ func _request_interact(target_path: NodePath) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _request_release(target_path: NodePath) -> void:
-	## This function runs on the server when this player lets go of the left mouse button on something they drag
+	## This function runs on the server when this player lets go of E on something they hold E on
 	# target_path: what they were dragging
 	# Guard case for someone letting go for a player that isn't theirs
 	var sender = multiplayer.get_remote_sender_id()
