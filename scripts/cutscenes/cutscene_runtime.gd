@@ -31,6 +31,7 @@ func _ready() -> void:
 	if game_loop != null:
 		game_loop.phase_changed.connect(_on_game_loop_phase)
 	_wait_for_player_and_intro.call_deferred()
+	_start_landing_recorder()
 
 
 func _wait_for_player_and_intro() -> void:
@@ -258,12 +259,100 @@ func _play_live_landing() -> void:
 	_landing_active = true
 	_lock_local_player()
 	# Fades back to the game at the end; the game loop then shows the results screen over it.
+	_replay_badge(_has_replay())
 	director.play_motion(LANDING_SECONDS, Callable(self, "_landing_frame"))
 	await director.cutscene_finished
+	_replay_badge(false)
 	if not is_inside_tree():
 		return
 	_clear_landing_stage()
+	_landing_active = false
 	# The player stays locked behind the results screen; _exit_tree releases them when the airport goes away.
+
+
+# ---------------- the landing replay ----------------
+# The recorder follows the real approach on this computer; the landing cinematic flies the display plane along
+# the same line (offset from the centreline, gear, how it ended), and the results screen can play it again.
+const LandingRecorderScript := preload("res://scripts/cinematics/landing_recorder.gd")
+const REPLAY_FROM := 0.55 # the replay shows the approach from here (share of it flown) to touchdown
+const TOUCHDOWN_AT := 0.69 # share of the cinematic where the wheels meet the runway
+
+var landing_recorder: Node
+var _replay_layer: CanvasLayer
+
+
+func _start_landing_recorder() -> void:
+	var landing := airport.get_node_or_null("Plane/Landing")
+	if landing == null or not landing.has_signal("approach_started"):
+		return
+	landing_recorder = LandingRecorderScript.new()
+	landing_recorder.name = "LandingRecorder"
+	add_child(landing_recorder)
+	landing_recorder.attach(landing)
+
+
+func _has_replay() -> bool:
+	return landing_recorder != null and bool(landing_recorder.call("has_replay"))
+
+
+func can_replay_landing() -> bool:
+	## This function says if the results screen may offer the landing replay
+	return _has_replay() and str(landing_recorder.get("result")) != "go_around"
+
+
+func play_landing_replay() -> void:
+	## This function plays the landing again (the results screen's Watch Replay button); returns when it is over
+	if _landing_active or director.playing or not is_inside_tree() or not _make_landing_stage():
+		return
+	_landing_active = true
+	_replay_badge(true)
+	director.play_motion(LANDING_SECONDS, Callable(self, "_landing_frame"))
+	await director.cutscene_finished
+	_replay_badge(false)
+	if is_inside_tree():
+		_clear_landing_stage()
+	_landing_active = false
+
+
+func _replay_badge(on: bool) -> void:
+	if on and _replay_layer == null:
+		_replay_layer = CanvasLayer.new()
+		_replay_layer.layer = 101
+		add_child(_replay_layer)
+		var badge := Label.new()
+		badge.text = "\u25CF REPLAY"
+		badge.add_theme_font_size_override("font_size", 26)
+		badge.add_theme_color_override("font_color", Color(1.0, 0.3, 0.27))
+		badge.add_theme_color_override("font_shadow_color", Color.BLACK)
+		badge.add_theme_constant_override("shadow_offset_x", 2)
+		badge.add_theme_constant_override("shadow_offset_y", 2)
+		badge.position = Vector2(36, 26)
+		_replay_layer.add_child(badge)
+		var blink := badge.create_tween().set_loops()
+		blink.tween_property(badge, "modulate:a", 0.25, 0.55)
+		blink.tween_property(badge, "modulate:a", 1.0, 0.55)
+	if _replay_layer != null:
+		_replay_layer.visible = on
+
+
+func replay_offset(progress: float) -> float:
+	## Metres off the centreline in the cinematic at progress (0..1), from the recording (0 without one)
+	if not _has_replay():
+		return 0.0
+	if progress >= TOUCHDOWN_AT:
+		return float(landing_recorder.call("touchdown_offset"))
+	var flown := lerpf(REPLAY_FROM, 1.0, progress / TOUCHDOWN_AT)
+	return float(landing_recorder.call("offset_at", flown))
+
+
+func _replay_gear_down(progress: float) -> bool:
+	if not _has_replay():
+		return true
+	return bool(landing_recorder.call("gear_at", lerpf(REPLAY_FROM, 1.0, minf(progress / TOUCHDOWN_AT, 1.0))))
+
+
+func _replay_result() -> String:
+	return str(landing_recorder.get("result")) if _has_replay() else "landed"
 
 
 func _make_landing_stage() -> bool:
@@ -337,24 +426,46 @@ func _landing_frame(progress: float) -> void:
 	if not is_instance_valid(_landing_visual) or not is_instance_valid(_landing_stage):
 		return
 	var travel := lerpf(-250.0, 235.0, progress)
-	var descent := clampf(progress / 0.69, 0.0, 1.0)
+	var descent := clampf(progress / TOUCHDOWN_AT, 0.0, 1.0)
 	var altitude := 72.0 * pow(1.0 - smoothstep(0.0, 1.0, descent), 1.2)
+	var belly := _replay_result() == "belly"
+	if belly and progress >= TOUCHDOWN_AT:
+		altitude -= 1.1 # no wheels: the fuselage scrapes the runway
 	var flare := -deg_to_rad(4.5) * sin(PI * clampf((progress - 0.49) / 0.26, 0.0, 1.0))
-	_landing_visual.transform = Transform3D(Basis(Vector3.RIGHT, flare), Vector3(0, altitude, travel))
+	# the recorded line: right of the centreline is +x on the stage; bank into the drift
+	var side := replay_offset(progress)
+	var drift := replay_offset(minf(progress + 0.02, 1.0)) - side
+	var bank := clampf(-drift * 0.18, -0.35, 0.35) * (1.0 - smoothstep(0.6, TOUCHDOWN_AT, progress))
+	var tilt := Basis(Vector3.FORWARD, bank) * Basis(Vector3.RIGHT, flare)
+	_landing_visual.transform = Transform3D(tilt, Vector3(-side, altitude, travel)) # the plane faces +z, so its right is -x
 
-	var camera_height := lerpf(18.0, 9.0, smoothstep(0.3, 0.8, progress))
-	var camera_back := lerpf(-90.0, -55.0, progress)
-	var offset := Vector3(41.0, camera_height, camera_back)
 	var cam := director.cinematic_camera
-	cam.global_position = _landing_visual.global_position + _landing_stage.global_basis * offset
-	cam.look_at(_landing_visual.global_position + Vector3.UP * 2.0, Vector3.UP)
-
-	if progress < 0.61:
-		_set_caption("FINAL APPROACH  |  DESCENDING")
-	elif progress < 0.75:
-		_set_caption("TOUCHDOWN!")
+	var target := _landing_visual.global_position + Vector3.UP * 2.0
+	if progress >= 0.5 and progress < 0.8:
+		# a low camera beside the touchdown zone watches the wheels meet the runway
+		cam.global_position = _landing_stage.to_global(Vector3(-30.0, 2.6, 110.0))
 	else:
-		_set_caption("LANDING COMPLETE  |  ROLLING OUT")
+		var camera_height := lerpf(18.0, 9.0, smoothstep(0.3, 0.8, progress))
+		var camera_back := lerpf(-90.0, -55.0, progress)
+		cam.global_position = _landing_visual.global_position + _landing_stage.global_basis * Vector3(41.0, camera_height, camera_back)
+	cam.look_at(target, Vector3.UP)
+
+	_set_caption(landing_caption(progress, side, _replay_gear_down(progress), _replay_result(), _has_replay()))
+
+
+static func landing_caption(progress: float, side: float, gear: bool, how: String, replay: bool) -> String:
+	if progress < 0.61:
+		if not replay:
+			return "FINAL APPROACH  |  DESCENDING"
+		var where := "ON THE CENTRELINE" if absf(side) < 0.5 else "%.0f m %s" % [absf(side), "RIGHT" if side > 0.0 else "LEFT"]
+		return "FINAL APPROACH  |  %s  |  GEAR %s" % [where, "DOWN" if gear else "UP"]
+	elif progress < 0.75:
+		if how == "belly":
+			return "BELLY LANDING!"
+		if replay:
+			return "TOUCHDOWN!  |  %.1f m OFF CENTRE" % absf(side)
+		return "TOUCHDOWN!"
+	return "LANDING COMPLETE  |  ROLLING OUT"
 
 
 func _clear_landing_stage() -> void:

@@ -36,6 +36,7 @@ const COUNT_TIME := 0.6 # seconds the payout counts up
 # Declaring tracking variables
 var _tween: Tween # the lines fading in and the payout counting up
 var airline_line: RichTextLabel # the route flown, the airline's bank and any route it unlocked
+var replay_button: Button # plays the landing again on this computer (only after a landing with a recording)
 
 
 # Called when the node enters the scene tree for the first time.
@@ -48,6 +49,7 @@ func _ready() -> void:
 
 	visible = false
 	_make_airline_line()
+	_make_replay_button()
 	_results.results_shown.connect(_show)
 	_results.ready_changed.connect(_show_ready)
 	_back_button.pressed.connect(_on_back)
@@ -95,6 +97,8 @@ func _show(results: Dictionary) -> void:
 	_payout_value.add_theme_color_override("font_color", AMBER if landed else RatingHud.BAD_COLOR)
 
 	_show_airline(results)
+	replay_button.visible = landed and _runtime() != null and bool(_runtime().call("can_replay_landing"))
+	replay_button.disabled = false
 	_back_button.disabled = false
 	_show_ready(_results.ready_ids.size())
 	_play_in(results.payout)
@@ -194,3 +198,38 @@ func _on_back() -> void:
 	## This function readies us up for the lobby (only once)
 	_back_button.disabled = true
 	_results.ready_up()
+
+
+# ---------------- watching the landing again ----------------
+
+func _make_replay_button() -> void:
+	## This function adds Watch Replay to the footer, before Back to Lobby
+	replay_button = Button.new()
+	replay_button.name = "ReplayButton"
+	replay_button.text = "Watch Replay"
+	replay_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	replay_button.visible = false
+	_back_button.add_sibling(replay_button)
+	_back_button.get_parent().move_child(replay_button, _back_button.get_index())
+	replay_button.pressed.connect(watch_replay)
+
+
+func _runtime() -> Node:
+	## This function finds the cutscene runtime next to the flight results (null in tests and tools without it)
+	var airport = _results.get_parent()
+	return airport.get_node_or_null("CutsceneRuntime") if airport != null else null
+
+
+func watch_replay() -> void:
+	## This function hides the card, plays the landing again on this computer only, then brings the card back
+	var runtime = _runtime()
+	# Guard case for no replay to show
+	if runtime == null or not bool(runtime.call("can_replay_landing")):
+		return
+	replay_button.disabled = true
+	visible = false
+	await runtime.call("play_landing_replay")
+	# the crew may have gone back to the lobby while we watched
+	if is_inside_tree():
+		visible = true
+		replay_button.disabled = false
