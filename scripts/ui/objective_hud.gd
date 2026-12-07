@@ -1,15 +1,15 @@
 extends CanvasLayer
-## Loading tasks: while the plane is parked, a task list in the top right says what to do next, and a marker in
+## Loading tasks: while the plane is parked, a task card in the top right says what to do next (its ring fills as
+## the crates go in), and a marker in
 ## the world (seen through walls, with the distance) points at where to go: the crates, the cargo ramp behind the
 ## tail, inside the plane, then the cockpit lever. Each player works out their own next step from what they carry.
 ## Hidden once the plane leaves (the alert list takes over) and during cinematics.
 
 # Declaring Default/Const variables
-const PANEL_STYLE := preload("res://scenes/ui/hud_panel_style.tres") # like the other HUD panels
+const TaskCard := preload("res://scripts/ui/task_card.gd") # the card, like the alert list's
 const DISPLAY_FONT := preload("res://assets/fonts/LilitaOne-Regular.ttf") # the marker is a sign, in the sign font
 const TITLE_COLOR := Color(0.98, 0.66, 0.22) # the HUD amber
 const STEP_COLOR := Color(1.0, 0.95, 0.85) # the step to do now
-const NOTE_COLOR := Color(0.72, 0.76, 0.84) # extra notes
 const MARKER_COLOR := Color(1.0, 0.82, 0.3) # the marker in the world
 const MARKER_HEIGHT := 1.6 # metres above the target the marker floats
 
@@ -20,8 +20,7 @@ const MARKER_HEIGHT := 1.6 # metres above the target the marker floats
 # Declaring tracking variables
 var step: String = "" # the step shown right now (for tests)
 var target: Vector3 = Vector3.ZERO # where the marker points right now
-var _panel: PanelContainer # the task list
-var _text: RichTextLabel # its text
+var _panel: PanelContainer # the task card (task_card.gd)
 var _marker: Label3D # the marker in the world
 
 
@@ -49,7 +48,7 @@ func _process(_delta: float) -> void:
 	var dist = me.global_position.distance_to(target)
 	_marker.global_position = target + Vector3.UP * MARKER_HEIGHT
 	_marker.text = "%s\n%d m\nv" % [_marker_name(), roundi(dist)]
-	_text.text = _task_text()
+	_show_task()
 
 
 func _work_out_step(me: Node3D) -> void:
@@ -118,14 +117,13 @@ func _marker_name() -> String:
 	return "LOAD HERE"
 
 
-func _task_text() -> String:
-	## This function writes the task list: the cargo so far, the step to do now, and how the loading ends
+func _show_task() -> void:
+	## This function fills the card in: the cargo so far and the step to do now (the top bar has the countdown)
 	var crates = cargo.get_node("Crates").get_children()
 	var loaded = crates.filter(func(c): return c.loaded).size()
-	return "[color=#%s][b]LOAD THE CARGO  %d/%d[/b][/color]\n[color=#%s]> %s[/color]\n[color=#%s]Follow the marker. The plane leaves when the timer ends or someone pulls the cockpit lever.[/color]" % [
-		TITLE_COLOR.to_html(false), loaded, crates.size(),
-		STEP_COLOR.to_html(false), step,
-		NOTE_COLOR.to_html(false)]
+	_panel.show_task("crate", "LOAD THE CARGO", step + "\nFollow the marker.", TITLE_COLOR, TaskCard.Ring.PROGRESS, float(loaded) / maxf(crates.size(), 1.0))
+	_panel.time_label.text = "%d/%d" % [loaded, crates.size()]
+	_panel.detail_label.add_theme_color_override("font_color", STEP_COLOR)
 
 
 func _me() -> Node3D:
@@ -142,28 +140,15 @@ func _cutscene_playing() -> bool:
 
 func _build() -> void:
 	## This function builds the task list in the top right and the marker in the world
-	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", PANEL_STYLE)
+	_panel = TaskCard.new()
 	_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_panel.offset_left = -380.0
+	_panel.offset_left = -TaskCard.WIDTH - 16.0
 	_panel.offset_right = -16.0
 	_panel.offset_top = 116.0 # below the lobby code panel (16 to 104)
-	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
 	_panel.add_to_group("hud_panel") # edge arrows keep clear of it
 	add_child(_panel)
-
-	_text = RichTextLabel.new()
-	_text.bbcode_enabled = true
-	_text.fit_content = true
-	_text.scroll_active = false
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size = Vector2(340, 0)
-	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_text.add_theme_font_size_override("normal_font_size", 15)
-	_text.add_theme_font_size_override("bold_font_size", 17)
-	_panel.add_child(_text)
 
 	# the marker lives in the airport, so it is in the 3D world
 	_marker = Label3D.new()

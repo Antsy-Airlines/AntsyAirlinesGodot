@@ -1,19 +1,30 @@
 extends CanvasLayer
-## Alert list: every problem going on right now, what it is, where to go and how long is left, in the top right
-## corner while the plane is flying. Crash threats (door, electrical box, turbulence) are red and come first,
-## passenger problems (requests, passengers out of their seats) are amber.
+## Alert list: every problem going on right now as a task card (task_card.gd) in the top right corner while the
+## plane is flying: its icon in a countdown ring, what it is, where to go and how long is left. Crash threats (door,
+## electrical box, turbulence...) are red and come first, passenger problems (requests, passengers out of their
+## seats) are amber. Cards slide in with a cabin chime, go red as their time runs out, and slide out with a
+## two-note chime once fixed.
 ## Every challenge keeps its state on every computer, so each player builds the list on their own.
 ## It also shows the plane diagram in the top left (plane_diagram.gd), which pulses where each problem is, and
 ## arrows at the screen edge to problems you can't see (edge_arrows.gd).
 
 # Declaring Default/Const variables
-const PANEL_STYLE := preload("res://scenes/ui/hud_panel_style.tres") # like the other HUD panels
 const HudStyle := preload("res://scripts/ui/hud_style.gd") # the HUD look
 const PlaneDiagram := preload("res://scripts/ui/plane_diagram.gd") # the drawing of the plane
 const EdgeArrows := preload("res://scripts/ui/edge_arrows.gd") # arrows to problems off screen
 const DANGER_COLOR := Color(1.0, 0.42, 0.36) # crash threats
 const PASSENGER_COLOR := Color(0.98, 0.66, 0.22) # passenger problems, like the HUD amber
 const DETAIL_COLOR := Color(0.78, 0.81, 0.88) # where to go and what to do
+const TaskCard := preload("res://scripts/ui/task_card.gd") # one card per problem
+const CARD_IN := preload("res://assets/Sounds/ui/card_in.wav") # a new problem
+const CARD_OUT := preload("res://assets/Sounds/ui/card_out.wav") # a problem fixed
+const CARD_URGENT := preload("res://assets/Sounds/ui/card_urgent.wav") # a countdown in its last third
+const SLIDE_IN_TIME := 0.4 # seconds for a card to slide in
+const SLIDE_OUT_TIME := 0.35 # seconds for a card to slide out
+const QUIET_KINDS: Array[String] = ["requests"] # problems that already chime on their own (chaos_audio.gd)
+const LIST_TOP := 116.0 # pixels: the list starts below the lobby code panel (16 to 104)
+const LIST_BOTTOM_GAP := 210.0 # pixels kept free at the bottom of the screen for the hint sign and the E prompt
+const CARD_GAP := 6 # pixels between cards
 const FLYING := 3 # GameLoopManager.Phase.FLYING
 
 @export var takeoff: Node # alerts only show while flying
@@ -27,8 +38,35 @@ const FLYING := 3 # GameLoopManager.Phase.FLYING
 @export var engine: Node # the engine failure
 
 # Declaring tracking variables
-var _panel: PanelContainer # the whole list
-var _rows: VBoxContainer # one label per alert
+var _panel: VBoxContainer # the card list
+var cards: Dictionary = {} # problem kind -> its Slot in the list (cards sliding out are no longer in here)
+var _sound_in: AudioStreamPlayer # plays CARD_IN
+var _sound_out: AudioStreamPlayer # plays CARD_OUT
+var _sound_urgent: AudioStreamPlayer # plays CARD_URGENT
+
+
+class Slot extends Control:
+	## One place in the card list: holds a card and slides it in from the right edge (and back out), growing and
+	## shrinking its height so the cards under it move smoothly
+	var card: PanelContainer # the card
+	var open: float = 0.0 # 0 = out of sight, 1 = fully in
+	var was_urgent: bool = false # the card was urgent last frame (for the tick)
+
+	func _init(the_card: PanelContainer) -> void:
+		card = the_card
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(card)
+		_layout()
+
+	func _process(_delta: float) -> void:
+		_layout()
+
+	func _layout() -> void:
+		var want = card.get_combined_minimum_size()
+		card.size = want
+		custom_minimum_size = Vector2(want.x, want.y * clampf(open * 2.0, 0.0, 1.0)) # height first, then the slide
+		card.position.x = (1.0 - clampf(open * 2.0 - 1.0, 0.0, 1.0)) * (want.x + 40.0)
+		card.modulate.a = clampf(open * 2.0 - 0.6, 0.0, 1.0)
 var diagram: Control # the plane diagram (plane_diagram.gd)
 var _map_panel: PanelContainer # the panel around it
 var edge_arrows: Control # arrows to problems off screen (edge_arrows.gd)
@@ -50,19 +88,72 @@ func _process(_delta: float) -> void:
 	var flying = _flying()
 	_map_panel.visible = flying and not _cutscene_playing()
 	edge_arrows.visible = _map_panel.visible
-	var lines = alerts() if flying else []
-	_panel.visible = not lines.is_empty()
-	if lines.is_empty():
-		return
+	_show_cards(problems() if flying and not _cutscene_playing() else [])
 
-	# reusing labels, adding or hiding them as the list grows and shrinks
-	while _rows.get_child_count() < lines.size():
-		_rows.add_child(_make_row())
-	for i in _rows.get_child_count():
-		var row: RichTextLabel = _rows.get_child(i)
-		row.visible = i < lines.size()
-		if row.visible:
-			row.text = lines[i]
+
+func _show_cards(list: Array) -> void:
+	## This function keeps one card per problem, in order: new ones slide in, fixed ones slide out
+	# list: the problems right now (see problems())
+	var seen = {}
+	for i in list.size():
+		var problem = list[i]
+		seen[problem.kind] = true
+		var slot: Slot = cards.get(problem.kind)
+		if slot == null:
+			slot = _add_card(problem)
+		slot.card.show_problem(problem)
+		if slot.card.urgent and not slot.was_urgent and problem.danger:
+			_sound_urgent.play()
+		slot.was_urgent = slot.card.urgent
+		_panel.move_child(slot, i)
+	for kind in cards.keys():
+		if not seen.has(kind):
+			_remove_card(kind)
+	_fit_cards()
+	_panel.visible = _panel.get_child_count() > 0
+
+
+func _fit_cards() -> void:
+	## This function keeps the list clear of the hint sign and E prompt at the bottom: if the cards would reach
+	## them, the least urgent cards (at the bottom) drop their detail line until the list fits
+	var room = get_viewport().get_visible_rect().size.y - LIST_TOP - LIST_BOTTOM_GAP
+	var slots = _panel.get_children()
+	var total = 0.0
+	for slot in slots:
+		total += slot.card.height(true) + CARD_GAP
+	for i in range(slots.size() - 1, -1, -1):
+		var card = slots[i].card
+		var squeeze = total > room
+		if squeeze:
+			total -= card.height(true) - card.height(false)
+		if card.compact != squeeze:
+			card.compact = squeeze
+
+
+func _add_card(problem: Dictionary) -> Slot:
+	## This function slides a new problem's card in, with a cabin chime
+	# problem: the new problem
+	var slot = Slot.new(TaskCard.new())
+	slot.card.show_problem(problem)
+	_panel.add_child(slot)
+	cards[problem.kind] = slot
+	var tween = slot.create_tween()
+	tween.tween_property(slot, "open", 1.0, SLIDE_IN_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if not QUIET_KINDS.has(problem.kind):
+		_sound_in.play()
+	return slot
+
+
+func _remove_card(kind: String) -> void:
+	## This function slides a fixed problem's card out, with a two-note chime, then frees it
+	# kind: which problem was fixed
+	var slot: Slot = cards[kind]
+	cards.erase(kind)
+	var tween = slot.create_tween()
+	tween.tween_property(slot, "open", 0.0, SLIDE_OUT_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_callback(slot.queue_free)
+	if _flying():
+		_sound_out.play() # fixed, not just the flight ending
 
 
 func alerts() -> Array:
@@ -184,21 +275,21 @@ func _flying() -> bool:
 
 func _build() -> void:
 	## This function builds the panel in the top right corner
-	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", PANEL_STYLE)
+	_panel = VBoxContainer.new()
+	_panel.add_theme_constant_override("separation", CARD_GAP)
 	_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_panel.offset_left = -360.0
+	_panel.offset_left = -TaskCard.WIDTH - 16.0
 	_panel.offset_right = -16.0
-	_panel.offset_top = 116.0 # below the lobby code panel (16 to 104)
+	_panel.offset_top = LIST_TOP
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
 	_panel.add_to_group("hud_panel") # edge arrows keep clear of it
 	add_child(_panel)
 
-	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override("separation", 8)
-	_panel.add_child(_rows)
+	_sound_in = _sound(CARD_IN, -6.0)
+	_sound_out = _sound(CARD_OUT, -6.0)
+	_sound_urgent = _sound(CARD_URGENT, -8.0)
 
 	# the plane diagram, top left (the landing scope sits under it)
 	_map_panel = PanelContainer.new()
@@ -231,18 +322,17 @@ func _build() -> void:
 	add_child(edge_arrows)
 
 
-func _make_row() -> RichTextLabel:
-	## This function makes one alert label
-	var row = RichTextLabel.new()
-	row.bbcode_enabled = true
-	row.fit_content = true
-	row.scroll_active = false
-	row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	row.custom_minimum_size = Vector2(320, 0)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_font_size_override("normal_font_size", 15)
-	row.add_theme_font_size_override("bold_font_size", 17)
-	return row
+func _sound(stream: AudioStream, db: float) -> AudioStreamPlayer:
+	## This function adds a flat (not 3D) player on the SFX bus, so the volume setting turns it down
+	# stream: what it plays
+	# db: how loud
+	var player = AudioStreamPlayer.new()
+	player.stream = stream
+	player.volume_db = db
+	if AudioServer.get_bus_index("SFX") != -1:
+		player.bus = &"SFX"
+	add_child(player)
+	return player
 
 
 func _seat_rows(plane: Node3D) -> PackedFloat32Array:
