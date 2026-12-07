@@ -76,6 +76,8 @@ func _unload_airport() -> void:
 		node.held_item = ""
 		node.speed_mul = 1.0
 		node.hands_free = true
+		node.emote = 0
+		node.knocked_down = false
 
 	_airport.queue_free()
 	_airport = null

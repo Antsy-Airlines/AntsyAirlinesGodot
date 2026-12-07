@@ -4,6 +4,7 @@ signal seat_changed(seated: bool) # emitted on every computer when this player s
 
 const SPEED = 5.0
 const JUMP_VELOCITY = 4.5
+const SHOVE_FADE = 6.0 # metres per second each second a turbulence shove dies away
 const MIN_STEP_HEIGHT = 0.01 # rises smaller than this are left to move_and_slide
 const STEP_PROBE_DISTANCE = 0.05 # how far past a ledge's edge the surface check looks
 
@@ -22,6 +23,9 @@ var username: String = "" # name from the title screen, set by the spawner befor
 var speed_mul: float = 1.0 # walk speed scale, lowered by the cargo manager while carrying something heavy
 var hands_free := true # false while carrying or holding a crate (set by the cargo manager), which blocks sprinting
 var held_item: String = "" # "food" or "water" from the galley, "" for empty hands (set on every computer by the food service)
+@export var emote: int = 0 # BodyLanguage.Emote playing now (0 = none), set by our own CharacterLife and synced
+@export var knocked_down: bool = false # true while turbulence has us flat on the floor, set by our own CharacterLife and synced
+var shove: Vector3 = Vector3.ZERO # metres per second a turbulence jolt pushes us, fading out (our own computer)
 
 
 @onready var char_mesh = $CharacterMesh
@@ -43,16 +47,22 @@ func _update_animation() -> void:
 	if seat != null:
 		animation_player.speed_scale = 1
 		animation_player.play("sit")
-	elif not on_floor:
+	elif knocked_down:
 		animation_player.speed_scale = 1
 		animation_player.play("fall")
+	elif not on_floor:
+		animation_player.speed_scale = 1
+		# rising off a jump, then falling
+		animation_player.play("jump" if velocity_proxy.y > 0.5 else "fall")
 	elif velocity_proxy.length() > 0.1:
+		# running plays the walk faster, so the feet keep up with the ground
+		var stride = clampf(Vector2(velocity_proxy.x, velocity_proxy.z).length() / SPEED, 0.6, 1.8)
 		# compare against facing (rig faces local +Z) so it holds after mouse-look turns the body
 		if velocity_proxy.dot(transform.basis.z) > 0:
-			animation_player.speed_scale = 1
+			animation_player.speed_scale = stride
 			animation_player.play("Walk")
 		else:
-			animation_player.speed_scale = -1
+			animation_player.speed_scale = -stride
 			animation_player.play("Walk")
 	else:
 		animation_player.play("Idle")
@@ -80,14 +90,16 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 
-	# Handle jump (on_floor also covers rolling down a step edge).
-	if Input.is_action_just_pressed("jump") and on_floor:
+	# Handle jump (on_floor also covers rolling down a step edge). Nobody jumps while knocked flat.
+	if Input.is_action_just_pressed("jump") and on_floor and not knocked_down:
 		velocity.y = JUMP_VELOCITY
 		jump_sound.play()
 
 	# Get the input direction and handle the movement/deceleration.
 	# As good practice, you should replace UI actions with custom gameplay actions.
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if knocked_down:
+		input_dir = Vector2.ZERO # lying on the floor until we get back up
 	var direction := (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 	direction = -1 * direction # multiply by negative 1 because rig is flipped backwards
 	# Shift runs, but only with free hands
@@ -98,6 +110,12 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, 0, SPEED)
 		velocity.z = move_toward(velocity.z, 0, SPEED)
+
+	# a turbulence jolt pushes us on top of walking, and fades out
+	if not shove.is_zero_approx():
+		velocity.x += shove.x
+		velocity.z += shove.z
+		shove = shove.move_toward(Vector3.ZERO, SHOVE_FADE * delta)
 
 	_try_step_up(delta)
 	move_and_slide()
