@@ -105,6 +105,8 @@ class ApproachScope extends Control:
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
+	if integrity != null:
+		integrity.crashed.connect(_on_crashed)
 	if not HighLevelNetworkHandler.is_server_launch():
 		_build_runway()
 		_build_panel()
@@ -134,6 +136,14 @@ func begin_approach() -> void:
 	if director != null and director.has_method("hold"):
 		director.hold(true)
 	_start_approach(approach_time)
+
+
+func _on_crashed() -> void:
+	if state == State.APPROACH:
+		state = State.DONE
+		time_left = 0.0
+		pilots.clear()
+		_show()
 
 
 func is_flying_approach() -> bool:
@@ -226,9 +236,9 @@ func touch_down() -> void:
 	if not lined_up():
 		if integrity != null:
 			integrity.damage(go_around_cost)
-		_touched.rpc("go_around")
 		if integrity != null and integrity.has_crashed:
 			return
+		_touched.rpc("go_around")
 		_start_approach(go_around_time)
 		return
 
@@ -237,10 +247,10 @@ func touch_down() -> void:
 		result = "belly"
 		if integrity != null:
 			integrity.damage(belly_cost)
-	_touched.rpc(result)
 	# a belly landing that broke the plane already ended the flight as a crash
 	if integrity != null and integrity.has_crashed:
 		return
+	_touched.rpc(result)
 	_tell_game_loop(true)
 
 

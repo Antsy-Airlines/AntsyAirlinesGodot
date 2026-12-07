@@ -249,3 +249,24 @@ func test_missing_the_runway_goes_around_and_tries_again() -> void:
 	assert_float(_landing.time_left).is_equal(_landing.go_around_time)
 	assert_float(_integrity.integrity).is_equal(100.0 - _landing.go_around_cost)
 	assert_str(_landing.panel_text()).contains("GO-AROUND")
+
+
+func test_a_fatal_go_around_ends_the_approach() -> void:
+	var loop = _loop()
+	_start_calm()
+	_integrity.damage(90.0)
+	_landing.offset = 30.0
+	_landing.touch_down()
+	assert_bool(loop.finished).is_false()
+	assert_bool(_landing.is_flying_approach()).is_false()
+	assert_float(_landing.time_left).is_equal(0.0)
+	assert_int(_landing.attempts).is_equal(1)
+
+
+func test_a_cabin_emergency_can_end_the_approach() -> void:
+	var loop = _loop()
+	_start_calm()
+	_integrity.damage(100.0)
+	assert_bool(loop.finished).is_false()
+	assert_bool(_landing.is_flying_approach()).is_false()
+	assert_float(_landing.time_left).is_equal(0.0)
