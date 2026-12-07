@@ -23,6 +23,9 @@ const CAPTION_WIDTH := 940.0 # pixels: caption box width
 const CAPTION_TOP := -112.0 # pixels from the bottom of the screen to the caption's top
 const CAPTION_BOTTOM := -53.0 # pixels from the bottom of the screen to the caption's bottom
 const CINEMATIC_FOV := 58.0 # degrees: the cinematic camera's field of view
+const RAMP_FOCUS := 0.55 # how far up the cargo ramp the intro's ramp shot looks (0 = its foot, 1 = the hold)
+const RAMP_SHOT_FROM := Vector3(11.3, 4.3, -13.0) # metres, plane space: the ramp shot's start, from the ramp (behind, right)
+const RAMP_SHOT_TO := Vector3(5.8, 2.8, -9.0) # metres, plane space: the ramp shot's end, closer and lower
 const SMOKE_STEP := 0.07 # crash progress between two smoke puffs
 const SMOKE_END := 0.85 # crash progress after which no more smoke puffs come
 const FIRE_AT := 0.83 # crash progress at which the fireball appears
@@ -137,14 +140,18 @@ func _play_intro() -> void:
 
 	# Guard case for an airport without the markers the shots look at
 	var crate := airport.get_node_or_null("Cargo/Crates/Crate1") as Node3D
-	var cargo_door := airport.get_node_or_null("Plane/Doors/CargoDoor/OutsideReach") as Node3D
-	if crate == null or cargo_door == null:
+	var ramp_foot := airport.get_node_or_null("Plane/Doors/CargoDoor/OutsideReach") as Node3D
+	var ramp_top := airport.get_node_or_null("Plane/Doors/CargoDoor/InsideReach") as Node3D
+	if crate == null or ramp_foot == null or ramp_top == null:
 		push_warning("Cutscene intro skipped: missing cargo or door marker")
 		return
 
+	# the ramp shot is in the plane's space: from behind and to the side, looking up the lowered ramp into the hold
+	var to_plane := plane.global_transform.affine_inverse()
+	var ramp_middle := (to_plane * ramp_foot.global_position).lerp(to_plane * ramp_top.global_position, RAMP_FOCUS) # plane space
 	var shots: Array[Dictionary] = [
 		director.make_shot(crate, Vector3(-5, 3.5, -6), Vector3(3, 3.2, -5), 3.0, "01  |  PICK UP THE CARGO"),
-		director.make_shot(cargo_door, Vector3(13, 6, -11), Vector3(7, 4, 3), 3.0, "02  |  LOAD THE AIRCRAFT"),
+		director.make_local_shot(plane, ramp_middle, RAMP_SHOT_FROM, RAMP_SHOT_TO, 3.0, "02  |  LOAD THE AIRCRAFT"),
 		director.make_shot(plane, Vector3(26, 14, -36), Vector3(20, 10, -24), 2.8, "03  |  GET READY FOR DEPARTURE"),
 	]
 	_lock_local_player()

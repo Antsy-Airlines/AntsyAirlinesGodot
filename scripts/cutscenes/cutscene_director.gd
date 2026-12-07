@@ -30,6 +30,23 @@ func make_shot(focus: Node3D, from_offset: Vector3, to_offset: Vector3, duration
 	return {"from": a, "to": b, "duration": duration, "hold": hold, "title": title}
 
 
+func make_local_shot(frame: Node3D, focus: Vector3, from_offset: Vector3, to_offset: Vector3, duration: float, title: String = "", hold: float = 0.3) -> Dictionary:
+	## This function makes a shot measured in a node's own space (e.g. the plane's), so it stays framed however
+	## that node is placed or turned
+	# frame: the node whose space the points are in
+	# focus: what the camera looks at (frame space)
+	# from_offset: where the camera starts, from the focus (frame space)
+	# to_offset: where the camera ends, from the focus (frame space)
+	# duration: seconds for the move
+	# title: caption under the shot
+	# hold: seconds to stay at the end
+	var space := frame.global_transform.orthonormalized()
+	var point := space * focus
+	var a := Transform3D(Basis(), space * (focus + from_offset)).looking_at(point, Vector3.UP)
+	var b := Transform3D(Basis(), space * (focus + to_offset)).looking_at(point, Vector3.UP)
+	return {"from": a, "to": b, "duration": duration, "hold": hold, "title": title}
+
+
 func play_shots(shots: Array[Dictionary], leave_black: bool = false) -> void:
 	if playing or shots.is_empty():
 		return
