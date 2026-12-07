@@ -265,7 +265,15 @@ func _set_holders(crate_name: String, id: int, help_id: int) -> void:
 	# id: who picked it up (or grabbed the first side of a heavy one), 0 to let go
 	# help_id: second player on a heavy crate (0 = nobody)
 	var crate = _crates.get_node(crate_name)
+	var was_lifted: bool = crate.is_lifted() # true if it was already off the ground
+	var was_held: bool = crate.holder_id != 0 # true if someone already had it (or one side of it)
 	crate.set_holders(id, help_id)
+
+	# a light crate sounds when it is picked up, a heavy one when the second player lifts it
+	if crate.is_lifted() and not was_lifted:
+		Sfx.play(&"heavy_crate_pickup" if crate.heavy else &"crate_pickup", crate.global_position)
+	elif crate.heavy and id != 0 and not was_held:
+		Sfx.play(&"heavy_crate_grab", crate.global_position)
 
 	# a crate lifted out of the plane stops counting as loaded
 	if crate.loaded and crate.is_lifted():
@@ -283,6 +291,9 @@ func _set_placed(crate_name: String, spot: Transform3D, in_plane: bool) -> void:
 	crate.place(spot)
 	crate.loaded = in_plane
 	_emit_count()
+	Sfx.play(&"heavy_crate_drop" if crate.heavy else &"crate_drop", spot.origin)
+	if in_plane:
+		Sfx.play(&"crate_loaded", spot.origin)
 
 
 @rpc("any_peer", "call_remote", "reliable")

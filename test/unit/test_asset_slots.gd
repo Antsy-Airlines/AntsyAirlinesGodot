@@ -1,0 +1,113 @@
+extends GdUnitTestSuite
+## Asset slots: Sfx sound slots stay silent until their file exists and play once it does, and PropVisual keeps
+## its placeholder until a model exists and shows the model once it does.
+
+# Getting References for the scenes under test
+const FIXTURE_DIR := "res://test/fixtures/sfx" # holds test_beep.wav, a tiny tone
+const MODEL_DIR := "res://assets/terrain" # holds mountain3D.glb, a model that is always in the repo
+const LightCrate := preload("res://scenes/props/cargo_crate.tscn") # crate with a PropVisual around its meshes
+
+# Declaring tracking variables
+var _root: Node3D # holds what each test adds, freed after it
+
+
+func before_test() -> void:
+	_root = Node3D.new()
+	get_tree().root.add_child(_root)
+
+
+func after_test() -> void:
+	Sfx.base_dir = Sfx.BASE_DIR
+	_root.free()
+	await await_idle_frame()
+
+
+# ---------------- Sfx ----------------
+
+func test_a_missing_slot_plays_nothing() -> void:
+	Sfx.base_dir = FIXTURE_DIR
+	assert_bool(Sfx.has_slot(&"no_such_sound")).is_false()
+	assert_object(Sfx.play(&"no_such_sound", Vector3.ZERO)).is_null()
+	assert_object(Sfx.play_ui(&"no_such_sound")).is_null()
+	assert_object(Sfx.loop(&"no_such_sound", _root)).is_null()
+	Sfx.stop(null) # stopping a loop that never started is fine
+	assert_int(_root.get_child_count()).is_equal(0)
+
+
+func test_a_slot_with_a_file_plays() -> void:
+	Sfx.base_dir = FIXTURE_DIR
+	assert_bool(Sfx.has_slot(&"test_beep")).is_true()
+
+	var at = Vector3(3, 1, -2)
+	var player = Sfx.play(&"test_beep", at)
+	assert_object(player).is_not_null()
+	assert_object(player.stream).is_not_null()
+	assert_vector(player.global_position).is_equal(at)
+	assert_object(Sfx.play_ui(&"test_beep")).is_not_null()
+
+
+func test_a_slot_is_looked_up_in_the_base_dir() -> void:
+	# the fixture isn't in assets/sfx, so it is silent there, and changing the folder forgets the old answer
+	assert_bool(Sfx.has_slot(&"test_beep")).is_false()
+	Sfx.base_dir = FIXTURE_DIR
+	assert_bool(Sfx.has_slot(&"test_beep")).is_true()
+
+
+func test_a_loop_plays_on_its_node_until_stopped() -> void:
+	Sfx.base_dir = FIXTURE_DIR
+	var player = Sfx.loop(&"test_beep", _root)
+	assert_object(player).is_not_null()
+	assert_object(player.get_parent()).is_same(_root)
+
+	Sfx.stop(player)
+	await await_idle_frame()
+	assert_bool(is_instance_valid(player)).is_false()
+
+
+# ---------------- PropVisual ----------------
+
+func _visual(prop_name: String, dir: String) -> PropVisual:
+	## This function makes a PropVisual with a box placeholder and adds it to the tree
+	# prop_name: the model's file name without .glb
+	# dir: where to look for it
+	var placeholder = MeshInstance3D.new()
+	placeholder.mesh = BoxMesh.new()
+	var visual = PropVisual.wrap(prop_name, placeholder)
+	visual.base_dir = dir
+	_root.add_child(visual)
+	return visual
+
+
+func test_prop_keeps_its_placeholder_without_a_model() -> void:
+	var visual = _visual("no_such_prop", MODEL_DIR)
+	assert_bool(visual.has_model()).is_false()
+	assert_int(visual.get_child_count()).is_equal(1)
+	assert_bool(visual.get_child(0).visible).is_true()
+
+
+func test_prop_shows_its_model_when_there_is_one() -> void:
+	var visual = _visual("mountain3D", MODEL_DIR)
+	assert_bool(visual.has_model()).is_true()
+	assert_object(visual.model.get_parent()).is_same(visual)
+	assert_bool(visual.get_child(0).visible).is_false() # the placeholder hides
+	assert_bool(visual.model.visible).is_true()
+
+
+func test_crates_keep_their_placeholder_today() -> void:
+	var crate = LightCrate.instantiate()
+	_root.add_child(crate)
+	var visual: PropVisual = crate.get_node("Visual")
+	assert_str(visual.prop_name).is_equal("crate")
+	assert_bool(visual.has_model()).is_false()
+	assert_bool(visual.get_node("Box").visible).is_true()
+	assert_object(crate.get_node_or_null("Shape")).is_not_null() # the collider stays outside the visual
+
+
+func test_food_water_and_toolkit_are_prop_visuals() -> void:
+	var made: Array[PropVisual] = [GalleyCounter.make_item("food"), GalleyCounter.make_item("water"), Toolkit.make_case()]
+	assert_str(made[0].prop_name).is_equal("food")
+	assert_str(made[1].prop_name).is_equal("water")
+	assert_str(made[2].prop_name).is_equal("toolkit")
+	for visual in made:
+		_root.add_child(visual) # freed with the test root
+		assert_bool(visual.has_model()).is_false()

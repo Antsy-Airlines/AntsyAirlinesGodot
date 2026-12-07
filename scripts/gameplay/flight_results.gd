@@ -179,6 +179,8 @@ func _request_ready_up() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _set_ready(ids: Array) -> void:
+	if ids.size() > ready_ids.size():
+		Sfx.play_ui(&"ready_up")
 	ready_ids.assign(ids)
 	ready_changed.emit(ready_ids.size())
 
