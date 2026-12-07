@@ -48,6 +48,9 @@ static func _surface(color: Color, roughness: float, grain: float = 0.0, scale: 
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = roughness
+	# servers and bots draw nothing: skip making noise textures there (it takes a moment of CPU on load)
+	if DisplayServer.get_name() == "headless":
+		return mat
 	if grain > 0.0:
 		# the noise darkens the colour in soft patches; triplanar so any box gets it without UVs
 		var tex := noise_texture(int(color.r * 1000.0 + color.g * 100.0), 0.02)
