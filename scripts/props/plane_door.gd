@@ -11,6 +11,8 @@ extends Interactable
 signal toggled(open: bool) # emitted on every computer when the server opens or closes it
 
 # Declaring Default/Const variables
+const REACH_MARKER := 1.6 # metres above a reach point the marker points (about head height)
+
 @export var door: Node3D # the door mesh, with its origin on the hinge
 @export var handle: Node3D # the handle mesh under the door (optional: the cargo ramp has none)
 @export var reach_points: Array[Node3D] = [] # spots players use it from (e.g. Marker3Ds); empty = the handle, else the door's middle
@@ -50,6 +52,21 @@ func _ready() -> void:
 	# a computer that joins late asks whether the door is already open
 	if not multiplayer.is_server():
 		_request_state.rpc_id(1)
+
+
+func get_marker_position(player: Node3D) -> Vector3:
+	## This function floats the marker just over the handle (or the door's middle), or, for a door used from reach
+	## points (the cargo ramp), over the nearest one at head height (see Interactable)
+	# player: the player asking
+	# Guard case for a door without reach points
+	if reach_points.is_empty():
+		return door.to_global(_reach_point) + Vector3.UP * MARKER_GAP
+
+	var best: Node3D = reach_points[0]
+	for point in reach_points:
+		if point.global_position.distance_to(player.global_position) < best.global_position.distance_to(player.global_position):
+			best = point
+	return best.global_position + Vector3.UP * REACH_MARKER
 
 
 func get_prompt(_player: Node3D) -> String:

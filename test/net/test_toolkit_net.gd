@@ -27,13 +27,13 @@ func _start_game() -> void:
 
 
 func _press(watcher: String, check: Callable) -> Dictionary:
-	## This function has bot a press Q until the watcher sees what it should do, and returns its last state
+	## This function has bot a press E until the watcher sees what it should do, and returns its last state
 	# watcher: which bot to watch for the result
 	# check: func(state) -> bool, true once the press did its job
 	var s = {}
 	for attempt in PRESS_TRIES:
 		await _wait_for("a", func(st): return st.prompt != "", 3.0)
-		await _send("a", "pressq")
+		await _send("a", "press")
 		s = await _wait_for(watcher, check, PRESS_WAIT)
 		if not s.is_empty() and check.call(s):
 			return s
@@ -45,8 +45,8 @@ func test_taking_the_toolkit_shows_on_every_computer() -> void:
 
 	var b = await _press("b", func(s): return s.toolkit == _a_id)
 	assert_int(int(b.toolkit)).is_equal(_a_id)
-	var a = await _wait_for("a", func(s): return s.prompt.contains("Press Q to put the toolkit back"))
-	assert_str(a.prompt).contains("Press Q to put the toolkit back")
+	var a = await _wait_for("a", func(s): return s.prompt.contains("Press E to put the toolkit back"))
+	assert_str(a.prompt).contains("Press E to put the toolkit back")
 
 
 func test_putting_it_back_shows_on_every_computer() -> void:

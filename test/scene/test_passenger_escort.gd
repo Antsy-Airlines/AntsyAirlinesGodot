@@ -1,10 +1,10 @@
 extends GdUnitTestSuite
 ## Passenger escort in the real airport without a network: who gets up, the "!" warning, wandering the aisle,
-## Integrity draining only while nobody leads them, taking them by the hand (hold left click), full hands,
+## Integrity draining only while nobody leads them, taking them by the hand (hold E), full hands,
 ## following the leader, sitting back down at their row, letting go, the director's side of it, and passengers
 ## knocked out by turbulence (they land in the aisle, stay put and lower the rating instead).
 ## Offline we are the server, so escort.interact(id) / escort.release(id) are what the server runs when player <id>
-## presses or lets go of the left mouse button.
+## presses or lets go of E.
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
@@ -74,10 +74,14 @@ func _in_aisle(p: Passenger, z: float) -> void:
 
 
 func _beside(p: Passenger) -> CharacterBody3D:
-	## This function adds our player in the aisle just in front of a passenger
+	## This function adds our player in the aisle just in front of a passenger, looking at them (E uses what we look at)
 	# p: the passenger
 	var spot = Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, p.position.z + BESIDE)
-	return _world.add_player(1, _plane.to_global(spot))
+	var me = _world.add_player(1, _plane.to_global(spot))
+	var level = Vector3(p.global_position.x, me.global_position.y, p.global_position.z)
+	if not level.is_equal_approx(me.global_position):
+		me.look_at(level, Vector3.UP, true) # the rig faces +Z
+	return me
 
 
 func _away_from_row(p: Passenger) -> float:
@@ -91,7 +95,7 @@ func _away_from_row(p: Passenger) -> float:
 # ---------------- getting up ----------------
 
 func test_the_escort_is_a_drag_thing_under_the_plane() -> void:
-	assert_str(_escort.use_action).is_equal("drag")
+	assert_bool(_escort.hold_to_use).is_true()
 	assert_float(_escort.interact_range).is_equal(EscortScript.GRAB_RANGE)
 	assert_vector(_escort.position).is_equal(Vector3.ZERO) # no offset, so spots are plane space
 
@@ -187,7 +191,7 @@ func test_hold_left_click_to_lead_them_back() -> void:
 	_in_aisle(p, _away_from_row(p))
 	var me = _beside(p)
 	await await_idle_frame()
-	assert_str(_escort.get_prompt(me)).is_equal("Hold left click to lead them back")
+	assert_str(_escort.get_prompt(me)).is_equal("Hold E to lead them back")
 	assert_bool(_escort.can_interact(me)).is_true()
 
 	_escort.interact(1)
@@ -349,7 +353,7 @@ func test_reaching_their_row_sits_them_back_down() -> void:
 	assert_float(p.position.distance_to(sit.origin)).is_less(0.01)
 
 	# the hands are free again for the next thing
-	assert_str(_service.counter_prompt(me, "food")).is_equal("Press Q to take food")
+	assert_str(_service.counter_prompt(me, "food")).is_equal("Press E to take food")
 
 
 func test_a_seated_passenger_can_get_up_again_later() -> void:
@@ -375,7 +379,7 @@ func test_letting_go_leaves_them_wandering() -> void:
 	assert_str(me.carry.item).is_equal("")
 	assert_bool(p.is_wandering()).is_true()
 	assert_bool(p.warning.visible).is_true()
-	assert_str(_escort.get_prompt(me)).is_equal("Hold left click to lead them back")
+	assert_str(_escort.get_prompt(me)).is_equal("Hold E to lead them back")
 
 
 func test_dropping_with_g_lets_go_of_the_passenger() -> void:
@@ -519,16 +523,16 @@ func test_a_knocked_passenger_is_led_back_the_same_way() -> void:
 	assert_int(p.state).is_equal(Passenger.State.SEATED)
 
 
-# ---------------- the mouse, through the Interactor ----------------
+# ---------------- holding E, through the Interactor ----------------
 
-func test_holding_and_letting_go_of_left_click() -> void:
+func test_holding_and_letting_go_of_e() -> void:
 	var p = await _up()
 	_in_aisle(p, _away_from_row(p))
 	var me = _beside(p)
 	await await_millis(100)
 	var hands = me.get_node("Interactor")
-	assert_object(hands.drag_target).is_same(_escort)
-	assert_str(hands.prompt).contains("Hold left click to lead them back")
+	assert_object(hands.target).is_same(_escort)
+	assert_str(hands.prompt).contains("Hold E to lead them back")
 
 	_click(true)
 	await await_millis(50)
@@ -551,16 +555,16 @@ func test_a_release_we_never_got_still_lets_go() -> void:
 	assert_int(_escort.out[p.seat.name].leader).is_equal(1)
 
 	# the button comes up without an event reaching the game (like the window losing focus)
-	Input.action_release("drag")
+	Input.action_release("interact")
 	await await_millis(50)
 	assert_int(_escort.out[p.seat.name].leader).is_equal(0)
 
 
 func _click(down: bool) -> void:
-	## This function presses or lets go of the left mouse button through the normal input path
+	## This function presses or lets go of E (held) through the normal input path
 	# down: true to press, false to let go
 	var ev = InputEventAction.new()
-	ev.action = "drag"
+	ev.action = "interact"
 	ev.pressed = down
 	Input.parse_input_event(ev)
 
