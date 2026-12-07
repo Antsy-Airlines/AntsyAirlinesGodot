@@ -1,7 +1,8 @@
 extends Node
 ## Autoload (UiStyles): the UI look in use. It sets the root window's theme and pixel settings from a UiStyle and
-## tells in-world labels (WorldLabel) when the look changes. Developer-only: in debug builds F8 cycles the looks
-## and the choice is remembered on this computer; release builds always use the first one (the pixel look).
+## tells in-world labels (WorldLabel) when the look changes. Developer-only: in debug builds the debug panel's
+## "Next UI style" button (F9) cycles the looks and the choice is remembered on this computer; release builds
+## always use the first one (the pixel look).
 
 signal style_changed(style: UiStyle) # the look just changed (WorldLabel restyles itself)
 
@@ -10,7 +11,6 @@ const STYLES: Array[UiStyle] = [
 	preload("res://assets/ui/styles/pixel.tres"),
 	preload("res://assets/ui/styles/classic.tres"),
 ] # every look, the default first
-const SWITCH_KEY := KEY_F8 # cycles the looks (debug builds only)
 const SAVE_PATH := "user://dev_ui_style.cfg" # the developer's last choice
 
 # Declaring tracking variables
@@ -21,18 +21,15 @@ var current: UiStyle = STYLES[0] # the look in use
 func _ready() -> void:
 	var saved: StringName = _load_choice() if OS.is_debug_build() else &""
 	apply(_find(saved) if _find(saved) != null else STYLES[0])
+	DebugPanel.add_action(self, "Next UI style", cycle)
 
 
-# Called for input nothing else used.
-func _unhandled_key_input(event: InputEvent) -> void:
-	# Guard case for release builds and other keys: the switch is for developers only
-	if not OS.is_debug_build() or not event.is_pressed() or event.is_echo() or (event as InputEventKey).keycode != SWITCH_KEY:
-		return
+func cycle() -> void:
+	## This function switches to the next look and remembers it on this computer (the debug panel's button)
 	var next: UiStyle = STYLES[(STYLES.find(current) + 1) % STYLES.size()]
 	apply(next)
 	_save_choice(next.style_name)
 	print("UI style: ", next.style_name)
-	get_viewport().set_input_as_handled()
 
 
 func apply(style: UiStyle) -> void:
