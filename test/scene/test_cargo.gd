@@ -171,6 +171,26 @@ func test_a_loaded_crate_can_be_taken_out_again() -> void:
 	assert_bool(crate.loaded).is_false()
 
 
+func test_loaded_crates_stay_put_once_the_plane_leaves() -> void:
+	var me = _world.add_player(1, _next_to("Crate1"), FACE_OUT)
+	_cargo.interact(1)
+	_world.place(me, _inside_back(), FACE_OUT)
+	_cargo.interact(1)
+	assert_str(_counts.back()).is_equal("1/8")
+
+	# in flight nobody can pick the cargo back up, so the payout can't lose a crate someone is holding
+	var takeoff = _world.airport.get_node("Takeoff")
+	takeoff.phase = takeoff.Phase.FLYING
+	var crate = _world.crate("Crate1")
+	_world.place(me, crate.global_position + Vector3(-1, 0.05, 0), FACE_OUT)
+	await await_millis(50)
+	assert_str(_prompt()).is_not_equal("Press E to pick up")
+	_cargo.interact(1)
+	assert_int(crate.holder_id).is_equal(0)
+	assert_bool(crate.loaded).is_true()
+	assert_str(_counts.back()).is_equal("1/8")
+
+
 func test_the_ground_under_the_plane_is_not_inside() -> void:
 	# the apron right under the cabin and right behind the cargo door
 	var mid = _zone().global_position

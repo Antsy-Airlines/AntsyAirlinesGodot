@@ -28,6 +28,7 @@ var _marker: Label3D # the marker in the world
 func _ready() -> void:
 	# the server has no screen
 	if HighLevelNetworkHandler.is_server_launch():
+		set_process(false) # _process would still run once before the free, with nothing built
 		queue_free()
 		return
 	layer = 5
@@ -146,7 +147,7 @@ func _build() -> void:
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_panel.offset_left = -380.0
 	_panel.offset_right = -16.0
-	_panel.offset_top = 16.0
+	_panel.offset_top = 116.0 # below the lobby code panel (16 to 104)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
 	add_child(_panel)
