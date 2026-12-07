@@ -130,9 +130,9 @@ func _request_state() -> void:
 	_set_holder.rpc_id(multiplayer.get_remote_sender_id(), holder_id)
 
 
-static func make_case() -> Node3D:
+static func make_case() -> PropVisual:
 	## This function builds the red tool case, with its bottom at the origin
-	var root = Node3D.new()
+	## (assets/props/toolkit.glb once it exists, the red box placeholder until then)
 	var shown = MeshInstance3D.new()
 	var box = BoxMesh.new()
 	box.size = CASE_SIZE
@@ -141,8 +141,7 @@ static func make_case() -> Node3D:
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = CASE_COLOR
 	shown.material_override = mat
-	root.add_child(shown)
-	return root
+	return PropVisual.wrap(ITEM, shown)
 
 
 func _player(id: int) -> Node3D:
