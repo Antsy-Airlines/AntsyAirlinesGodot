@@ -82,7 +82,7 @@ func play_intro() -> void:
 		director.make_shot(crate, Vector3(-6, 3, -7), Vector3(2, 2.8, -5), 3.2, "LOAD THE CARGO"),
 		director.make_shot(door, Vector3(13, 6, -11), Vector3(6, 3.5, 4), 3.2, "DELIVER TO THE REAR RAMP")
 	]
-	director.play_shots(shots)
+	director.play(Cutscene.from_shots(shots, Cutscene.Skip.LOCAL))
 
 
 func play_takeoff() -> void:
@@ -91,7 +91,7 @@ func play_takeoff() -> void:
 	_reset_preview()
 	# This uses the same runway origin and path_at() trajectory as the actual takeoff.
 	# We animate the model only because this scene is an offline presentation test.
-	await director.play_motion(TAKEOFF_SECONDS, Callable(self, "_takeoff_frame"))
+	await director.play(Cutscene.from_motion(TAKEOFF_SECONDS, _takeoff_frame, Cutscene.Skip.LOCAL))
 
 
 func _takeoff_frame(progress: float) -> void:
@@ -125,7 +125,7 @@ func play_landing() -> void:
 	if director.playing:
 		return
 	_reset_preview()
-	await director.play_motion(LANDING_SECONDS, Callable(self, "_landing_frame"))
+	await director.play(Cutscene.from_motion(LANDING_SECONDS, _landing_frame, Cutscene.Skip.LOCAL))
 
 
 func _landing_frame(progress: float) -> void:
@@ -153,7 +153,9 @@ func play_crash() -> void:
 	if director.playing:
 		return
 	_reset_preview()
-	await director.play_motion(CRASH_SECONDS, Callable(self, "_crash_frame"), true)
+	var crash := Cutscene.from_motion(CRASH_SECONDS, _crash_frame, Cutscene.Skip.LOCAL)
+	crash.leave_black = true
+	await director.play(crash)
 	game_over.visible = true
 
 

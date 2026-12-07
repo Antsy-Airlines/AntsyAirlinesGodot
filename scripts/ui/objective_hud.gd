@@ -13,6 +13,7 @@ const MARKER_HEIGHT := 1.4 # metres above the target the marker's arrow points (
 @export var takeoff: Takeoff # tasks only show while parked
 @export var cargo: CargoManager # the cargo manager: crates, and what counts as inside the plane
 @export var plane: Airplane # the plane: its cargo ramp, cabin and cockpit lever
+@export var drop_point: Node3D # where in the cargo hold the "LOAD HERE" marker points (near the ramp); none: the cabin's middle
 
 # Declaring tracking variables
 var step: String = "" # the step shown right now (for tests)
@@ -56,7 +57,7 @@ func _work_out_step(me: Node3D) -> void:
 	var my_id: int = multiplayer.get_unique_id()
 	var crates: Array[Node] = cargo.get_node("Crates").get_children()
 	var ramp: PlaneDoor = plane.get_door("CargoDoor")
-	var inside: Node3D = plane.get_node("InsideZone")
+	var drop: Node3D = drop_point if drop_point != null else plane.get_node("InsideZone") # where crates go
 	var held: Node3D = null
 	for crate in crates:
 		if crate.holder_id == my_id or crate.helper_id == my_id:
@@ -69,13 +70,13 @@ func _work_out_step(me: Node3D) -> void:
 			target = held.global_position
 		elif cargo.is_in_plane(me.global_position + Vector3.UP * 0.1):
 			step = "Press E to load the crate here"
-			target = inside.global_position
+			target = drop.global_position
 		elif ramp != null and not ramp.is_open:
 			step = "The cargo ramp is up: put the crate down (E), then press E behind the plane's tail to lower it"
 			target = ramp.get_node("OutsideReach").global_position
 		else:
 			step = "Carry it up the ramp into the plane"
-			target = inside.global_position
+			target = drop.global_position
 		return
 
 	# empty hands: the nearest crate still waiting (light ones first, a heavy one needs a friend), or the lever
@@ -134,8 +135,7 @@ func _me() -> Node3D:
 
 func _cutscene_playing() -> bool:
 	## This function says if a cinematic has the screen right now
-	var director: Node = get_parent().get_node_or_null("CutsceneRuntime/CutsceneDirector")
-	return director != null and director.playing
+	return CutsceneDirector.is_playing()
 
 
 func _build() -> void:

@@ -1,9 +1,11 @@
 class_name GameLoopManager
 extends Node
 ## Game loop: the round from start to finish, and the one place that decides when the flight ends.
-## LOADING -> TAKEOFF -> FLYING, then the flight ends one of two ways:
-##   landed: the plane has flown flight_seconds (or the host pressed Land now on the debug panel)
-##   crashed: Integrity hit 0 (this listens for its `crashed` signal), or Crash now on the debug panel
+## LOADING -> TAKEOFF -> FLYING, then the flight ends for one of these reasons (EndReason):
+##   LANDED: the plane has flown flight_seconds (or the host pressed Land now on the debug panel)
+##   INTEGRITY_FAILED: Integrity hit 0 (this listens for its `crashed` signal), or Crash now on the debug panel
+##   CREW_DEAD: the last living player died (Life)
+## Every computer gets the reason (end_reason), so the crash cinematic and the dark transition say why.
 ## The moment it ends the server freezes the payout (FlightResults.end_flight), stops new challenges and stops
 ## Integrity draining. Everyone sees the landing or crash cinematic (LANDING / GAME_OVER), then the results
 ## screen (RESULTS). Back to Lobby on that screen sends the crew to the waiting room, and this goes back to LOBBY
@@ -17,6 +19,7 @@ signal phase_changed(phase: int, round_number: int) # everyone: the round moved 
 signal loading_complete(loaded: int, total: int) # everyone: every crate got loaded during LOADING
 
 enum Phase { LOBBY, LOADING, TAKEOFF, FLYING, LANDING, GAME_OVER, RESULTS }
+enum EndReason { LANDED, INTEGRITY_FAILED, CREW_DEAD }
 
 # Declaring Default/Const variables
 const GROUP := &"game_loop" # the game loop joins this group so the airport's HUDs can find it (it lives in another scene)
@@ -38,6 +41,7 @@ const MESSAGE_LOOK := &"HeadingLabel" # the transition text's theme look (size a
 var phase: int = Phase.LOBBY # where the round is, on every computer
 var skip_vote: CinematicSkipVote # the crew's vote to skip the landing or crash cinematic (on every computer)
 var round_number: int = 0 # how many rounds the server started
+var end_reason: int = EndReason.LANDED # every computer: why the last flight ended (meaningful from LANDING / GAME_OVER on)
 var all_cargo_loaded: bool = false # true while every crate sits in the plane
 var _airport: Node3D # this round's airport (null in the lobby)
 var _takeoff: Takeoff # the airport's takeoff: its phase drives TAKEOFF and FLYING
@@ -71,8 +75,8 @@ func _ready() -> void:
 
 	HighLevelNetworkHandler.game_started.connect(_on_game_started)
 	HighLevelNetworkHandler.game_ended.connect(_on_game_ended)
-	DebugPanel.add_action(self, "Land now", func() -> void: _request_debug_finish.rpc_id(1, true), _can_debug_finish)
-	DebugPanel.add_action(self, "Crash now", func() -> void: _request_debug_finish.rpc_id(1, false), _can_debug_finish)
+	DebugPanel.add_action(self, "Land now", func() -> void: _request_debug_finish.rpc_id(1, EndReason.LANDED), _can_debug_finish)
+	DebugPanel.add_action(self, "Crash now", func() -> void: _request_debug_finish.rpc_id(1, EndReason.INTEGRITY_FAILED), _can_debug_finish)
 	if DisplayServer.get_name() != "headless":
 		_make_transition_screen()
 
@@ -95,7 +99,7 @@ func _process(delta: float) -> void:
 	# landing once the flight clock (synced for late joiners too) is up
 	if phase == Phase.FLYING and is_instance_valid(_flight_loop):
 		if _flight_loop.time_flying >= flight_seconds:
-			finish_flight(true)
+			finish_flight(EndReason.LANDED)
 
 	# showing the results once the cinematic had its time
 	elif phase == Phase.LANDING or phase == Phase.GAME_OVER:
@@ -219,7 +223,7 @@ func _on_takeoff_phase_changed(takeoff_phase: int) -> void:
 
 func _on_integrity_crashed() -> void:
 	## This function ends the flight as a crash when Integrity hits 0 (it fires on every computer; only the server acts)
-	finish_flight(false)
+	finish_flight(EndReason.INTEGRITY_FAILED)
 
 
 func is_flying() -> bool:
@@ -227,25 +231,36 @@ func is_flying() -> bool:
 	return phase == Phase.FLYING
 
 
-func finish_flight(success: bool) -> void:
+func finish_flight(reason: int) -> void:
 	## This function ends the flight, once: landed or crashed (server only)
-	# success: true for a landing (flight_seconds are up), false for a crash (Integrity hit 0)
+	# reason: why it ends (EndReason): LANDED lands, anything else crashes
 	# Guard case for clients, or a flight that isn't going
 	if not multiplayer.is_server() or phase != Phase.FLYING:
 		return
 
 	# freezing the payout now, so nothing during the cinematic changes it, and calming the plane down
+	var landed := reason == EndReason.LANDED # true for a landing
 	if is_instance_valid(_results):
-		_results.end_flight(success)
+		_results.end_flight(landed)
 	if is_instance_valid(_director):
 		_director.stop()
 	if is_instance_valid(_integrity):
 		_integrity.hold()
 
-	if success:
+	if landed:
 		_set_landing.rpc()
 	else:
-		_set_game_over.rpc()
+		_set_game_over.rpc(reason)
+
+
+static func end_reason_text(reason: int) -> String:
+	## This function says in a few words why the flight ended (the crash caption and the dark transition)
+	# reason: the EndReason
+	match reason:
+		EndReason.LANDED: return "Touching down"
+		EndReason.INTEGRITY_FAILED: return "The plane fell apart"
+		EndReason.CREW_DEAD: return "Nobody was left to fly it"
+	return "The plane went down"
 
 
 @rpc("authority", "call_local", "reliable")
@@ -255,6 +270,7 @@ func _set_landing() -> void:
 	if phase == Phase.LANDING or phase == Phase.GAME_OVER:
 		return
 
+	end_reason = EndReason.LANDED
 	_set_phase(Phase.LANDING)
 	if multiplayer.is_server():
 		_end_remaining = landing_seconds
@@ -263,17 +279,19 @@ func _set_landing() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _set_game_over() -> void:
+func _set_game_over(reason: int) -> void:
 	## This function runs on everyone when the plane crashes: the crash cinematic plays (or the dark transition)
+	# reason: why it crashed (EndReason); set before the phase changes, so the cinematic can say it
 	# Guard case for a flight that already ended
 	if phase == Phase.GAME_OVER or phase == Phase.LANDING:
 		return
 
+	end_reason = reason
 	_set_phase(Phase.GAME_OVER)
 	if multiplayer.is_server():
 		_end_remaining = game_over_seconds
 	if not _crash_cinematic_active():
-		_show_transition("GAME OVER", "The plane went down")
+		_show_transition("GAME OVER", end_reason_text(reason))
 
 
 func _landing_cinematic_active() -> bool:
@@ -363,15 +381,17 @@ func _request_state() -> void:
 	if state_to_send == Phase.LOBBY and HighLevelNetworkHandler.is_started:
 		state_to_send = Phase.LOADING
 		round_to_send += 1
-	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), state_to_send, maxi(round_to_send, 1))
+	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), state_to_send, maxi(round_to_send, 1), end_reason)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _apply_state(server_phase: int, server_round: int) -> void:
+func _apply_state(server_phase: int, server_round: int, server_end_reason: int) -> void:
 	## This function runs on a client with the server's phase and round, and covers a cinematic it missed
 	# server_phase: the server's Phase
 	# server_round: the server's round number
+	# server_end_reason: why the flight ended (EndReason; only meaningful from LANDING on)
 	round_number = server_round
+	end_reason = server_end_reason
 	_set_phase(server_phase)
 	if server_phase == Phase.LANDING or server_phase == Phase.GAME_OVER:
 		skip_vote.request_state() # the votes so far, for the prompt
@@ -380,19 +400,19 @@ func _apply_state(server_phase: int, server_round: int) -> void:
 			_show_transition("LANDING", "Preparing the next airport")
 	elif server_phase == Phase.GAME_OVER:
 		if not _crash_cinematic_active():
-			_show_transition("GAME OVER", "The plane went down")
+			_show_transition("GAME OVER", end_reason_text(end_reason))
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_debug_finish(success: bool) -> void:
+func _request_debug_finish(reason: int) -> void:
 	## This function runs on the server when the host presses Land now or Crash now on the debug panel
-	# success: true to land, false to crash
+	# reason: the EndReason to end the flight with
 	# Guard case for not being the server, or someone other than the host asking
 	if not multiplayer.is_server():
 		return
 	if multiplayer.get_remote_sender_id() != HighLevelNetworkHandler.host_id:
 		return
-	finish_flight(success)
+	finish_flight(reason)
 
 
 # ---------------- phases ----------------

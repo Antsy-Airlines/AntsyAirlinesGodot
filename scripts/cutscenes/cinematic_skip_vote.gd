@@ -11,7 +11,7 @@ signal votes_changed(count: int, total: int) # everyone: the server counted a vo
 signal skipped # everyone: the whole crew voted, so the cinematic jumps to its end
 
 # Declaring Default/Const variables
-const ACTION := &"skip_cutscene" # the input action that votes (Space)
+const ACTION := Cutscene.SKIP_ACTION # the input action that votes (Space)
 const VOTE_DELAY := 0.5 # seconds after a cinematic starts before our key counts (a jump pressed as the flight ends isn't a vote)
 const HUD_SCENE := "res://scenes/ui/skip_vote_hud.tscn" # the "Press SPACE to skip  n/N" prompt
 
@@ -88,12 +88,7 @@ func request_state() -> void:
 
 static func key_name() -> String:
 	## This function gives the name of the skip key, like "SPACE", for the prompt
-	for event in InputMap.action_get_events(ACTION):
-		var key := event as InputEventKey
-		if key != null:
-			var code := key.keycode if key.keycode != KEY_NONE else key.physical_keycode
-			return OS.get_keycode_string(code).to_upper()
-	return "SPACE"
+	return Cutscene.skip_key_name()
 
 
 func register_vote(id: int) -> void:

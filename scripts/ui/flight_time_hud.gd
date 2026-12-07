@@ -55,5 +55,4 @@ func _game_loop() -> GameLoopManager:
 
 func _cutscene_playing() -> bool:
 	## This function says if a cinematic has the screen right now
-	var director: Node = get_parent().get_node_or_null("CutsceneRuntime/CutsceneDirector")
-	return director != null and director.playing
+	return CutsceneDirector.is_playing()

@@ -201,6 +201,7 @@ func test_the_last_death_crashes_the_plane_once() -> void:
 
 	_life(_me).kill(Life.Cause.PROPELLER)
 	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.GAME_OVER)
+	assert_int(_loop.end_reason).is_equal(GameLoopManager.EndReason.CREW_DEAD)
 	assert_bool(_world.airport.get_node("FlightResults").final.landed).is_false()
 
 	# dying again or checking again changes nothing

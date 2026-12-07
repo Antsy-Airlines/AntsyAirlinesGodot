@@ -1,5 +1,6 @@
 extends GdUnitTestSuite
-## The local cutscene runtime in the real airport: locking our player must also hide the E hint, since the
+## The local cutscene runtime in the real airport: the crash flies nose first and says why, the death shot says what
+## killed us, and locking our player (the director does it) must also hide the E hint, since the
 ## Interactor stops updating while locked and would leave the last hint (like "Press E to start the engines") on screen.
 
 # Getting References for the helpers
@@ -45,12 +46,12 @@ func test_locking_the_player_hides_the_engine_hint() -> void:
 	_world.airport.add_child(runtime)
 	var hints = []
 	interactor.prompt_changed.connect(func(text): hints.append(text))
-	runtime._lock_local_player()
+	runtime.director._lock_player()
 
 	assert_str(interactor.prompt).is_empty()
 	assert_array(hints).is_equal([""])
 	assert_bool(interactor.is_processing()).is_false()
-	runtime._unlock_local_player()
+	runtime.director._unlock_player()
 
 
 func test_the_hint_comes_back_after_the_cutscene() -> void:
@@ -59,7 +60,44 @@ func test_the_hint_comes_back_after_the_cutscene() -> void:
 	await await_millis(100)
 	var runtime = RUNTIME_SCENE.instantiate()
 	_world.airport.add_child(runtime)
-	runtime._lock_local_player()
-	runtime._unlock_local_player()
+	runtime.director._lock_player()
+	runtime.director._unlock_player()
 	await await_millis(100)
 	assert_str(interactor.prompt).is_equal("Press E to start the engines")
+
+
+func test_the_crash_flies_nose_first() -> void:
+	# the stand-in's nose is +Z (the landing rolls that way too): the crash must travel along +Z, tail behind
+	var runtime = RUNTIME_SCENE.instantiate()
+	_world.airport.add_child(runtime) # frees itself at the end of the frame on a headless machine
+	assert_bool(runtime._make_stage("TestCrashStage")).is_true()
+	runtime._crash_frame(0.0)
+	var start: Vector3 = runtime._stage_plane.position
+	runtime._crash_frame(0.6)
+	var later: Vector3 = runtime._stage_plane.position
+	assert_float(later.z).is_greater(start.z + 50.0)
+	runtime._clear_stage()
+
+
+func test_the_crash_caption_says_why() -> void:
+	var fell_apart := CutsceneRuntime.crash_caption(0.1, GameLoopManager.EndReason.INTEGRITY_FAILED)
+	var crew_gone := CutsceneRuntime.crash_caption(0.95, GameLoopManager.EndReason.CREW_DEAD)
+	assert_str(fell_apart).is_equal("MAYDAY  |  THE PLANE FELL APART")
+	assert_str(crew_gone).is_equal("GAME OVER  |  NOBODY WAS LEFT TO FLY IT")
+
+
+func test_the_death_shot_says_what_killed_us_and_can_be_skipped() -> void:
+	var runtime = RUNTIME_SCENE.instantiate()
+	_world.airport.add_child(runtime)
+	var plane: Node3D = _world.airport.get_node("Plane")
+
+	var fall: Cutscene = runtime.death_cutscene(Life.Cause.FALL, plane.global_position + Vector3(0, -33, 0))
+	var prop: Cutscene = runtime.death_cutscene(Life.Cause.PROPELLER, plane.global_position + Vector3(5, 0, 2))
+	assert_int(fall.skip).is_equal(Cutscene.Skip.LOCAL)
+	assert_int(prop.skip).is_equal(Cutscene.Skip.LOCAL)
+	assert_str(fall.shots[0]["title"]).is_equal("YOU FELL OUT OF THE PLANE")
+	assert_str(prop.shots[0]["title"]).is_equal("CAUGHT IN A PROPELLER")
+	# straight under the plane still gives a usable camera (never looking straight up)
+	var view: Transform3D = fall.shots[0]["from"]
+	assert_bool(view.basis.is_finite()).is_true()
+	assert_float(absf(view.basis.z.normalized().dot(Vector3.UP))).is_less(0.99)

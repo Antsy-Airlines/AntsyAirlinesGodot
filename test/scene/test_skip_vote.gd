@@ -56,7 +56,7 @@ func _wait_for(condition: Callable, ms: int = 3000) -> void:
 func _land() -> void:
 	## This function puts the round in the air and lands it, so the landing cinematic starts
 	_loop._on_takeoff_phase_changed(2)
-	_loop.finish_flight(true)
+	_loop.finish_flight(GameLoopManager.EndReason.LANDED)
 	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.LANDING)
 
 
@@ -101,7 +101,7 @@ func test_alone_one_vote_skips_and_the_results_show_once() -> void:
 
 func test_the_crash_can_be_skipped_too() -> void:
 	_loop._on_takeoff_phase_changed(2)
-	_loop.finish_flight(false)
+	_loop.finish_flight(GameLoopManager.EndReason.INTEGRITY_FAILED)
 	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.GAME_OVER)
 	_vote.request_skip()
 	await _wait_for(func(): return _loop.phase == GameLoopManager.Phase.RESULTS)
@@ -189,7 +189,7 @@ func test_votes_reset_for_the_next_cinematic() -> void:
 	_loop._on_game_started()
 	await _wait_for(func(): return _loop.phase == GameLoopManager.Phase.LOADING)
 	_loop._on_takeoff_phase_changed(2)
-	_loop.finish_flight(false)
+	_loop.finish_flight(GameLoopManager.EndReason.INTEGRITY_FAILED)
 	assert_bool(_vote.open).is_true()
 	assert_bool(_vote.has_voted).is_false()
 	assert_bool(_vote.is_skipped).is_false()
@@ -244,7 +244,7 @@ func test_the_director_jumps_a_motion_to_its_last_frame_and_ends_normally() -> v
 	var finished := [false]
 	director.cutscene_finished.connect(func(): finished[0] = true)
 
-	director.play_motion(20.0, func(p: float): frames.append(p))
+	director.play(Cutscene.from_motion(20.0, func(p: float): frames.append(p), Cutscene.Skip.CREW_VOTE))
 	await await_millis(100)
 	assert_bool(director.playing).is_true()
 	director.skip_to_end()
