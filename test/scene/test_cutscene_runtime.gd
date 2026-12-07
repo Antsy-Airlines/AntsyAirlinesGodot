@@ -101,3 +101,14 @@ func test_the_death_shot_says_what_killed_us_and_can_be_skipped() -> void:
 	var view: Transform3D = fall.shots[0]["from"]
 	assert_bool(view.basis.is_finite()).is_true()
 	assert_float(absf(view.basis.z.normalized().dot(Vector3.UP))).is_less(0.99)
+
+
+func test_the_crash_comes_in_at_flight_speed_and_drops_from_the_first_frame() -> void:
+	var takeoff: Takeoff = _world.airport.get_node("Takeoff")
+	var step := 0.01 # progress
+	var seconds := step * CutsceneRuntime.CRASH_SECONDS # seconds that step takes
+	var start := CutsceneRuntime.crash_distance(0.0, takeoff.flight_speed) # metres
+	var speed := (CutsceneRuntime.crash_distance(step, takeoff.flight_speed) - start) / seconds # m/s
+	assert_float(speed).is_equal_approx(takeoff.flight_speed, takeoff.flight_speed * 0.05)
+	assert_float(CutsceneRuntime.crash_distance(1.0, takeoff.flight_speed)).is_equal_approx(CutsceneRuntime.CRASH_TRAVEL, 0.001)
+	assert_float(CutsceneRuntime.crash_height(step)).is_less(CutsceneRuntime.crash_height(0.0) - 0.1)

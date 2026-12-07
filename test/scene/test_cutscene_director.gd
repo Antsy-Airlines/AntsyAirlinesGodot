@@ -153,3 +153,41 @@ func test_our_player_is_locked_while_it_plays_and_only_kept_locked_when_asked() 
 	_director.queue_free()
 	await await_idle_frame()
 	assert_bool(me.is_physics_processing()).is_true()
+
+
+func test_a_motion_is_already_moving_on_its_first_visible_frame() -> void:
+	# with real fades: the gameplay view fades out, the prepare runs behind the black, and the motion's clock runs
+	# while it fades in, so no frame on screen shows it standing still
+	_director.fade_seconds = 0.2
+	var seen := [] # [progress, alpha] for each frame the motion placed
+	var prepared_on_black := [false] # true once prepare ran with the screen black
+	var cutscene := Cutscene.from_motion(1.0, func(p: float): seen.append([p, _director.fade_rect.modulate.a]))
+	cutscene.prepare = func(_c: Cutscene) -> bool:
+		prepared_on_black[0] = is_equal_approx(_director.fade_rect.modulate.a, 1.0) and seen.is_empty()
+		return true
+	_director.play(cutscene)
+	await _wait_for(func(): return _finished[0], 3000)
+
+	assert_bool(_finished[0]).is_true()
+	assert_bool(prepared_on_black[0]).is_true()
+	assert_float(seen[0][0]).is_equal(0.0) # placed once while still black
+	var last := -1.0 # the previous frame's progress
+	for frame in seen.slice(1):
+		# every frame after the first one (some under the fade in or out) moved on from the one before
+		assert_float(frame[0]).is_greater(last)
+		last = frame[0]
+	assert_float(last).is_equal(1.0)
+	# the fade in overlapped the motion: it was still clearing when the clock had moved
+	var under_fade := seen.slice(1).filter(func(f): return f[1] > 0.0 and f[1] < 1.0 and f[0] < 0.5)
+	assert_bool(under_fade.is_empty()).is_false()
+	assert_float(_director.fade_rect.modulate.a).is_equal(0.0)
+
+
+func test_a_prepare_that_calls_it_off_hands_the_view_back() -> void:
+	var frames := [] # progress for each frame placed
+	var cutscene := Cutscene.from_motion(5.0, func(p: float): frames.append(p))
+	cutscene.prepare = func(_c: Cutscene) -> bool: return false
+	_director.play(cutscene)
+	await _wait_for(func(): return _finished[0])
+	assert_bool(_finished[0]).is_true()
+	assert_array(frames).is_empty()

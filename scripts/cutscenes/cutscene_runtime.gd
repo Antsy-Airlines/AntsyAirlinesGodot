@@ -34,7 +34,9 @@ const RAMP_SHOT_TO := Vector3(5.8, 2.8, -9.0) # metres, plane space: the ramp sh
 const SMOKE_STEP := 0.07 # crash progress between two smoke puffs
 const SMOKE_END := 0.85 # crash progress after which no more smoke puffs come
 const FIRE_AT := 0.83 # crash progress at which the fireball appears
-const CRASH_TRAVEL := 130.0 # metres the crashing plane travels forward (+Z, its nose) over the cinematic
+const CRASH_TRAVEL := 130.0 # metres the crashing plane travels forward (+Z, its nose) over the cinematic, past its run-in
+const CRASH_SINK := 87.0 # metres the crashing plane drops over the cinematic
+const CRASH_FIRST_SINK := 0.3 # share of CRASH_SINK that is a steady drop from the first frame (the rest speeds up)
 const DEATH_SECONDS := 3.0 # seconds the death shot's camera moves
 const DEATH_HOLD := 0.8 # seconds the death shot holds at its end
 const DEATH_PROP_FROM := Vector3(0.0, 2.5, 5.0) # metres, plane space: the propeller death shot's start, from where we died (in front, above)
@@ -189,10 +191,23 @@ func _play_live_takeoff() -> void:
 	if _my_player() == null or get_viewport().get_camera_3d() == null:
 		return
 
-	# following the real takeoff clock: only the camera moves (the game moves the airport around the plane)
-	var total := takeoff.roll_time + takeoff.climb_time
-	var remaining := maxf(total - takeoff.time_in, MIN_TAKEOFF_SHOT)
-	await director.play(Cutscene.from_motion(remaining, _live_takeoff_frame, Cutscene.Skip.CREW_VOTE))
+	# following the real takeoff clock: only the camera moves (the game moves the airport around the plane); how long
+	# is only known once the cockpit view has faded out (_time_live_takeoff)
+	var cutscene := Cutscene.from_motion(MIN_TAKEOFF_SHOT, _live_takeoff_frame, Cutscene.Skip.CREW_VOTE)
+	cutscene.prepare = _time_live_takeoff
+	await director.play(cutscene)
+
+
+func _time_live_takeoff(cutscene: Cutscene) -> bool:
+	## This function sets the chase camera to last as long as the takeoff has left, once the screen is black
+	# cutscene: the takeoff cutscene
+	# returns: false when the takeoff ended during the fade (the cockpit view comes straight back)
+	# Guard case for the takeoff being over already
+	if not is_instance_valid(takeoff) or takeoff.phase != Takeoff.Phase.TAKEOFF:
+		return false
+	var total := takeoff.roll_time + takeoff.climb_time # seconds the whole takeoff takes
+	cutscene.seconds = maxf(total - takeoff.time_in, MIN_TAKEOFF_SHOT)
+	return true
 
 
 func _live_takeoff_frame(_progress: float) -> void:
@@ -247,11 +262,10 @@ func _play_live_landing() -> void:
 	_landing_active = true
 	await _end_running_cutscene()
 
-	# Guard case for the airport going away meanwhile, or no stage
-	if not is_inside_tree() or not _make_stage("LocalLandingStage"):
+	# Guard case for the airport going away meanwhile
+	if not is_inside_tree():
 		return
-	_build_runway()
-	await director.play(_ending_cutscene(LANDING_SECONDS, _landing_frame))
+	await director.play(_ending_cutscene(LANDING_SECONDS, _landing_frame, _prepare_landing))
 
 	# Guard case for the airport going away during the shot (_exit_tree cleaned up)
 	if not is_inside_tree():
@@ -273,13 +287,10 @@ func _play_live_crash() -> void:
 	_crash_active = true
 	await _end_running_cutscene()
 
-	# Guard case for the airport going away meanwhile, or no stage
-	if not is_inside_tree() or not _make_stage("LocalCrashStage"):
+	# Guard case for the airport going away meanwhile
+	if not is_inside_tree():
 		return
-	_build_crash_clouds()
-	_next_smoke = SMOKE_STEP
-	_fire_spawned = false
-	await director.play(_ending_cutscene(CRASH_SECONDS, _crash_frame))
+	await director.play(_ending_cutscene(CRASH_SECONDS, _crash_frame, _prepare_crash))
 
 	# Guard case for the airport going away during the shot (_exit_tree cleaned up)
 	if not is_inside_tree():
@@ -287,14 +298,41 @@ func _play_live_crash() -> void:
 	_clear_stage()
 
 
-func _ending_cutscene(seconds: float, frame_update: Callable) -> Cutscene:
+func _ending_cutscene(seconds: float, frame_update: Callable, stage_setup: Callable) -> Cutscene:
 	## This function describes the landing or the crash: the crew votes to skip it, and our player stays locked
-	## behind the results screen after it (the director lets go when the airport goes away)
+	## behind the results screen after it (the director lets go when the airport goes away). Its stage is built
+	## once the flight view has faded out, so the live plane and the scenery keep moving until then
 	# seconds: how long it lasts
 	# frame_update: places the stand-in plane and the camera for a progress
+	# stage_setup: builds the stage behind the black (the cutscene's prepare)
 	var cutscene := Cutscene.from_motion(seconds, frame_update, Cutscene.Skip.CREW_VOTE)
 	cutscene.keep_locked = true
+	cutscene.prepare = stage_setup
 	return cutscene
+
+
+func _prepare_landing(_cutscene: Cutscene) -> bool:
+	## This function builds the landing stage and its runway (behind the black)
+	# _cutscene: the landing cutscene (unused)
+	# returns: false if the stage couldn't be built (the view goes straight back)
+	# Guard case for the airport going away, or no stage
+	if not is_inside_tree() or not _make_stage("LocalLandingStage"):
+		return false
+	_build_runway()
+	return true
+
+
+func _prepare_crash(_cutscene: Cutscene) -> bool:
+	## This function builds the crash stage and its clouds (behind the black)
+	# _cutscene: the crash cutscene (unused)
+	# returns: false if the stage couldn't be built (the view goes straight back)
+	# Guard case for the airport going away, or no stage
+	if not is_inside_tree() or not _make_stage("LocalCrashStage"):
+		return false
+	_build_crash_clouds()
+	_next_smoke = 0.0 # the smoke trail is there from the first frame
+	_fire_spawned = false
+	return true
 
 
 func _end_running_cutscene() -> void:
@@ -319,6 +357,23 @@ func _on_cinematic_skipped() -> void:
 func end_reason() -> int:
 	## This function gives why the flight ended, as the game loop says (a crash with no game loop: integrity)
 	return _game_loop.end_reason if is_instance_valid(_game_loop) else GameLoopManager.EndReason.INTEGRITY_FAILED
+
+
+static func crash_distance(progress: float, enter_speed: float) -> float:
+	## This function gives how far along its path (+Z, stage space) the crashing plane is: it comes in at the speed it
+	## was flying and slows as it dives, ending CRASH_TRAVEL past the stage's middle like before
+	# progress: 0..1 through the crash
+	# enter_speed: metres per second the plane flies on the first frame (the flight speed)
+	# a run-in behind the middle that shrinks away as (1 - progress)^3, sized so the first frame moves at enter_speed
+	var run_in := maxf(enter_speed * CRASH_SECONDS - CRASH_TRAVEL, 0.0) / 3.0 # metres
+	return CRASH_TRAVEL * progress - run_in * pow(1.0 - progress, 3.0)
+
+
+static func crash_height(progress: float) -> float:
+	## This function gives how high (stage space) the crashing plane is: dropping from the first frame, faster and faster
+	# progress: 0..1 through the crash
+	var steady := CRASH_SINK * CRASH_FIRST_SINK # metres dropped at a steady rate
+	return 18.0 - steady * progress - (CRASH_SINK - steady) * progress * progress
 
 
 static func crash_caption(progress: float, reason: int) -> String:
@@ -575,10 +630,10 @@ func _crash_frame(progress: float) -> void:
 	if not is_instance_valid(_stage_plane) or not is_instance_valid(_stage):
 		return
 
-	# diving faster and faster, nose (+Z) first, nose down and rolling
-	var sink := 18.0 - 87.0 * progress * progress # metres up (going down)
+	# coming in at flight speed and diving faster and faster, nose (+Z) first, nose down and rolling
+	var sink := crash_height(progress) # metres up (going down)
 	var drift := -18.0 * progress # metres to the side
-	var distance := CRASH_TRAVEL * progress # metres along the path
+	var distance := crash_distance(progress, takeoff.flight_speed if is_instance_valid(takeoff) else 0.0) # metres along the path
 	var pitch := deg_to_rad(11.0 + 70.0 * progress * progress) # radians nose-down
 	var roll := deg_to_rad(34.0 * sin(PI * progress)) # radians of roll
 	_stage_plane.transform = Transform3D(Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll), Vector3(drift, sink, distance))

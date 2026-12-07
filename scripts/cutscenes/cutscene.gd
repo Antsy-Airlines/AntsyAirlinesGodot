@@ -8,6 +8,8 @@ extends RefCounted
 ##   CREW_VOTE: only the crew's CinematicSkipVote ends it (the takeoff, the landing and the crash, which everyone
 ##   watches together).
 ## Make one with Cutscene.from_shots() or Cutscene.from_motion(), then set the flags if the defaults don't fit.
+## Anything that would show on screen as a pop (building a stage, hiding the live plane, pausing the scenery) goes in
+## prepare: the director calls it once the gameplay view has faded to black, so the world keeps moving until then.
 
 enum Skip { NONE, LOCAL, CREW_VOTE }
 
@@ -22,6 +24,7 @@ var skip: int = Skip.NONE # how it can be skipped
 var lock_player: bool = true # keep our player still (no moving, looking, interacting) while it plays
 var keep_locked: bool = false # leave our player locked after it ends (behind the results screen); the director lets go when it leaves the tree
 var leave_black: bool = false # end on a black screen instead of fading back to the gameplay camera
+var prepare: Callable # optional: called with this cutscene once the screen is black, before the first frame; returns false to call it off (it may also set seconds)
 
 
 static func from_shots(shot_list: Array[Dictionary], skip_mode: int = Skip.NONE) -> Cutscene:

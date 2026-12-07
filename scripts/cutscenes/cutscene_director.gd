@@ -1,7 +1,7 @@
 class_name CutsceneDirector
 extends Node3D
 ## Cutscene director: plays a Cutscene (camera shots or a motion) with its own cinematic camera, fading in and out
-## through black, and is the one place that handles what every cutscene needs on this computer:
+## through black (the clip's clock already runs under each fade, so no frame is ever held still), and is the one place that handles what every cutscene needs on this computer:
 ## - locks our player (PlayerLock) while it plays, and lets go after (unless the cutscene keeps them locked),
 ## - hides every HUD in the HIDE_GROUP group and pauses its input, then puts them back as they were,
 ## - shows "Press SPACE to skip" for a LOCAL-skippable cutscene and skips it on that key (a CREW_VOTE one is skipped
@@ -138,7 +138,9 @@ func make_local_shot(frame: Node3D, focus: Vector3, from_offset: Vector3, to_off
 # ---------------- playing ----------------
 
 func play(cutscene: Cutscene) -> void:
-	## This function plays a cutscene to its end (or its skip); await it to know when the gameplay camera is back
+	## This function plays a cutscene to its end (or its skip); await it to know when the gameplay camera is back.
+	## Nothing pops: the gameplay view fades to black while the world keeps moving, the cutscene's prepare runs behind
+	## the black, and the cutscene's clock already runs while it fades in (and still runs while it fades out)
 	# cutscene: what to play, and its rules
 	# Guard case for another cutscene playing, or nothing to play
 	if playing or cutscene == null or cutscene.is_empty():
@@ -154,21 +156,34 @@ func play(cutscene: Cutscene) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if cutscene.lock_player:
 		_lock.lock(_my_player())
-	_hide_ui()
 	set_process(true)
 	cutscene_started.emit()
 
-	if cutscene.is_motion():
-		await _run_motion(cutscene.seconds, cutscene.frame_update)
-	else:
-		await _run_shots(cutscene.shots)
+	# covering the gameplay view first: it keeps moving under the fade, and the HUDs go with it
+	await _fade_to(1.0)
+	# Guard case for the director going away during the cover (_exit_tree put everything back)
+	if not is_inside_tree():
+		playing = false
+		return
+	_hide_ui()
+
+	# setting the cutscene's stage behind the black; one that can't be set just hands the view back
+	var ready_to_play := true # false when the cutscene's prepare called it off
+	if cutscene.prepare.is_valid():
+		ready_to_play = bool(cutscene.prepare.call(cutscene))
+	if ready_to_play:
+		cinematic_camera.make_current()
+		if cutscene.is_motion():
+			await _run_motion(cutscene.seconds, cutscene.frame_update)
+		else:
+			await _run_shots(cutscene.shots)
 
 	# Guard case for the director going away mid-cutscene (_exit_tree put everything back)
 	if not is_inside_tree():
 		playing = false
 		return
 
-	# fading to black before giving the view back, so the camera change isn't seen
+	# the last clip already faded to black while still moving, so the camera change isn't seen
 	caption.visible = false
 	skip_panel.visible = false
 	set_process(false)
@@ -204,71 +219,91 @@ func reveal_after_transition() -> void:
 
 
 func _run_shots(shots: Array[Dictionary]) -> void:
-	## This function moves the camera through each shot, fading through black between them
+	## This function moves the camera through each shot; each one fades in already moving and fades out over its end
 	# shots: the shots, in order
-	fade_rect.modulate.a = 1.0
-	cinematic_camera.global_transform = shots[0]["from"]
-	cinematic_camera.make_current()
-	await _fade_to(0.0)
-
-	for i in range(shots.size()):
+	for shot in shots:
 		# Guard case for a skip, or the director going away
 		if _skip_requested or not is_inside_tree():
 			return
 
-		var shot: Dictionary = shots[i]
-		if i > 0:
-			await _fade_to(1.0)
-			cinematic_camera.global_transform = shot["from"]
-			await _fade_to(0.0)
-
 		caption.text = str(shot.get("title", ""))
 		caption.visible = not caption.text.is_empty()
-
 		var duration := maxf(float(shot.get("duration", 2.0)), 0.01) # seconds for the move
-		var move := create_tween()
-		move.set_trans(Tween.TRANS_SINE)
-		move.set_ease(Tween.EASE_IN_OUT)
-		move.tween_property(cinematic_camera, "global_transform", shot["to"], duration)
-		await _wait_or_skip(duration)
-		move.kill()
-		await _wait_or_skip(maxf(float(shot.get("hold", 0.0)), 0.0))
+		var hold := maxf(float(shot.get("hold", 0.0)), 0.0) # seconds resting at the end
+		var from: Transform3D = shot["from"] # where the camera starts
+		var to: Transform3D = shot["to"] # where the camera ends
+		var total := duration + hold # seconds the shot lasts
+		# easing out: the camera is already moving when the shot fades in, and settles into the hold
+		var place := func(progress: float) -> void:
+			var move := clampf(progress * total / duration, 0.0, 1.0) # 0..1 through the move
+			cinematic_camera.global_transform = from.interpolate_with(to, sin(move * PI * 0.5))
+		await _run_clip(total, place)
 
 
 func _run_motion(seconds: float, frame_update: Callable) -> void:
 	## This function calls the motion's update every frame with the progress, until it ends or is skipped
 	# seconds: how long it lasts
 	# frame_update: places the camera for a progress (0..1)
-	fade_rect.modulate.a = 1.0
-	cinematic_camera.make_current()
 	caption.visible = true
-	frame_update.call(0.0)
-	await _fade_to(0.0)
+	await _run_clip(seconds, frame_update)
 
+
+func _run_clip(seconds: float, frame_update: Callable) -> void:
+	## This function runs one clip (a motion, or one shot) from a black screen: its clock starts on the first frame,
+	## the fade in overlaps its start and the fade out its end, so no frame on screen is ever held still. A skip fades
+	## out from wherever it is (still moving), then lands on the last frame behind the black
+	# seconds: how long the clip lasts
+	# frame_update: places the camera (and any props) for a progress (0..1)
 	var duration: float = maxf(seconds, 0.01) # seconds
-	var started_at: int = Time.get_ticks_usec() # when the motion started (µs)
-	var elapsed: float = 0.0 # seconds into the motion
-	while elapsed < duration and is_inside_tree() and not _skip_requested:
+	var edge: float = minf(fade_seconds, duration * 0.5) # seconds each fade takes inside the clip
+	var started_at: int = Time.get_ticks_usec() # when the clip started (µs)
+	var elapsed: float = 0.0 # seconds into the clip
+	var skipped_at: float = -1.0 # seconds into the clip when a skip started its fade out (-1: no skip)
+	var skipped_alpha: float = 0.0 # how black the screen was when the skip came
+	fade_rect.modulate.a = 1.0
+	frame_update.call(0.0)
+	while is_inside_tree():
 		await get_tree().process_frame
-		elapsed = minf(float(Time.get_ticks_usec() - started_at) / 1000000.0, duration)
-		frame_update.call(elapsed / duration)
+		# Guard case for the director going away during the frame
+		if not is_inside_tree():
+			return
+		elapsed = float(Time.get_ticks_usec() - started_at) / 1000000.0
+		if _skip_requested and skipped_at < 0.0:
+			skipped_at = elapsed
+			skipped_alpha = fade_rect.modulate.a
+		frame_update.call(minf(elapsed / duration, 1.0))
+
+		var fade_in: float = 1.0 - _fade_part(elapsed, edge) # black still left from the fade in
+		var fade_out: float = _fade_part(elapsed - (duration - edge), edge) # black from the fade out at the end
+		var alpha: float = maxf(fade_in, fade_out) # how black the screen is now
+		if skipped_at >= 0.0:
+			alpha = maxf(alpha, skipped_alpha + _fade_part(elapsed - skipped_at, fade_seconds))
+		fade_rect.modulate.a = minf(alpha, 1.0)
+
+		if skipped_at >= 0.0 and fade_rect.modulate.a >= 1.0:
+			break
+		if skipped_at < 0.0 and elapsed >= duration:
+			break
 	# a skip lands on the last frame, the same one a full run ends on
-	if _skip_requested and elapsed < duration and is_inside_tree():
+	if skipped_at >= 0.0 and elapsed < duration and is_inside_tree():
 		frame_update.call(1.0)
 
 
-func _wait_or_skip(seconds: float) -> void:
-	## This function waits a while, cut short by a skip (or the director leaving the tree)
-	# seconds: how long to wait
-	var started_at: int = Time.get_ticks_usec() # when the wait started (µs)
-	while is_inside_tree() and not _skip_requested and float(Time.get_ticks_usec() - started_at) / 1000000.0 < seconds:
-		await get_tree().process_frame
+static func _fade_part(seconds_in: float, seconds: float) -> float:
+	## This function says how far through a fade a moment is (0 before it starts, 1 once it's done)
+	# seconds_in: seconds since the fade started (negative before it)
+	# seconds: how long the fade takes (0 or less: instant)
+	# Guard case for an instant fade
+	if seconds <= 0.0:
+		return 1.0 if seconds_in >= 0.0 else 0.0
+	return clampf(seconds_in / seconds, 0.0, 1.0)
 
 
 func _fade_to(alpha: float) -> void:
-	## This function fades the black overlay to an alpha
+	## This function fades the black overlay to an alpha (at once when it is already there)
 	# alpha: 1 for black, 0 for clear
-	if fade_seconds <= 0.0 or not is_inside_tree():
+	# Guard case for no fade needed, or no time to fade
+	if is_equal_approx(fade_rect.modulate.a, alpha) or fade_seconds <= 0.0 or not is_inside_tree():
 		fade_rect.modulate.a = alpha
 		return
 	var fade := create_tween()
