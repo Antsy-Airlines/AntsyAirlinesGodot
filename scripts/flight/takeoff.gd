@@ -8,13 +8,18 @@ extends Node
 ## Once it starts, the engines and doors stay locked until the plane lands (landing comes later).
 ## The server decides when it starts; every computer plays the same path itself from that moment,
 ## so only the start goes over the network (like the doors and propellers).
+## The crew can vote to skip the takeoff (CinematicSkipVote): the server's game loop then calls skip_to_flying(), and
+## every computer covers the view with clouds, jumps the plane to the end of the climb (gear up) and flies on, so the
+## round goes straight to FLYING (the clouds part the usual way, see FlightTransition).
 
 signal phase_changed(phase: int) # everyone: the plane went from parked to taking off, or to flying
+signal skip_started # everyone: the crew skipped the takeoff; the plane jumps to the end of the climb SKIP_COVER_SECONDS later
 
 enum Phase { PARKED, TAKEOFF, FLYING }
 
 # Declaring Default/Const variables
 const FADE_TIME := 0.6 # seconds for the screen to go black and come back
+const SKIP_COVER_SECONDS := 0.5 # seconds from a skip to the jump: the clouds cover the view (and the cinematic fades out) first
 const PATH_SPEED := 1.5 # how much faster the plane runs its takeoff path than its first tuning (14 s roll, 14 s climb, 45 m/s): same path, less time
 
 @export var plane: Airplane # the plane that takes off
@@ -34,6 +39,7 @@ const PATH_SPEED := 1.5 # how much faster the plane runs its takeoff path than i
 # Declaring tracking variables
 var phase: int = Phase.PARKED # what the plane is doing
 var time_in: float = 0.0 # seconds since the takeoff started
+var is_skipped := false # every computer: true once the crew skipped this takeoff (the jump to FLYING is on its way)
 var _rest: Dictionary = {} # airport part (or crate left behind) -> where it was before the takeoff
 var _fade: ColorRect # black screen cover for the jumps (null on the server)
 
@@ -183,8 +189,49 @@ func _move_airport() -> void:
 		part.global_transform = move * _rest[part]
 
 
+func skip_to_flying() -> void:
+	## This function skips the rest of the takeoff once the crew voted to (server only): everyone jumps to FLYING
+	# Guard case for clients, a plane that isn't taking off (parked, or flying already), or a skip already sent
+	if not multiplayer.is_server() or phase != Phase.TAKEOFF or is_skipped:
+		return
+	_set_skip_takeoff.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _set_skip_takeoff() -> void:
+	## This function runs on everyone when the crew skipped the takeoff: the clouds come in, then the plane jumps to
+	## the end of the climb and flies on (the same on every computer, so nothing else goes over the network)
+	# Guard case for a plane that isn't taking off here (a late joiner still parked, or flying already), or a second skip
+	if phase != Phase.TAKEOFF or is_skipped:
+		return
+	is_skipped = true
+	skip_started.emit()
+
+	# the jump waits for the clouds to cover the view
+	await get_tree().create_timer(SKIP_COVER_SECONDS).timeout
+
+	# Guard case for the airport going away meanwhile, or the climb having ended by itself
+	if not is_inside_tree() or phase != Phase.TAKEOFF:
+		return
+	_finish_skip()
+
+
+func _finish_skip() -> void:
+	## This function jumps the takeoff to the end of the climb (where _physics_process would end it) and flies on
+	time_in = roll_time + climb_time
+	_move_airport()
+	# the server puts the wheels up (the gear syncs itself); the slide plays behind the clouds
+	if multiplayer.is_server():
+		plane.set_gear_down(false)
+	_fly()
+
+
 func _fly() -> void:
 	## This function switches from the climb to flying: the airport hides and the scenery slides past
+	# Guard case for a plane already flying (a skip and the climb's own end in the same moment)
+	if phase == Phase.FLYING:
+		return
+
 	phase = Phase.FLYING
 	for part in _rest:
 		part.visible = part == sun
@@ -230,6 +277,9 @@ func _request_state() -> void:
 		return
 	# time_in stops once the plane levels off, so a flight already going adds the flight loop's own clock
 	var at_time: float = time_in
+	# a skip on its way: they start at the end of the climb, and fly on with their first frame
+	if phase == Phase.TAKEOFF and is_skipped:
+		at_time = maxf(time_in, roll_time + climb_time)
 	if phase == Phase.FLYING:
 		at_time = roll_time + climb_time + flight_loop.time_flying
 	_start.rpc_id(multiplayer.get_remote_sender_id(), at_time)

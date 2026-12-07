@@ -4,7 +4,7 @@ extends Node
 ## GAME_OVER), a player can press skip_cutscene to vote to skip it. The server counts one vote per player per
 ## cinematic, and only when every connected player has voted does it tell everyone to skip: each screen jumps its
 ## cinematic to the last frame and lets it end the normal way. After the landing or crash the server's game loop shows the results right after;
-## after the takeoff only the camera ends (the real takeoff keeps its own schedule).
+## after the takeoff the server's game loop skips the takeoff itself, so the round goes straight to FLYING.
 ## Players leaving mid-vote lower the total (the rest may then all have voted). Votes reset with every cinematic
 ## (every game loop phase change closes the vote, and a skippable phase opens a fresh one).
 ## The game loop adds this as its child "SkipVote" on every computer (the RPCs need the same path everywhere).

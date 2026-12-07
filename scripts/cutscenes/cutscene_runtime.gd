@@ -10,7 +10,8 @@ extends Node3D
 ## live plane. The director locks our player and hides the HUDs while each cinematic plays (see CutsceneDirector).
 ## Skipping (Cutscene.Skip): the intro and a death are LOCAL (our own skip key ends them, on this computer only).
 ## The takeoff, the landing and the crash are CREW_VOTE (CinematicSkipVote): they jump to their last frame and end
-## the normal way (a skipped takeoff only ends the camera: the takeoff itself goes on the same either way).
+## the normal way. A skipped takeoff also skips the takeoff itself (Takeoff.skip_to_flying): the clouds cover the
+## view while the camera hands back, and the plane is flying when they part.
 ## The lobby adds it under the airport on computers with a screen; it frees itself on a headless one.
 
 # Declaring Default/Const variables

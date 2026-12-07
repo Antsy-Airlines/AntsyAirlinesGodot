@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
 ## Voting to skip the takeoff, landing or crash cinematic, in the real airport with the real game loop next to it (offline,
 ## so we are the server and peer 1). Everyone must vote; other players' votes are given to the server handler
-## directly. A skip brings the results forward (once), a leaver lowers the total, and votes reset per cinematic
-## (takeoff votes never carry over to the landing or crash).
+## directly. A skip brings the results forward (once), a skipped takeoff jumps straight to FLYING (once), a leaver
+## lowers the total, and votes reset per cinematic (takeoff votes never carry over to the landing or crash).
 ## Also the director's skip_to_end, which every screen uses to jump its cinematic to the last frame.
 
 # Getting References for the helpers
@@ -125,16 +125,49 @@ func test_the_takeoff_opens_a_vote_that_closes_once_flying() -> void:
 	assert_bool(_vote.open).is_true()
 	assert_int(_vote.total).is_equal(1)
 
-	# skipping the takeoff only ends the camera: the round stays in TAKEOFF, no results
-	_vote.request_skip()
-	assert_bool(_vote.is_skipped).is_true()
-	await await_millis(300)
-	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.TAKEOFF)
-	assert_int(_shown).is_equal(0)
-
 	_loop._on_takeoff_phase_changed(Takeoff.Phase.FLYING)
 	assert_bool(_vote.open).is_false()
 	assert_int(_vote.votes).is_equal(0)
+
+
+func test_skipping_the_takeoff_jumps_straight_to_flying_once() -> void:
+	var takeoff: Takeoff = _world.airport.get_node("Takeoff")
+	var plane: Airplane = _world.airport.get_node("Plane")
+	var flown := [0] # how many times the takeoff announced FLYING
+	takeoff.phase_changed.connect(func(p: int) -> void:
+		if p == Takeoff.Phase.FLYING:
+			flown[0] += 1)
+
+	# the real takeoff starts from the cockpit lever, and the round follows it
+	plane.shift_handle.interact(1)
+	assert_int(takeoff.phase).is_equal(Takeoff.Phase.TAKEOFF)
+	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.TAKEOFF)
+	assert_bool(_vote.open).is_true()
+
+	# the whole crew (just us) votes: the takeoff skips itself to the end of the climb
+	var skipped_at := Time.get_ticks_msec() # ms
+	_vote.request_skip()
+	assert_bool(_vote.is_skipped).is_true()
+	assert_bool(takeoff.is_skipped).is_true()
+	await _wait_for(func(): return _loop.phase == GameLoopManager.Phase.FLYING, 2000)
+	var took := (Time.get_ticks_msec() - skipped_at) / 1000.0 # seconds from the vote to FLYING
+
+	assert_int(takeoff.phase).is_equal(Takeoff.Phase.FLYING)
+	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.FLYING)
+	assert_float(took).is_less(Takeoff.SKIP_COVER_SECONDS + 1.0) # promptly, not after the rest of the takeoff
+	assert_float(takeoff.time_in).is_equal_approx(takeoff.roll_time + takeoff.climb_time, 0.001)
+	assert_bool(plane.landing_gear.is_down).is_false()
+	assert_bool(_world.airport.get_node("FlightLoop").running).is_true()
+	assert_bool(_vote.open).is_false()
+	assert_int(_shown).is_equal(0)
+
+	# another skip, or the climb's own end, changes nothing: the plane switched to flying once
+	takeoff.skip_to_flying()
+	takeoff._set_skip_takeoff()
+	takeoff._fly()
+	await await_millis(int(Takeoff.SKIP_COVER_SECONDS * 1000.0) + 200)
+	assert_int(flown[0]).is_equal(1)
+	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.FLYING)
 
 
 func test_takeoff_votes_do_not_carry_over_to_the_landing() -> void:

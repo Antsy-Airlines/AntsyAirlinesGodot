@@ -12,7 +12,7 @@ extends Node
 ## until the host starts the next round.
 ## The crew can vote to skip the takeoff, landing or crash cinematic (CinematicSkipVote, the child "SkipVote"): once
 ## everyone voted on the landing or crash, the results come up skip_results_seconds later, through the same countdown
-## as when it plays out (a skipped takeoff only ends the camera; the takeoff itself keeps its schedule).
+## as when it plays out; once everyone voted on the takeoff, the takeoff skips itself to FLYING (Takeoff.skip_to_flying).
 ## Sits in the lobby scene, next to the airport it binds to each round. The server decides the phase; late joiners
 ## ask for it with _request_state.
 
@@ -309,10 +309,21 @@ func _crash_cinematic_active() -> bool:
 
 
 func _on_cinematic_skipped() -> void:
-	## This function brings the results forward once the crew voted to skip the cinematic (server; every screen
-	## jumps its cinematic to the end meanwhile); _process still shows them, once
-	# Guard case for clients, or the results already on their way
-	if not multiplayer.is_server() or (phase != Phase.LANDING and phase != Phase.GAME_OVER):
+	## This function acts on the crew's vote to skip the cinematic (server; every screen jumps its cinematic to the end
+	## meanwhile): a skipped takeoff jumps the plane to FLYING; a skipped landing or crash brings the results forward
+	## (_process still shows them, once)
+	# Guard case for clients
+	if not multiplayer.is_server():
+		return
+
+	# the takeoff skips itself on every computer; its FLYING then moves the round on as usual
+	if phase == Phase.TAKEOFF:
+		if is_instance_valid(_takeoff):
+			_takeoff.skip_to_flying()
+		return
+
+	# Guard case for no landing or crash playing, or the results already on their way
+	if phase != Phase.LANDING and phase != Phase.GAME_OVER:
 		return
 	_end_remaining = minf(_end_remaining, skip_results_seconds)
 
