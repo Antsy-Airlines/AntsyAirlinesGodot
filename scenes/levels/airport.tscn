@@ -68,6 +68,8 @@
 [ext_resource type="Script" path="res://scripts/gameplay/landing.gd" id="65_landing"]
 [ext_resource type="Script" path="res://scripts/props/gear_lever.gd" id="66_gear_lever"]
 [ext_resource type="Script" path="res://scripts/audio/chaos_audio.gd" id="67_chaos_audio"]
+[ext_resource type="Script" path="res://scripts/gameplay/route_change.gd" id="68_route_change"]
+[ext_resource type="Script" path="res://scripts/gameplay/engine_failure.gd" id="69_engine_failure"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -567,6 +569,18 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0, 0.24, 12.9)
 script = ExtResource("66_gear_lever")
 landing = NodePath("..")
 
+[node name="RouteChange" type="Node3D" parent="Plane" unique_id=1166477903 node_paths=PackedStringArray("rating", "integrity")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.95, 0.24, 12.9)
+script = ExtResource("68_route_change")
+rating = NodePath("../../PassengerRating")
+integrity = NodePath("../../Integrity")
+
+[node name="EngineFailure" type="Node3D" parent="Plane" unique_id=1166477904 node_paths=PackedStringArray("propellers", "integrity")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -3.45, 0.35, -3.0)
+script = ExtResource("69_engine_failure")
+propellers = NodePath("../Systems/Propellers")
+integrity = NodePath("../../Integrity")
+
 [node name="RunwayStart" type="Marker3D" parent="." unique_id=1166477750]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 130, 3.4275, 250)
 
@@ -606,8 +620,8 @@ takeoff = NodePath("../Takeoff")
 script = ExtResource("58_director")
 takeoff = NodePath("../Takeoff")
 integrity = NodePath("../Integrity")
-challenges = [NodePath("../Plane/FoodService"), NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox"), NodePath("../Plane/Turbulence"), NodePath("../Plane/PassengerEscort")]
-weights = Array[float]([3.0, 1.0, 1.0, 1.0, 1.0])
+challenges = [NodePath("../Plane/FoodService"), NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox"), NodePath("../Plane/Turbulence"), NodePath("../Plane/PassengerEscort"), NodePath("../Plane/RouteChange"), NodePath("../Plane/EngineFailure")]
+weights = Array[float]([3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
 
 [node name="LoadingTimer" type="Node" parent="." unique_id=1166477787 node_paths=PackedStringArray("plane", "takeoff")]
 script = ExtResource("59_loading_timer")
@@ -620,11 +634,11 @@ cargo = NodePath("../Cargo")
 food = NodePath("../Plane/FoodService")
 rating = NodePath("../PassengerRating")
 integrity = NodePath("../Integrity")
-fixables = [NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox")]
+fixables = [NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox"), NodePath("../Plane/RouteChange"), NodePath("../Plane/EngineFailure")]
 
 [node name="ResultsScreen" parent="FlightResults" unique_id=1166477789 instance=ExtResource("61_results_screen")]
 
-[node name="AlertHud" type="CanvasLayer" parent="." unique_id=1166477790 node_paths=PackedStringArray("takeoff", "door", "box", "turbulence", "food", "escort", "landing")]
+[node name="AlertHud" type="CanvasLayer" parent="." unique_id=1166477790 node_paths=PackedStringArray("takeoff", "door", "box", "turbulence", "food", "escort", "landing", "route", "engine")]
 script = ExtResource("62_alert_hud")
 takeoff = NodePath("../Takeoff")
 door = NodePath("../Plane/EmergencyDoor")
@@ -633,6 +647,8 @@ turbulence = NodePath("../Plane/Turbulence")
 food = NodePath("../Plane/FoodService")
 escort = NodePath("../Plane/PassengerEscort")
 landing = NodePath("../Plane/Landing")
+route = NodePath("../Plane/RouteChange")
+engine = NodePath("../Plane/EngineFailure")
 
 [node name="HintHud" type="CanvasLayer" parent="." unique_id=1166477791 node_paths=PackedStringArray("takeoff")]
 script = ExtResource("63_hint_hud")
@@ -644,7 +660,7 @@ takeoff = NodePath("../Takeoff")
 cargo = NodePath("../Cargo")
 plane = NodePath("../Plane")
 
-[node name="ChaosAudio" type="Node" parent="." unique_id=1166477902 node_paths=PackedStringArray("takeoff", "door", "box", "turbulence", "food", "landing", "gear_lever")]
+[node name="ChaosAudio" type="Node" parent="." unique_id=1166477902 node_paths=PackedStringArray("takeoff", "door", "box", "turbulence", "food", "landing", "gear_lever", "route", "engine")]
 script = ExtResource("67_chaos_audio")
 takeoff = NodePath("../Takeoff")
 door = NodePath("../Plane/EmergencyDoor")
@@ -653,3 +669,5 @@ turbulence = NodePath("../Plane/Turbulence")
 food = NodePath("../Plane/FoodService")
 landing = NodePath("../Plane/Landing")
 gear_lever = NodePath("../Plane/Landing/GearLever")
+route = NodePath("../Plane/RouteChange")
+engine = NodePath("../Plane/EngineFailure")

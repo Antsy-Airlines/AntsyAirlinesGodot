@@ -22,7 +22,10 @@ extends Node3D
 # Declaring tracking variables
 var is_spinning: bool = false # what the server last said
 var speed: float = 0.0 # revolutions per second right now
+var stalled_blade: int = -1 # the blade whose engine failed and winds down (-1 = none), set on every computer by the engine failure
 var _angle: float = 0.0 # radians the blades have turned from rest
+var _stall_angle: float = 0.0 # radians the stalled blade has turned from rest
+var _stall_speed: float = 0.0 # revolutions per second of the stalled blade
 var _rest: Array[Quaternion] = [] # each blade's rotation at rest
 
 
@@ -47,14 +50,26 @@ func _physics_process(delta: float) -> void:
 	var goal = max_speed if is_spinning else 0.0
 	speed = move_toward(speed, goal, max_speed / spin_up_time * delta)
 
+	# a failed engine's blade winds down by itself, and back up with the others once it is fixed
+	var stall_goal = 0.0 if stalled_blade >= 0 else speed
+	_stall_speed = move_toward(_stall_speed, stall_goal, max_speed / spin_up_time * delta)
+	if stalled_blade < 0:
+		_stall_speed = speed
+
 	# Guard case for propellers standing still
-	if speed == 0.0:
+	if speed == 0.0 and _stall_speed == 0.0:
 		return
 
 	_angle = fmod(_angle + TAU * speed * delta, TAU)
+	_stall_angle = fmod(_stall_angle + TAU * _stall_speed * delta, TAU)
 	var turn = Quaternion(spin_axis.normalized(), _angle)
 	for i in blades.size():
-		blades[i].quaternion = _rest[i] * turn
+		if i == stalled_blade:
+			blades[i].quaternion = _rest[i] * Quaternion(spin_axis.normalized(), _stall_angle)
+		else:
+			blades[i].quaternion = _rest[i] * turn
+	if stalled_blade < 0:
+		_stall_angle = _angle
 
 
 func set_spinning(on: bool) -> void:

@@ -4,6 +4,7 @@ extends Node
 ##   a two-tone klaxon at the emergency door while it is burst open
 ##   a buzz with sparks and beeps at the electrical box while it is broken
 ##   a deep rumble everywhere while the plane is in rough air
+##   radio calls at the heading dial while a route change waits, and a sputtering engine at the engine panel
 ##   a cabin call chime when a passenger asks for food or water
 ##   a chime when the final approach starts, beeps at the gear lever while the gear is still up close to the runway,
 ##   and a jingle when the wheels touch down safely
@@ -25,6 +26,8 @@ const GEAR_WARNING_FROM := 30.0 # seconds before touchdown the gear warning star
 @export var food: Node # the food and water requests
 @export var landing: Node # the final approach (optional)
 @export var gear_lever: Node3D # where the gear warning sounds from (optional)
+@export var route: Node # the route change (optional)
+@export var engine: Node3D # the engine failure (optional)
 @export var door_alarm: AudioStream = preload("res://assets/Sounds/chaos/door_alarm.ogg")
 @export var electrical_alarm: AudioStream = preload("res://assets/Sounds/chaos/electrical_alarm.ogg")
 @export var turbulence_rumble: AudioStream = preload("res://assets/Sounds/chaos/turbulence_rumble.ogg")
@@ -32,6 +35,8 @@ const GEAR_WARNING_FROM := 30.0 # seconds before touchdown the gear warning star
 @export var approach_chime: AudioStream = preload("res://assets/Sounds/chaos/approach_chime.ogg")
 @export var gear_warning: AudioStream = preload("res://assets/Sounds/chaos/gear_warning.ogg")
 @export var landed_jingle: AudioStream = preload("res://assets/Sounds/chaos/landed_jingle.ogg")
+@export var radio_call: AudioStream = preload("res://assets/Sounds/chaos/radio_call.ogg")
+@export var engine_sputter: AudioStream = preload("res://assets/Sounds/chaos/engine_sputter.ogg")
 @export var flight_music: AudioStream = preload("res://assets/Sounds/chaos/flight_music.ogg")
 @export var music_db: float = -8.0 # how loud the music plays (under the Music bus)
 
@@ -40,6 +45,8 @@ var on: Dictionary = {} # which looping sounds are playing now: "door", "box", "
 var _door_player: SoundCuePlayer # at the door frame
 var _box_player: SoundCuePlayer # at the electrical box
 var _gear_player: SoundCuePlayer # at the gear lever
+var _route_player: SoundCuePlayer # at the heading dial
+var _engine_player: SoundCuePlayer # at the engine panel
 var _rumble: AudioStreamPlayer # everywhere
 var _chimes: AudioStreamPlayer # everywhere: request and approach chimes, the landing jingle
 var _music: AudioStreamPlayer # everywhere
@@ -61,6 +68,10 @@ func _ready() -> void:
 		_box_player = _cue_player(box, Vector3.ZERO, 25.0)
 	if gear_lever != null:
 		_gear_player = _cue_player(gear_lever, Vector3.ZERO, 15.0)
+	if route != null:
+		_route_player = _cue_player(route, Vector3.ZERO, 30.0)
+	if engine != null:
+		_engine_player = _cue_player(engine, Vector3.ZERO, 30.0)
 	_rumble = _flat_player("SFX", -4.0)
 	_chimes = _flat_player("SFX", -6.0)
 	_music = _flat_player("Music", -80.0)
@@ -77,6 +88,8 @@ func _process(_delta: float) -> void:
 	_set_loop("box", _box_player, electrical_alarm, flying and box != null and box.broken)
 	_set_flat_loop("rumble", _rumble, turbulence_rumble, flying and turbulence != null and turbulence.active)
 	_set_loop("gear", _gear_player, gear_warning, flying and _gear_warning_wanted())
+	_set_loop("route", _route_player, radio_call, flying and route != null and route.active)
+	_set_loop("engine", _engine_player, engine_sputter, flying and engine != null and engine.active)
 	_set_music(flying or _taking_off())
 	_chime_new_requests(flying)
 

@@ -200,6 +200,40 @@ def flight_music():
     return normalise(np.tanh(track * 1.2), 0.6)
 
 
+def radio_call():
+    """Air traffic control calling: a squelch burst, two radio beeps and garbled 'voice' chirps (loops)."""
+    seconds = 3.0
+    track = np.zeros(int(seconds * RATE))
+    n = int(0.12 * RATE)
+    place(track, lowpass(rng.normal(0, 1, n), 2500.0) * env(n) * 0.5, 0.0)
+    for at in (0.18, 0.36):
+        place(track, tone(1750, 0.12, "square") * 0.3 * env(int(0.12 * RATE)), at)
+    at = 0.6
+    while at < 2.3:
+        d = rng.uniform(0.05, 0.14)
+        f = rng.uniform(380, 720)
+        chirp = np.sin(2 * np.pi * np.cumsum(np.linspace(f, f * rng.uniform(0.8, 1.3), int(d * RATE))) / RATE)
+        place(track, np.tanh(chirp * 3) * 0.25 * env(int(d * RATE), 0.004, 0.02), at)
+        at += d + rng.uniform(0.01, 0.06)
+    n = int(0.1 * RATE)
+    place(track, lowpass(rng.normal(0, 1, n), 2500.0) * env(n) * 0.4, 2.35)
+    return normalise(track, 0.6)
+
+
+def engine_sputter():
+    """A failing engine: coughs and bangs over a struggling low drone (loops)."""
+    seconds = 3.0
+    t = t_for(seconds)
+    drone = tone(55, seconds, "saw") * 0.25 * (0.6 + 0.4 * np.sin(2 * np.pi * t * 2 / seconds))
+    track = lowpass(drone, 300.0)
+    for _ in range(9):
+        at = rng.uniform(0.05, seconds - 0.3)
+        n = int(rng.uniform(0.06, 0.2) * RATE)
+        cough = lowpass(rng.normal(0, 1, n), 700.0) * np.exp(-np.linspace(0, 6, n))
+        place(track, cough * rng.uniform(1.5, 3.0), at)
+    return normalise(loop_crossfade(track, 0.3), 0.7)
+
+
 SOUNDS = {
     "door_alarm": door_alarm,
     "electrical_alarm": electrical_alarm,
@@ -208,6 +242,8 @@ SOUNDS = {
     "gear_warning": gear_warning,
     "approach_chime": approach_chime,
     "landed_jingle": landed_jingle,
+    "radio_call": radio_call,
+    "engine_sputter": engine_sputter,
     "flight_music": flight_music,
 }
 

@@ -18,6 +18,8 @@ const FLYING := 3 # GameLoopManager.Phase.FLYING
 @export var food: Node # the food and water requests
 @export var escort: Node # the passengers out of their seats
 @export var landing: Node # the final approach
+@export var route: Node # the route change
+@export var engine: Node # the engine failure
 
 # Declaring tracking variables
 var _panel: PanelContainer # the whole list
@@ -69,6 +71,12 @@ func alerts() -> Array:
 	if box != null and box.broken:
 		var doing = "repairing..." if box.repairer_id != 0 else "bring the toolkit from the front"
 		lines.append(_line(DANGER_COLOR, "ELECTRICAL BOX", "Back of the cabin: " + doing))
+	if engine != null and engine.active:
+		var doing = "cranking %d%%" % engine.percent() if engine.cranker_id != 0 else "hold left click at the engine panel"
+		lines.append(_line(DANGER_COLOR, "ENGINE FAILURE", "Right wing door: " + doing))
+	if route != null and route.active:
+		var detail = "Cockpit dial: set heading %03d (now %03d)" % [route.target, route.heading]
+		lines.append(_line(DANGER_COLOR, "ROUTE CHANGE  %ds" % ceili(maxf(route.time_left, 0.0)), detail))
 	if turbulence != null and turbulence.active:
 		var doing = "climbing %d%%" % turbulence.percent() if turbulence.pilot_id != 0 else "climb at the cockpit control"
 		lines.append(_line(DANGER_COLOR, "TURBULENCE", "Cockpit: " + doing))
