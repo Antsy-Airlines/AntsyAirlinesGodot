@@ -8,6 +8,8 @@ extends Node
 ## Integrity draining. Everyone sees the landing or crash cinematic (LANDING / GAME_OVER), then the results
 ## screen (RESULTS). Back to Lobby on that screen sends the crew to the waiting room, and this goes back to LOBBY
 ## until the host starts the next round.
+## The crew can vote to skip the cinematic (CinematicSkipVote, the child "SkipVote"): once everyone voted, the
+## results come up skip_results_seconds later, through the same countdown as when it plays out.
 ## Sits in the lobby scene, next to the airport it binds to each round. The server decides the phase; late joiners
 ## ask for it with _request_state.
 
@@ -30,9 +32,11 @@ const MESSAGE_LOOK := &"HeadingLabel" # the transition text's theme look (size a
 @export_range(10.0, 900.0, 5.0) var flight_seconds: float = 600.0 # seconds the plane flies before it lands (the director ramps up over the first 8 minutes)
 @export_range(2.0, 60.0, 0.5) var landing_seconds: float = 13.5 # seconds the landing cinematic gets before the results show (it takes about 12 s)
 @export_range(2.0, 60.0, 0.5) var game_over_seconds: float = 13.5 # seconds the crash cinematic gets before the results show
+@export_range(0.0, 5.0, 0.1) var skip_results_seconds: float = 1.0 # seconds from a skip to the results (the cinematic's fade out)
 
 # Declaring tracking variables
 var phase: int = Phase.LOBBY # where the round is, on every computer
+var skip_vote: CinematicSkipVote # the crew's vote to skip the landing or crash cinematic (on every computer)
 var round_number: int = 0 # how many rounds the server started
 var all_cargo_loaded: bool = false # true while every crate sits in the plane
 var _airport: Node3D # this round's airport (null in the lobby)
@@ -58,6 +62,13 @@ func _enter_tree() -> void:
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
+	# the skip vote gets the same path on every computer, for its RPCs
+	skip_vote = CinematicSkipVote.new()
+	skip_vote.name = "SkipVote"
+	skip_vote.game_loop = self
+	add_child(skip_vote)
+	skip_vote.skipped.connect(_on_cinematic_skipped)
+
 	HighLevelNetworkHandler.game_started.connect(_on_game_started)
 	HighLevelNetworkHandler.game_ended.connect(_on_game_ended)
 	if DisplayServer.get_name() != "headless":
@@ -285,6 +296,15 @@ func _crash_cinematic_active() -> bool:
 	return runtime != null and runtime.crash_cinematic_active()
 
 
+func _on_cinematic_skipped() -> void:
+	## This function brings the results forward once the crew voted to skip the cinematic (server; every screen
+	## jumps its cinematic to the end meanwhile); _process still shows them, once
+	# Guard case for clients, or the results already on their way
+	if not multiplayer.is_server() or (phase != Phase.LANDING and phase != Phase.GAME_OVER):
+		return
+	_end_remaining = minf(_end_remaining, skip_results_seconds)
+
+
 func _cutscene_runtime() -> CutsceneRuntime:
 	## This function finds the airport's cutscene runtime (null on a headless computer, or with no airport)
 	# Guard case for a headless computer or no airport: no cinematics here
@@ -360,6 +380,8 @@ func _apply_state(server_phase: int, server_round: int) -> void:
 	# server_round: the server's round number
 	round_number = server_round
 	_set_phase(server_phase)
+	if server_phase == Phase.LANDING or server_phase == Phase.GAME_OVER:
+		skip_vote.request_state() # the votes so far, for the prompt
 	if server_phase == Phase.LANDING:
 		if not _landing_cinematic_active():
 			_show_transition("LANDING", "Preparing the next airport")
