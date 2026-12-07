@@ -2,6 +2,8 @@ extends Node
 ## Autoload (Sfx): named sound slots artists fill by dropping a file in. `Sfx.play(&"crate_pickup", pos)` plays
 ## res://assets/sfx/crate_pickup.ogg (or .wav, .mp3) at a spot in the world; `Sfx.play_ui(&"ui_click")` plays one
 ## that isn't anywhere in particular; `Sfx.loop(&"cabin_noise", node)` keeps one going on a node until `Sfx.stop`.
+## One-shot players are pooled and taken over when every one is busy, so a kept one-shot player is stopped with
+## `Sfx.stop_if_playing(player, slot)` or `Sfx.fade_out(player, slot, seconds)`, which leave it alone once it moved on.
 ## A slot with no file yet stays silent (one verbose print the first time), so code can call slots before the sound
 ## exists. Lookups are cached. Silent on a dedicated server.
 ## Sounds are local: callers play them where every computer already shows a result (`_set_*` RPCs with call_local),
@@ -15,6 +17,7 @@ const POOL_SIZE := 16 # positional players shared by every one-shot sound
 const UI_POOL_SIZE := 4 # non-positional players shared by every one-shot sound
 const CLICK_SLOT := &"ui_click" # played by every UI button press
 const NO_CLICK_META := &"no_click" # meta on a button that shouldn't click
+const FADE_OUT_DB := -60.0 # decibels a fade_out() ends at, quiet enough to stop without a click
 
 # Declaring tracking variables
 var base_dir: String = BASE_DIR: set = set_base_dir # where slot files are looked for (tests point it elsewhere)
@@ -121,6 +124,45 @@ func stop(player: Node) -> void:
 	player.queue_free()
 
 
+func is_playing(player: Node, slot: StringName) -> bool:
+	## This function says if a kept one-shot player still plays a slot (a busy pool hands its players to new sounds)
+	# player: what play() or play_ui() returned (null is fine)
+	# slot: the sound it was started with
+	var stream = stream_for(slot) # the slot's sound (null when it has no file)
+	return stream != null and is_instance_valid(player) and player.playing and player.stream == stream
+
+
+func stop_if_playing(player: Node, slot: StringName) -> void:
+	## This function stops a kept one-shot player, unless it already moved on to another sound
+	# player: what play() or play_ui() returned (null is fine)
+	# slot: the sound it was started with
+	# Guard case for a sound that is over, or a player reused for something else
+	if not is_playing(player, slot):
+		return
+	player.stop()
+
+
+func fade_out(player: Node, slot: StringName, seconds: float) -> void:
+	## This function fades a kept one-shot player down to FADE_OUT_DB and stops it, then puts its volume back for the
+	## next sound; it leaves the player alone if it moves on to another sound meanwhile
+	# player: what play() or play_ui() returned (null is fine)
+	# slot: the sound it was started with
+	# seconds: how long the fade takes (0 stops it right away)
+	# Guard case for a sound that is over, or a player reused for something else
+	if not is_playing(player, slot):
+		return
+	# Guard case for no time to fade
+	if seconds <= 0.0:
+		player.stop()
+		return
+
+	var stream: AudioStream = player.stream # what it plays now (a different stream means it moved on)
+	var start_db: float = player.volume_db # decibels before the fade, put back afterwards
+	var fade = create_tween() # runs on this autoload, so it outlives whoever asked for it
+	fade.tween_method(_fade_step.bind(player, stream), start_db, FADE_OUT_DB, seconds)
+	fade.tween_callback(_end_fade.bind(player, stream, start_db))
+
+
 func has_slot(slot: StringName) -> bool:
 	## This function says if a slot has a file
 	# slot: the sound's name
@@ -167,6 +209,29 @@ func _on_button_pressed(button: BaseButton) -> void:
 	if button.has_meta(NO_CLICK_META):
 		return
 	play_ui(CLICK_SLOT)
+
+
+func _fade_step(volume_db: float, player, stream: AudioStream) -> void:
+	## This function sets one step of a fade_out() on its player, while the player still plays the faded sound
+	# volume_db: decibels for this step
+	# player: the faded player (untyped: it may have been freed)
+	# stream: the sound being faded
+	# Guard case for a player that went away or moved on to another sound
+	if not is_instance_valid(player) or player.stream != stream:
+		return
+	player.volume_db = volume_db
+
+
+func _end_fade(player, stream: AudioStream, volume_db: float) -> void:
+	## This function stops a faded player and puts its volume back, while it still plays the faded sound
+	# player: the faded player (untyped: it may have been freed)
+	# stream: the sound that was faded
+	# volume_db: decibels to put back for the player's next sound
+	# Guard case for a player that went away or moved on to another sound
+	if not is_instance_valid(player) or player.stream != stream:
+		return
+	player.stop()
+	player.volume_db = volume_db
 
 
 func _free_player() -> SoundCuePlayer:
