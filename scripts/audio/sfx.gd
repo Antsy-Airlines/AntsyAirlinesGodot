@@ -6,12 +6,15 @@ extends Node
 ## exists. Lookups are cached. Silent on a dedicated server.
 ## Sounds are local: callers play them where every computer already shows a result (`_set_*` RPCs with call_local),
 ## never in server-only code, so everyone hears them. The slot list is in assets/sfx/README.md.
+## Every UI button (BaseButton) clicks with `ui_click` when pressed; set the meta `no_click` on one to keep it quiet.
 
 # Declaring Default/Const variables
 const BASE_DIR := "res://assets/sfx" # where the slot files live
 const EXTENSIONS: Array[String] = ["ogg", "wav", "mp3"] # file types tried for a slot, in this order
 const POOL_SIZE := 16 # positional players shared by every one-shot sound
 const UI_POOL_SIZE := 4 # non-positional players shared by every one-shot sound
+const CLICK_SLOT := &"ui_click" # played by every UI button press
+const NO_CLICK_META := &"no_click" # meta on a button that shouldn't click
 
 # Declaring tracking variables
 var base_dir: String = BASE_DIR: set = set_base_dir # where slot files are looked for (tests point it elsewhere)
@@ -40,6 +43,11 @@ func _ready() -> void:
 		player.name = "UiSound%d" % i
 		_ui_pool.append(player)
 		add_child(player)
+
+	# clicking on every button, the ones already there and every one added later
+	get_tree().node_added.connect(_on_node_added)
+	for button in get_tree().root.find_children("*", "BaseButton", true, false):
+		_on_node_added(button)
 
 
 func set_base_dir(dir: String) -> void:
@@ -136,6 +144,29 @@ func stream_for(slot: StringName) -> AudioStream:
 		print_verbose("Sfx: slot '%s' has no file yet (%s/%s.ogg, .wav or .mp3)" % [slot, base_dir, slot])
 	_streams[slot] = found
 	return found
+
+
+func _on_node_added(node: Node) -> void:
+	## This function makes a new UI button click when pressed
+	# node: any node that just joined the tree
+	# Guard case for anything that isn't a button
+	if not node is BaseButton:
+		return
+
+	var click = _on_button_pressed.bind(node) # the button's click (bound to it)
+	# Guard case for a button that is already hooked up (it was moved, so it joined the tree again)
+	if node.pressed.is_connected(click):
+		return
+	node.pressed.connect(click)
+
+
+func _on_button_pressed(button: BaseButton) -> void:
+	## This function plays the click for a pressed button
+	# button: the button that was pressed
+	# Guard case for a button that opts out
+	if button.has_meta(NO_CLICK_META):
+		return
+	play_ui(CLICK_SLOT)
 
 
 func _free_player() -> SoundCuePlayer:

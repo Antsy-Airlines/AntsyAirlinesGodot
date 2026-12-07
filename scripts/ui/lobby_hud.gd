@@ -40,8 +40,6 @@ func _ready() -> void:
 	HighLevelNetworkHandler.room_state_changed.connect(_show_room)
 	HighLevelNetworkHandler.game_started.connect(_on_game_started)
 	_start_button.pressed.connect(_on_start)
-	for button in [_copy_button, _back_button, _leave_button, _start_button]:
-		button.pressed.connect(Sfx.play_ui.bind(&"ui_click"))
 
 
 func _unhandled_input(event: InputEvent) -> void:

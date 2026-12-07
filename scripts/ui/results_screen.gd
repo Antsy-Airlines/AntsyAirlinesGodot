@@ -158,6 +158,5 @@ func _show_ready(ready_count: int) -> void:
 
 func _on_back() -> void:
 	## This function readies us up for the lobby (once)
-	Sfx.play_ui(&"ui_click")
 	_back_button.disabled = true
 	_results.ready_up()

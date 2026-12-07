@@ -5,6 +5,7 @@ extends Node3D
 # Declaring Default/Const variables
 @export var slide_distance: float = 1.9 # metres each panel slides to open (one panel width)
 @export var slide_time: float = 0.4 # seconds to open or close
+const SOUND_HEIGHT := Vector3(0, 2.1, 0) # metres above the door's base the slide sound comes from (mid-panel)
 
 # Getting References for everyone in the scene
 @onready var _left_panel: AnimatableBody3D = $LeftPanel # slides to the left (-x) to open
@@ -60,6 +61,7 @@ func _slide(open: bool) -> void:
 	# stopping a slide that is halfway, so the door can turn around
 	if _tween:
 		_tween.kill()
+	Sfx.play(&"sliding_door_open" if open else &"sliding_door_close", global_position + SOUND_HEIGHT)
 
 	# moving both panels at the same time
 	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

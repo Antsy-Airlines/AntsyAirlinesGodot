@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## Asset slots: Sfx sound slots stay silent until their file exists and play once it does, and PropVisual keeps
-## its placeholder until a model exists and shows the model once it does.
+## its placeholder until a model exists and shows the model once it does. Every UI button clicks once when pressed.
 
 # Getting References for the scenes under test
 const FIXTURE_DIR := "res://test/fixtures/sfx" # holds test_beep.wav, a tiny tone
@@ -62,6 +62,20 @@ func test_a_loop_plays_on_its_node_until_stopped() -> void:
 	Sfx.stop(player)
 	await await_idle_frame()
 	assert_bool(is_instance_valid(player)).is_false()
+
+
+func test_every_button_clicks_once_even_after_moving() -> void:
+	var button = Button.new()
+	_root.add_child(button)
+	var click = Sfx._on_button_pressed.bind(button) # what Sfx hooks to the button
+	assert_bool(button.pressed.is_connected(click)).is_true()
+
+	# moving it re-adds it to the tree; it must not be hooked up twice
+	var other = Control.new()
+	_root.add_child(other)
+	button.reparent(other)
+	var hooks = button.pressed.get_connections().filter(func(c): return c.callable == click)
+	assert_int(hooks.size()).is_equal(1)
 
 
 # ---------------- PropVisual ----------------

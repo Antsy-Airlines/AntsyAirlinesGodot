@@ -27,6 +27,8 @@ nothing.
 | `heavy_crate_drop` | positional | A heavy crate is put down (or falls when its carriers drift apart) |
 | `crate_loaded` | positional | A crate is put down inside the plane (plays with the drop sound) |
 | `countdown_beep` | UI | Once a second in the last 10 s of the loading countdown |
+| `sliding_door_open` | positional | The airport's automatic glass door slides open (a player walks up) |
+| `sliding_door_close` | positional | The airport's automatic glass door slides shut (the last player walks away) |
 | `takeoff` | positional | The takeoff starts (on top of the engine start sound) |
 | `cabin_noise` | loop | Cabin white noise while the plane is flying (the engines are paused then) |
 | `electrical_failure` | positional | The electrical box fails |
@@ -38,9 +40,10 @@ nothing.
 | `challenge_fixed` | positional | The electrical box is repaired, the door is shut, or the turbulence climb is done |
 | `integrity_low` | UI | Integrity drops to 25 or below |
 | `explosion` | UI | The fireball in the crash cinematic |
+| `applause` | UI | The passengers clap when the results show after a safe landing (not after a crash) |
 | `results_cash` | UI | The results screen finishes counting up the payout ("ka-ching") |
 | `ready_up` | UI | A player presses Back to Lobby on the results screen |
-| `ui_click` | UI | Title screen, lobby menu and results buttons |
+| `ui_click` | UI | Any UI button press (title screen, lobby menu, results, debug panel); hooked up once in `Sfx`, a button with the meta `no_click` stays quiet |
 | `skip_vote` | UI | We vote to skip the landing or crash cinematic (Space) |
 | `passenger_blip` | 3D (per passenger) | One letter of a passenger's typed speech; replaces the generated blip, pitched per passenger |
 | `death` | positional | A player dies in flight (fell out, or touched a spinning propeller) |
