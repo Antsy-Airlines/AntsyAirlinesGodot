@@ -27,6 +27,7 @@ func _ready() -> void:
 	director.cutscene_started.connect(_hide_gameplay_ui)
 	director.cutscene_finished.connect(_restore_gameplay_ui)
 	_style_cinematic_caption()
+	set_process(false) # only while the intro can be skipped
 	var game_loop := get_parent().get_parent().get_node_or_null("GameLoop") as GameLoopManager
 	if game_loop != null:
 		game_loop.phase_changed.connect(_on_game_loop_phase)
@@ -56,15 +57,103 @@ func _play_intro() -> void:
 	if crate == null or cargo_door == null:
 		push_warning("Cutscene intro skipped: missing cargo or door marker")
 		return
-	var shots: Array[Dictionary] = [
-		director.make_shot(crate, Vector3(-5, 3.5, -6), Vector3(3, 3.2, -5), 3.0, "01  |  PICK UP THE CARGO"),
-		director.make_shot(cargo_door, Vector3(13, 6, -11), Vector3(7, 4, 3), 3.0, "02  |  LOAD THE AIRCRAFT")
-	]
-	shots.append(director.make_shot(plane, Vector3(26, 14, -36), Vector3(20, 10, -24), 2.8, "03  |  GET READY FOR DEPARTURE"))
+	var shots := intro_shots(crate, cargo_door)
 	_lock_local_player()
+	director.show_letterbox(true, 0.01)
+	_intro_skip_hint(true)
 	director.play_shots(shots)
 	await director.cutscene_finished
+	_intro_skip_hint(false)
+	director.show_letterbox(false, 0.3)
 	_unlock_local_player()
+
+
+func intro_shots(crate: Node3D, cargo_door: Node3D) -> Array[Dictionary]:
+	## The opening: a title card on black, a slow sweep around the parked plane, then what to do.
+	var first := director.make_orbit(plane, 44.0, 9.0, 205.0, 135.0, 4.2, intro_route_caption())
+	first["card"] = {"title": "ANTSY AIRLINES", "lines": intro_card_lines(), "seconds": 2.4}
+	var shots: Array[Dictionary] = [first]
+	shots.append(director.make_shot(crate, Vector3(-5, 3.5, -6), Vector3(3, 3.2, -5), 2.4, "01  |  PICK UP THE CARGO"))
+	shots.append(director.make_shot(cargo_door, Vector3(13, 6, -11), Vector3(7, 4, 3), 2.4, "02  |  LOAD IT BEFORE TAKEOFF"))
+	return shots
+
+
+func _airline() -> Node:
+	var scene := get_tree().current_scene
+	return scene.get_node_or_null("Airline") if scene != null else null
+
+
+func intro_route_caption() -> String:
+	var airline := _airline()
+	if airline == null:
+		return "NOW BOARDING"
+	var info: Dictionary = airline.call("route_info", int(airline.get("route")))
+	return "NOW BOARDING  |  %s" % str(info.get("name", "")).to_upper()
+
+
+func intro_card_lines() -> String:
+	var lines: PackedStringArray = []
+	var airline := _airline()
+	var flight := 1
+	if airline != null:
+		flight = int(airline.get("flights")) + 1
+	lines.append("FLIGHT AA-%03d" % (100 + flight))
+	var crew := intro_crew_names()
+	if not crew.is_empty():
+		lines.append("CREW  ·  " + " · ".join(crew))
+	return "\n".join(lines)
+
+
+func intro_crew_names() -> PackedStringArray:
+	var names: PackedStringArray = []
+	var scene := get_tree().current_scene
+	if scene == null:
+		return names
+	for child in scene.get_children():
+		if child is CharacterBody3D and str(child.name).is_valid_int():
+			var who := str(child.get("username"))
+			names.append(who.to_upper() if not who.is_empty() else "ANT %s" % child.name)
+	return names
+
+
+# Hold SPACE to skip the intro (only on this computer: the loading clock is the server's).
+const SKIP_HOLD := 0.6
+var _skip_layer: CanvasLayer
+var _skip_label: Label
+var _skip_held := 0.0
+
+
+func _intro_skip_hint(on: bool) -> void:
+	_skip_held = 0.0
+	if on and _skip_layer == null:
+		_skip_layer = CanvasLayer.new()
+		_skip_layer.layer = 101
+		add_child(_skip_layer)
+		_skip_label = Label.new()
+		_skip_label.text = "Hold SPACE to skip"
+		_skip_label.add_theme_font_size_override("font_size", 16)
+		_skip_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
+		_skip_layer.add_child(_skip_label)
+		_skip_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		_skip_label.offset_left = -220.0
+		_skip_label.offset_top = 22.0
+		_skip_label.offset_right = -28.0
+		_skip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if _skip_layer != null:
+		_skip_layer.visible = on
+	set_process(on)
+
+
+func _process(delta: float) -> void:
+	if not director.playing:
+		return
+	if Input.is_action_pressed("jump"):
+		_skip_held += delta
+	else:
+		_skip_held = 0.0
+	_skip_label.text = "Skipping..." if _skip_held > 0.0 else "Hold SPACE to skip"
+	if _skip_held >= SKIP_HOLD:
+		director.skip()
 
 
 func _on_takeoff_phase_changed(phase: int) -> void:
