@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="UiStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/ui_style.gd" id="1_style"]
+[ext_resource type="Theme" path="res://assets/ui/theme/antsy_theme_classic.tres" id="2_theme"]
+
+[resource]
+script = ExtResource("1_style")
+style_name = &"classic"
+theme = ExtResource("2_theme")
+pixel_snap = false

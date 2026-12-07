@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 HighLevelNetworkHandler="*uid://0x5k7hcmcu2"
 LobbyDirectory="*res://scripts/network/lobby_directory.gd"
 SceneTransition="*res://scenes/transitions/scene_transition.tscn"
+UiStyles="*res://scripts/ui/ui_styles.gd"
 
 [display]
 
@@ -29,6 +30,10 @@ window/stretch/aspect="expand"
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg")
+
+[gui]
+
+theme/custom="res://assets/ui/theme/antsy_theme.tres"
 
 [input]
 
