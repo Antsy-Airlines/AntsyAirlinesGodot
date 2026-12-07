@@ -124,6 +124,8 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_at_row()
 		"bag": # bag: stand on the first loose bag in the aisle
 			_stand_at_bag()
+		"hole": # hole: stand in the aisle level with the blown window, facing it
+			_stand_at_hole()
 		"leave": # leave the lobby on purpose
 			_net.leave_lobby()
 		"ready": # press Back to Lobby on the results screen
@@ -213,6 +215,16 @@ func _stand_at_bag() -> void:
 	var bag = luggage.bags[i]
 	var spot = luggage.to_global(Vector3(bag.position.x, -0.55, bag.position.z))
 	_tp(spot, 0.0)
+
+
+func _stand_at_hole() -> void:
+	## This function moves our player into the aisle level with the blown window, facing it
+	var plane = current_scene.get_node("Airport/Plane")
+	var hole = plane.get_node("Depressurization")
+	var spot = hole.global_position + hole.global_basis.z * 1.2
+	spot.y = plane.to_global(Vector3(0, -0.55, 0)).y
+	var look = -hole.global_basis.z
+	_tp(spot, rad_to_deg(atan2(look.x, look.z)))
 
 
 func _press_interact(action: String = "interact") -> void:
@@ -354,6 +366,7 @@ func _state() -> Dictionary:
 			if p.state == Passenger.State.SEATED:
 				s["seated"].append(str(p.seat.name))
 	s["bags"] = NetRoom.bags_state(current_scene.get_node("Airport/Plane"))
+	s["breach"] = NetRoom.breach_state(current_scene.get_node("Airport/Plane"))
 	var me = _me()
 	if me != null:
 		s["prompt"] = me.get_node("Interactor").prompt # the E hint our screen shows

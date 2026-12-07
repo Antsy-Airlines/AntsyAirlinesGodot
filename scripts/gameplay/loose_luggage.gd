@@ -95,6 +95,18 @@ func spill(count: int) -> int:
 	return fell
 
 
+func pull_toward(spot: Vector2, accel: float, delta: float) -> void:
+	## This function drags every loose bag toward a point, like a blown-out window sucking the cabin air out (server only)
+	# spot: where they are pulled to (x, z in the plane's space)
+	# accel: how hard (m/s²)
+	# delta: seconds since the last frame
+	for i in bags.size():
+		if loose[i]:
+			var to = spot - Vector2(bags[i].position.x, bags[i].position.z)
+			if to.length() > 0.05:
+				_vel[i] += to.normalized() * accel * delta
+
+
 func can_start() -> bool:
 	## This function says if the director could start it: never, the turbulence spills the bags (for the director)
 	return false

@@ -75,6 +75,10 @@ func _run(parts: PackedStringArray) -> bool:
 			_walk_away(_sent)
 		"spill": # spill [count]: the overhead bins burst open and bags fall into the aisle
 			_plane().get_node("LooseLuggage").spill(parts[1].to_int() if parts.size() > 1 else 1)
+		"breach": # breach <window>: a cabin window blows out (index into Depressurization.WINDOWS)
+			var hole = _plane().get_node("Depressurization")
+			hole.start()
+			hole._set_active.rpc(true, parts[1].to_int() if parts.size() > 1 else 0)
 		"quick": # quick: a short loading countdown and takeoff, challenges every second, short cinematics
 			_quick()
 		"land": # land: the flight lands now (like the host's F8)
@@ -161,6 +165,7 @@ func _state() -> Dictionary:
 	for seat_name in escort.out:
 		s["out"][seat_name] = {"leader": escort.out[seat_name].leader}
 	s["bags"] = bags_state(_plane())
+	s["breach"] = breach_state(_plane())
 	return s
 
 
@@ -174,3 +179,12 @@ static func bags_state(plane: Node3D) -> Dictionary:
 	for bag in luggage.bags:
 		pos.append([snappedf(bag.position.x, 0.01), snappedf(bag.position.z, 0.01)])
 	return {"loose": luggage.loose.duplicate(), "pos": pos}
+
+
+static func breach_state(plane: Node3D) -> Dictionary:
+	## This function gives whether a window is blown, which one, who patches it and how far along
+	# plane: the plane
+	var hole = plane.get_node_or_null("Depressurization")
+	if hole == null:
+		return {}
+	return {"active": hole.active, "window": hole.window, "patcher": hole.patcher_id, "percent": hole.percent()}
