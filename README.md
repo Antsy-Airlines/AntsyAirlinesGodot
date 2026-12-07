@@ -83,7 +83,7 @@ This section identifies software, assets, outside guidance, and assisted work us
 | **Airport and airplane/environment assets** | External airport, environment and aircraft resources used in gameplay scenes; the repo's [airport PR #5](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/5) refers to an *Airport Pack Total* asset | **[TO BE FILLED BY TEAM: each asset's creator, exact asset name, original URL, license and affected scene/folder]** |
 | **Additional models, textures, audio, fonts and effects** | External media where applicable | **[TO BE FILLED BY TEAM: per-asset author, source URL, license/permission and location in repository; list 'none' if a category was not used]** |
 | **Tutorials, reference implementations and technical guidance** | External conceptual or implementation references used by any team member | **[TO BE FILLED BY TEAM: source links and an explanation of what was adapted; state 'none' when applicable]** |
-| **Generative AI assistance** | Assisted portions of scene/script generation, installation helpers, test scaffolding and documentation drafts for Pranav's work | Disclosed specifically under each of Pranav's competency claims. **[OTHER TEAM MEMBERS TO FILL: describe their own material assistance and what they personally verified or changed.]** |
+| **Generative AI assistance** | Assisted portions of scene/script generation, installation helpers, test scaffolding and documentation drafts  | Disclosed specifically under each of  competency claims. **-** |
 
 Game-specific design ideas, architecture, and existing team code must not be represented as independently implemented by a member who only integrated, reviewed, or tested them. The individual sections below distinguish those contributions.
 
