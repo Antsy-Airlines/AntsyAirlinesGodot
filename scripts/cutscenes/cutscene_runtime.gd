@@ -18,7 +18,7 @@ extends Node3D
 const PLANE_SPEED := 1.5 # how much faster the stand-in plane flies the landing and crash than their first tuning (same path and framing, less time)
 const LANDING_SECONDS := 11.0 / PLANE_SPEED # seconds the landing cinematic lasts
 const CRASH_SECONDS := 10.0 / PLANE_SPEED # seconds the crash cinematic lasts
-const FIRE_GROW_SECONDS := 1.5 / PLANE_SPEED # seconds the crash fireball takes to grow (done before the cinematic ends)
+const FIRE_GROW_SECONDS := 0.4 # seconds the crash fireball takes to burst to full size (eased out, so it pops)
 const STAGE_MODEL_PATH := "res://assets/plane/antsy-airplane.glb" # stand-in plane for the landing and crash stages
 const INTRO_TRIES := 150 # how many times the intro checks for our player and a camera before giving up
 const INTRO_RETRY := 0.1 # seconds between two checks
@@ -657,7 +657,7 @@ func _crash_frame(progress: float) -> void:
 		_fire_spawned = true
 		var fire := _stage_sphere(Color(1.0, 0.43, 0.11, 0.9), 5.5)
 		fire.position = _stage_plane.position + Vector3(0.0, -4.0, 0.0)
-		create_tween().tween_property(fire, "scale", Vector3.ONE * 7.0, FIRE_GROW_SECONDS)
+		create_tween().tween_property(fire, "scale", Vector3.ONE * 7.0, FIRE_GROW_SECONDS).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		Sfx.play_ui(&"explosion") # not positional: the camera is far from the fireball
 
 	_set_caption(crash_caption(progress, end_reason()))
