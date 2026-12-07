@@ -17,6 +17,7 @@ const FLYING := 3 # GameLoopManager.Phase.FLYING
 @export var turbulence: Node # the turbulence
 @export var food: Node # the food and water requests
 @export var escort: Node # the passengers out of their seats
+@export var landing: Node # the final approach
 
 # Declaring tracking variables
 var _panel: PanelContainer # the whole list
@@ -54,6 +55,14 @@ func _process(_delta: float) -> void:
 func alerts() -> Array:
 	## This function lists what is going wrong right now, most dangerous first, as BBCode lines
 	var lines = []
+	if landing != null and landing.is_flying_approach():
+		var todo = []
+		if not landing.gear_down():
+			todo.append("lower the gear")
+		if not landing.lined_up():
+			todo.append("line up (A/D in a pilot seat)")
+		var detail = "Cockpit: " + (", ".join(todo) if not todo.is_empty() else "hold it steady")
+		lines.append(_line(DANGER_COLOR, "FINAL APPROACH  %ds" % ceili(landing.time_left), detail))
 	if door != null and door.active:
 		var help = "push it shut together (%d/2)" % door.pushers.size()
 		lines.append(_line(DANGER_COLOR, "DOOR OPEN  %ds" % ceili(maxf(door.time_left, 0.0)), "Left wing door: " + help))

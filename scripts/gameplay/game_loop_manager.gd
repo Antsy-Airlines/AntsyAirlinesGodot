@@ -2,7 +2,8 @@ extends Node
 class_name GameLoopManager
 ## The round from start to finish, and the one place that decides when the flight ends.
 ## LOADING -> TAKEOFF -> FLYING, then the flight ends one of two ways:
-##   landed: the plane has flown flight_seconds (or the host pressed F8 in a debug run)
+##   landed: the plane has flown flight_seconds, then the crew flies the final approach and lands it (Landing calls
+##           finish_flight(true)); with no Landing in the airport it lands by itself. F8 lands it in a debug run.
 ##   crashed: Integrity hit 0 (Integrity calls finish_flight(false)), or F9 in a debug run
 ## The moment it ends the server freezes the payout (FlightResults.end_flight), stops new challenges and stops
 ## Integrity draining. Everyone sees the landing or crash cinematic (LANDING / GAME_OVER), then the results
@@ -29,6 +30,7 @@ var _takeoff: Node
 var _cargo: Node
 var _flight_loop: Node3D
 var _results: Node
+var _landing: Node
 var _binding := false
 var _end_remaining := -1.0
 var _transition_layer: CanvasLayer
@@ -72,6 +74,7 @@ func _bind_airport() -> void:
 		_cargo = _airport.get_node_or_null("Cargo")
 		_flight_loop = _airport.get_node_or_null("FlightLoop") as Node3D
 		_results = _airport.get_node_or_null("FlightResults")
+		_landing = _airport.get_node_or_null("Plane/Landing")
 		if _takeoff == null or _cargo == null or _flight_loop == null or _results == null:
 			push_error("Game loop: airport is missing Takeoff, Cargo, FlightLoop or FlightResults")
 			_binding = false
@@ -133,7 +136,11 @@ func _process(delta: float) -> void:
 	if phase == Phase.FLYING and is_instance_valid(_flight_loop):
 		# Use the team's flight clock, including its late-join synchronization.
 		if float(_flight_loop.get("time_flying")) >= flight_seconds:
-			finish_flight(true)
+			# the crew flies the approach and the Landing ends the flight; without one the plane lands by itself
+			if is_instance_valid(_landing) and _landing.has_method("begin_approach"):
+				_landing.call("begin_approach")
+			else:
+				finish_flight(true)
 	elif phase == Phase.LANDING or phase == Phase.GAME_OVER:
 		_end_remaining -= delta
 		if _end_remaining <= 0.0:
@@ -143,7 +150,7 @@ func _process(delta: float) -> void:
 
 func finish_flight(success: bool) -> void:
 	## This function ends the flight, once: landed (success) or crashed (server only)
-	# Integrity calls this with false when it hits 0; a real landing system can call it with true.
+	# Integrity calls this with false when it hits 0; the Landing calls it with true at touchdown.
 	if not multiplayer.is_server() or phase != Phase.FLYING:
 		return
 	# freezing the payout now, so nothing during the cinematic changes it, and calming the plane down
@@ -226,6 +233,7 @@ func _on_game_ended() -> void:
 	_cargo = null
 	_flight_loop = null
 	_results = null
+	_landing = null
 	_binding = false
 	_end_remaining = -1.0
 	all_cargo_loaded = false

@@ -48,7 +48,10 @@ func _play_round(ending: String) -> void:
 	await await_millis(5000)
 	await _still_connected()
 
-	await _send("room", ending)
+	if ending == "land":
+		await _fly_approach()
+	else:
+		await _send("room", "crash")
 	var cinematic = LANDING if ending == "land" else GAME_OVER
 	await _everyone(func(s): return s.phase == cinematic or s.phase == RESULTS, "never saw the %s" % ending)
 	await _everyone(func(s): return s.phase == RESULTS and not s.results.is_empty(), "never saw the results")
@@ -62,6 +65,23 @@ func _play_round(ending: String) -> void:
 		await _send(bot, "ready")
 	await _everyone(func(s): return not s.started and s.phase == LOBBY, "never got back to the lobby")
 	await _still_connected()
+
+
+func _fly_approach() -> void:
+	var pilot = await _send("a", "state")
+	await _send("room", "approach %d" % int(pilot.id))
+	await _everyone(func(s): return s.approach and not s.gear_down and absf(s.runway_offset) > 8.0, "never saw the approach start with gear up")
+	pilot = await _wait_for("a", func(s): return "lower the landing gear" in s.prompt)
+	assert_str(pilot.get("prompt", "")).contains("lower the landing gear")
+	await _send("a", "press")
+	await _everyone(func(s): return s.approach and s.gear_down, "never saw the gear go down")
+	var direction := "left" if float(pilot.get("runway_offset", 0.0)) > 0.0 else "right"
+	await _send("a", "steer " + direction)
+	var aligned := func(s): return s.approach and absf(s.runway_offset) < 4.0
+	var line_up = await _wait_for("a", aligned, 5.0)
+	await _send("a", "steer stop")
+	assert_bool(not line_up.is_empty() and aligned.call(line_up)).override_failure_message("The pilot could not steer to the centreline").is_true()
+	await _everyone(func(s): return s.approach and absf(s.runway_offset) < 8.0, "never saw the plane line up")
 
 
 func test_a_crash_round_then_a_landing_round_with_nobody_dropped() -> void:

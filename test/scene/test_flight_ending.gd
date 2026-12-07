@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## The end of a flight in the real airport with the real game loop next to it (like the lobby has), sped up:
-## the game loop alone decides the flight is over (landed after flight_seconds, or crashed when Integrity hits 0),
+## the game loop alone decides the flight is over (the crew's landing after flight_seconds, or crashed when Integrity hits 0),
 ## freezes the payout and calms the plane down, shows the results once the cinematic time is up, and goes back to
 ## LOBBY when the crew readies up, ready for the next round.
 
@@ -87,11 +87,21 @@ func test_a_crash_plays_out_then_shows_the_results() -> void:
 	assert_int(_results.results.payout).is_equal(0)
 
 
-func test_landing_after_the_flight_time_shows_the_results() -> void:
+func test_the_flight_time_starts_the_approach_and_touchdown_shows_the_results() -> void:
 	var integrity = _world.airport.get_node("Integrity")
+	var landing = _world.airport.get_node("Plane/Landing")
 	_loop.flight_seconds = 10.0
 	_fly()
 	_world.airport.get_node("FlightLoop").time_flying = 10.0
+	await _wait_for(func(): return landing.is_flying_approach())
+	# the crew flies the approach now: the plane no longer lands by itself
+	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.FLYING)
+
+	# gear down and on the centreline when the wheels reach the runway
+	landing.lower_gear()
+	landing.wind_max = 0.0
+	landing.offset = 0.0
+	landing.time_left = 0.05
 	await _wait_for(func(): return _loop.phase != GameLoopManager.Phase.FLYING)
 	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.LANDING)
 	assert_bool(_results.final.landed).is_true()

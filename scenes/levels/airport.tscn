@@ -65,6 +65,8 @@
 [ext_resource type="Script" uid="uid://cfi6u6xjn0fbv" path="res://scripts/ui/alert_hud.gd" id="62_alert_hud"]
 [ext_resource type="Script" path="res://scripts/ui/hint_hud.gd" id="63_hint_hud"]
 [ext_resource type="Script" path="res://scripts/ui/objective_hud.gd" id="64_objective_hud"]
+[ext_resource type="Script" path="res://scripts/gameplay/landing.gd" id="65_landing"]
+[ext_resource type="Script" path="res://scripts/props/gear_lever.gd" id="66_gear_lever"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -551,6 +553,19 @@ integrity = NodePath("../../Integrity")
 rating = NodePath("../../PassengerRating")
 cargo = NodePath("../../Cargo")
 
+[node name="Landing" type="Node3D" parent="Plane" unique_id=1166477900 node_paths=PackedStringArray("plane", "integrity", "director", "flight_loop", "pilot_seats")]
+script = ExtResource("65_landing")
+plane = NodePath("..")
+integrity = NodePath("../../Integrity")
+director = NodePath("../../ChallengeDirector")
+flight_loop = NodePath("../../FlightLoop")
+pilot_seats = [NodePath("../Seats/PilotL"), NodePath("../Seats/PilotR")]
+
+[node name="GearLever" type="Node3D" parent="Plane/Landing" unique_id=1166477901 node_paths=PackedStringArray("landing")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0, 0.24, 12.9)
+script = ExtResource("66_gear_lever")
+landing = NodePath("..")
+
 [node name="RunwayStart" type="Marker3D" parent="." unique_id=1166477750]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 130, 3.4275, 250)
 
@@ -608,7 +623,7 @@ fixables = [NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox
 
 [node name="ResultsScreen" parent="FlightResults" unique_id=1166477789 instance=ExtResource("61_results_screen")]
 
-[node name="AlertHud" type="CanvasLayer" parent="." unique_id=1166477790 node_paths=PackedStringArray("takeoff", "door", "box", "turbulence", "food", "escort")]
+[node name="AlertHud" type="CanvasLayer" parent="." unique_id=1166477790 node_paths=PackedStringArray("takeoff", "door", "box", "turbulence", "food", "escort", "landing")]
 script = ExtResource("62_alert_hud")
 takeoff = NodePath("../Takeoff")
 door = NodePath("../Plane/EmergencyDoor")
@@ -616,6 +631,7 @@ box = NodePath("../Plane/ElectricalBox")
 turbulence = NodePath("../Plane/Turbulence")
 food = NodePath("../Plane/FoodService")
 escort = NodePath("../Plane/PassengerEscort")
+landing = NodePath("../Plane/Landing")
 
 [node name="HintHud" type="CanvasLayer" parent="." unique_id=1166477791 node_paths=PackedStringArray("takeoff")]
 script = ExtResource("63_hint_hud")

@@ -260,7 +260,7 @@ func test_loop_tiles_pass_once_and_do_not_come_back() -> void:
 
 func test_islands_come_one_at_a_time_through_the_haze() -> void:
 	var loop = _takeoff.flight_loop
-	var islands = loop.get_children().filter(func(c): return c.name != "Water")
+	var islands = loop.get_children().filter(func(c): return c.name != "Water" and c.name != "ApproachRunway")
 	assert_int(islands.size()).is_equal(loop.island_count)
 	for island in islands:
 		assert_float(absf(island.position.x)).is_equal(loop.island_side) # beside the plane, never in front

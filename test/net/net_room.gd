@@ -75,8 +75,14 @@ func _run(parts: PackedStringArray) -> bool:
 			_walk_away(_sent)
 		"quick": # quick: a short loading countdown and takeoff, challenges every second, short cinematics
 			_quick()
-		"land": # land: the flight lands now (like the host's F8)
-			_loop().finish_flight(true)
+		"approach": # approach <peer id>: seat the pilot and let the normal flight clock start final approach
+			var plane = _plane()
+			plane.get_node("Seats/PilotL").interact(parts[1].to_int())
+			var landing = plane.get_node("Landing")
+			landing.approach_time = 15.0
+			landing.start_offset = 16.0
+			landing.wind_max = 0.0
+			_loop().flight_seconds = 0.0
 		"crash": # crash: Integrity drops to 0, which crashes the plane
 			current_scene.get_node("Airport/Integrity").damage(1000.0)
 		"quit":
@@ -90,6 +96,7 @@ func _quick() -> void:
 	var takeoff = airport.get_node("Takeoff")
 	takeoff.roll_time = 0.5
 	takeoff.climb_time = 0.5
+	takeoff.gear_delay = 0.25
 	airport.get_node("LoadingTimer").time_left = 0.5
 	var director = airport.get_node("ChallengeDirector")
 	director.first_delay = 0.5

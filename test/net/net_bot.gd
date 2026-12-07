@@ -107,6 +107,13 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_at_counter(parts[1])
 		"toolkit": # toolkit: stand beside the toolkit at the front of the cabin
 			_stand_at_toolkit()
+		"steer": # steer <left|right|stop> from a pilot seat through the normal A/D input
+			Input.action_release("move_left")
+			Input.action_release("move_right")
+			if parts[1] == "left":
+				Input.action_press("move_left")
+			elif parts[1] == "right":
+				Input.action_press("move_right")
 		"press": # press E
 			_press_interact()
 		"pressq": # press Q (the galley counters)
@@ -286,6 +293,10 @@ func _state() -> Dictionary:
 	s["round"] = loop.round_number if loop != null else 0
 	var flight = current_scene.get_node_or_null("Airport/FlightResults") if current_scene != null else null
 	s["results"] = flight.results if flight != null else {}
+	var landing = current_scene.get_node_or_null("Airport/Plane/Landing") if current_scene != null else null
+	s["approach"] = landing != null and landing.is_flying_approach()
+	s["gear_down"] = landing != null and landing.gear_down()
+	s["runway_offset"] = landing.offset if landing != null else 0.0
 
 	# every player we can see: name and where they stand
 	if current_scene != null:
