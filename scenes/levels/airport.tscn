@@ -72,6 +72,8 @@
 [ext_resource type="Script" path="res://scripts/gameplay/engine_failure.gd" id="69_engine_failure"]
 [ext_resource type="Script" path="res://scripts/gameplay/loose_luggage.gd" id="70_luggage"]
 [ext_resource type="Script" path="res://scripts/gameplay/depressurization.gd" id="71_depressurization"]
+[ext_resource type="Script" path="res://scripts/gameplay/cabin_fire.gd" id="72_fire"]
+[ext_resource type="Script" path="res://scripts/props/extinguisher.gd" id="73_extinguisher"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -563,6 +565,17 @@ integrity = NodePath("../../Integrity")
 rating = NodePath("../../PassengerRating")
 luggage = NodePath("../LooseLuggage")
 
+[node name="Extinguisher" type="Node3D" parent="Plane" unique_id=1166477912 node_paths=PackedStringArray("cargo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.2, -0.594, 7.2)
+script = ExtResource("73_extinguisher")
+cargo = NodePath("../../Cargo")
+
+[node name="CabinFire" type="Node3D" parent="Plane" unique_id=1166477913 node_paths=PackedStringArray("integrity", "rating", "extinguisher")]
+script = ExtResource("72_fire")
+integrity = NodePath("../../Integrity")
+rating = NodePath("../../PassengerRating")
+extinguisher = NodePath("../Extinguisher")
+
 [node name="PassengerEscort" type="Node3D" parent="Plane" unique_id=1166477788 node_paths=PackedStringArray("passengers", "integrity", "rating", "cargo")]
 script = ExtResource("60_escort")
 passengers = NodePath("../Passengers")
@@ -634,8 +647,8 @@ takeoff = NodePath("../Takeoff")
 script = ExtResource("58_director")
 takeoff = NodePath("../Takeoff")
 integrity = NodePath("../Integrity")
-challenges = [NodePath("../Plane/FoodService"), NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox"), NodePath("../Plane/Turbulence"), NodePath("../Plane/PassengerEscort"), NodePath("../Plane/RouteChange"), NodePath("../Plane/EngineFailure"), NodePath("../Plane/LooseLuggage"), NodePath("../Plane/Depressurization")]
-weights = Array[float]([3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0])
+challenges = [NodePath("../Plane/FoodService"), NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox"), NodePath("../Plane/Turbulence"), NodePath("../Plane/PassengerEscort"), NodePath("../Plane/RouteChange"), NodePath("../Plane/EngineFailure"), NodePath("../Plane/LooseLuggage"), NodePath("../Plane/Depressurization"), NodePath("../Plane/CabinFire")]
+weights = Array[float]([3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0])
 
 [node name="LoadingTimer" type="Node" parent="." unique_id=1166477787 node_paths=PackedStringArray("plane", "takeoff")]
 script = ExtResource("59_loading_timer")
@@ -648,7 +661,7 @@ cargo = NodePath("../Cargo")
 food = NodePath("../Plane/FoodService")
 rating = NodePath("../PassengerRating")
 integrity = NodePath("../Integrity")
-fixables = [NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox"), NodePath("../Plane/RouteChange"), NodePath("../Plane/EngineFailure"), NodePath("../Plane/Depressurization")]
+fixables = [NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox"), NodePath("../Plane/RouteChange"), NodePath("../Plane/EngineFailure"), NodePath("../Plane/Depressurization"), NodePath("../Plane/CabinFire")]
 
 [node name="ResultsScreen" parent="FlightResults" unique_id=1166477789 instance=ExtResource("61_results_screen")]
 
@@ -663,7 +676,7 @@ escort = NodePath("../Plane/PassengerEscort")
 landing = NodePath("../Plane/Landing")
 route = NodePath("../Plane/RouteChange")
 engine = NodePath("../Plane/EngineFailure")
-hazards = [NodePath("../Plane/LooseLuggage"), NodePath("../Plane/Depressurization")]
+hazards = [NodePath("../Plane/LooseLuggage"), NodePath("../Plane/Depressurization"), NodePath("../Plane/CabinFire")]
 
 [node name="HintHud" type="CanvasLayer" parent="." unique_id=1166477791 node_paths=PackedStringArray("takeoff")]
 script = ExtResource("63_hint_hud")
