@@ -68,6 +68,7 @@
 [ext_resource type="Environment" path="res://assets/env/airport_day.tres" id="90_env_airport_day"]
 [ext_resource type="Script" path="res://scripts/polish/cabin_lights.gd" id="91_cabin_lights"]
 [ext_resource type="Script" path="res://scripts/polish/danger_vignette.gd" id="92_danger_vignette"]
+[ext_resource type="Script" path="res://scripts/polish/plane_vfx.gd" id="93_plane_vfx"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
 albedo_color = Color(0.42, 0.56, 0.32, 1)
@@ -523,6 +524,14 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.92, 0.2, -11.6)
 script = ExtResource("55_electrical_box")
 toolkit = NodePath("../Toolkit")
 integrity = NodePath("../../Integrity")
+
+[node name="PlaneVfx" type="Node3D" parent="Plane" node_paths=PackedStringArray("electrical_box", "emergency_door", "turbulence", "integrity", "propellers")]
+script = ExtResource("93_plane_vfx")
+electrical_box = NodePath("../ElectricalBox")
+emergency_door = NodePath("../EmergencyDoor")
+turbulence = NodePath("../Turbulence")
+integrity = NodePath("../../Integrity")
+propellers = NodePath("../Systems/Propellers")
 
 [node name="CabinLights" type="Node3D" parent="Plane" node_paths=PackedStringArray("electrical_box", "turbulence", "emergency_door", "integrity")]
 script = ExtResource("91_cabin_lights")
