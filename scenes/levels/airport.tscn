@@ -72,6 +72,7 @@
 [ext_resource type="Script" path="res://scripts/polish/camera_feel.gd" id="94_camera_feel"]
 [ext_resource type="Script" path="res://scripts/polish/plane_materials.gd" id="95_plane_materials"]
 [ext_resource type="Script" path="res://scripts/polish/cabin_sway.gd" id="96_cabin_sway"]
+[ext_resource type="Script" path="res://scripts/polish/weather.gd" id="96_weather"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
 albedo_color = Color(0.42, 0.56, 0.32, 1)
@@ -654,3 +655,11 @@ script = ExtResource("94_camera_feel")
 takeoff = NodePath("../Takeoff")
 integrity = NodePath("../Integrity")
 turbulence = NodePath("../Plane/Turbulence")
+
+[node name="Weather" type="Node3D" parent="." node_paths=PackedStringArray("takeoff", "flight_loop", "world_env", "sun", "plane")]
+script = ExtResource("96_weather")
+takeoff = NodePath("../Takeoff")
+flight_loop = NodePath("../FlightLoop")
+world_env = NodePath("../WorldEnvironment")
+sun = NodePath("../Sun")
+plane = NodePath("../Plane")
