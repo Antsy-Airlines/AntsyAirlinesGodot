@@ -12,6 +12,9 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/seat_hint.tscn" id="13_seathint"]
 [ext_resource type="Script" path="res://scripts/player/carry.gd" id="14_carry"]
 [ext_resource type="Script" path="res://scripts/ui/world_label.gd" id="15_world_label"]
+[ext_resource type="Script" path="res://scripts/player/life.gd" id="16_life"]
+[ext_resource type="Script" path="res://scripts/player/spectator.gd" id="17_spectator"]
+[ext_resource type="PackedScene" path="res://scenes/ui/spectate_hud.tscn" id="18_spectatehud"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_dkdl3"]
 radius = 0.3071289
@@ -1239,6 +1242,9 @@ script = ExtResource("10_interactor")
 [node name="Carry" type="Node" parent="." unique_id=1592640130]
 script = ExtResource("14_carry")
 
+[node name="Life" type="Node" parent="." unique_id=1592640140]
+script = ExtResource("16_life")
+
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." unique_id=1413111630]
 replication_config = SubResource("SceneReplicationConfig_g2els")
 
@@ -1460,3 +1466,8 @@ billboard = 1
 font_size = 48
 
 [node name="SeatHint" parent="." unique_id=1721963800 instance=ExtResource("13_seathint")]
+
+[node name="Spectator" type="Camera3D" parent="." unique_id=1721963810]
+script = ExtResource("17_spectator")
+
+[node name="SpectateHud" parent="." unique_id=1721963820 instance=ExtResource("18_spectatehud")]

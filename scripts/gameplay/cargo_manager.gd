@@ -141,7 +141,8 @@ func interact(id: int) -> void:
 
 
 func drop_held(id: int) -> void:
-	## This function makes a player let go of their crate where they stand (server only, for Carry.drop)
+	## This function makes a player put their crate down like E does: a light one in front of them, a heavy one
+	## straight down for both carriers (server only, for Carry.drop)
 	# id: the player
 	var held = _held_by(id)
 
@@ -152,11 +153,17 @@ func drop_held(id: int) -> void:
 			hands.release(self)
 		return
 
-	# one side of a heavy crate still on the ground: letting go; otherwise it falls where it is
+	# one side of a heavy crate still on the ground: letting go
 	if not held.is_lifted():
 		_hold(held, 0, 0)
-	else:
+		return
+
+	# a carrier the server can't find any more: it falls where it is; otherwise it lands where E would put it
+	var player = _player(id)
+	if player == null:
 		_put_down(held)
+	else:
+		_drop(held, player)
 
 
 func _hold(crate: Node3D, id: int, help_id: int) -> void:
@@ -265,7 +272,15 @@ func _set_holders(crate_name: String, id: int, help_id: int) -> void:
 	# id: who picked it up (or grabbed the first side of a heavy one), 0 to let go
 	# help_id: second player on a heavy crate (0 = nobody)
 	var crate = _crates.get_node(crate_name)
+	var was_lifted: bool = crate.is_lifted() # true if it was already off the ground
+	var was_held: bool = crate.holder_id != 0 # true if someone already had it (or one side of it)
 	crate.set_holders(id, help_id)
+
+	# a light crate sounds when it is picked up, a heavy one when the second player lifts it
+	if crate.is_lifted() and not was_lifted:
+		Sfx.play(&"heavy_crate_pickup" if crate.heavy else &"crate_pickup", crate.global_position)
+	elif crate.heavy and id != 0 and not was_held:
+		Sfx.play(&"heavy_crate_grab", crate.global_position)
 
 	# a crate lifted out of the plane stops counting as loaded
 	if crate.loaded and crate.is_lifted():
@@ -283,6 +298,9 @@ func _set_placed(crate_name: String, spot: Transform3D, in_plane: bool) -> void:
 	crate.place(spot)
 	crate.loaded = in_plane
 	_emit_count()
+	Sfx.play(&"heavy_crate_drop" if crate.heavy else &"crate_drop", spot.origin)
+	if in_plane:
+		Sfx.play(&"crate_loaded", spot.origin)
 
 
 @rpc("any_peer", "call_remote", "reliable")

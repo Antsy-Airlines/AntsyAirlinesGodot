@@ -1,0 +1,156 @@
+extends Node
+## Autoload (Sfx): named sound slots artists fill by dropping a file in. `Sfx.play(&"crate_pickup", pos)` plays
+## res://assets/sfx/crate_pickup.ogg (or .wav, .mp3) at a spot in the world; `Sfx.play_ui(&"ui_click")` plays one
+## that isn't anywhere in particular; `Sfx.loop(&"cabin_noise", node)` keeps one going on a node until `Sfx.stop`.
+## A slot with no file yet stays silent (one verbose print the first time), so code can call slots before the sound
+## exists. Lookups are cached. Silent on a dedicated server.
+## Sounds are local: callers play them where every computer already shows a result (`_set_*` RPCs with call_local),
+## never in server-only code, so everyone hears them. The slot list is in assets/sfx/README.md.
+
+# Declaring Default/Const variables
+const BASE_DIR := "res://assets/sfx" # where the slot files live
+const EXTENSIONS: Array[String] = ["ogg", "wav", "mp3"] # file types tried for a slot, in this order
+const POOL_SIZE := 16 # positional players shared by every one-shot sound
+const UI_POOL_SIZE := 4 # non-positional players shared by every one-shot sound
+
+# Declaring tracking variables
+var base_dir: String = BASE_DIR: set = set_base_dir # where slot files are looked for (tests point it elsewhere)
+var _streams: Dictionary = {} # slot -> its AudioStream, or null when it has no file (cache)
+var _pool: Array[SoundCuePlayer] = [] # positional players, reused
+var _ui_pool: Array[AudioStreamPlayer] = [] # non-positional players, reused
+var _next: int = 0 # the positional player to take over when every one is busy
+var _next_ui: int = 0 # the non-positional player to take over when every one is busy
+var _silent: bool = false # true on a dedicated server: nobody there to hear anything
+
+
+# Called when the node enters the scene tree for the first time.
+func _ready() -> void:
+	_silent = HighLevelNetworkHandler.is_server_launch()
+	# Guard case for a dedicated server: no players needed
+	if _silent:
+		return
+
+	for i in POOL_SIZE:
+		var player = SoundCuePlayer.new()
+		player.name = "Sound%d" % i
+		_pool.append(player)
+		add_child(player)
+	for i in UI_POOL_SIZE:
+		var player = AudioStreamPlayer.new()
+		player.name = "UiSound%d" % i
+		_ui_pool.append(player)
+		add_child(player)
+
+
+func set_base_dir(dir: String) -> void:
+	## This function changes where slot files are looked for and forgets what was found before
+	# dir: a res:// folder
+	base_dir = dir
+	_streams.clear()
+
+
+func play(slot: StringName, pos: Vector3, volume_db: float = 0.0) -> AudioStreamPlayer3D:
+	## This function plays a slot once at a spot in the world
+	# slot: the sound's name (its file name without the extension)
+	# pos: where it comes from (global)
+	# volume_db: louder or quieter than the file
+	# returns: the player it plays on, or null if it stays silent
+	var stream = stream_for(slot)
+	# Guard case for a server, or a slot with no file yet
+	if _silent or stream == null:
+		return null
+
+	var player = _free_player()
+	player.global_position = pos
+	player.volume_db = volume_db
+	player.play_cue(stream)
+	return player
+
+
+func play_ui(slot: StringName, volume_db: float = 0.0) -> AudioStreamPlayer:
+	## This function plays a slot once, not from anywhere in particular (menus, beeps, cinematics)
+	# slot: the sound's name (its file name without the extension)
+	# volume_db: louder or quieter than the file
+	# returns: the player it plays on, or null if it stays silent
+	var stream = stream_for(slot)
+	# Guard case for a server, or a slot with no file yet
+	if _silent or stream == null:
+		return null
+
+	var player = _free_ui_player()
+	player.stream = stream
+	player.volume_db = volume_db
+	player.play()
+	return player
+
+
+func loop(slot: StringName, node: Node3D, volume_db: float = 0.0) -> AudioStreamPlayer3D:
+	## This function keeps a slot playing on a node, over and over, until stop() (it goes when the node goes)
+	# slot: the sound's name (its file name without the extension)
+	# node: what it comes from (and follows)
+	# volume_db: louder or quieter than the file
+	# returns: the player to pass to stop(), or null if it stays silent
+	var stream = stream_for(slot)
+	# Guard case for a server, a slot with no file yet, or nothing to play it on
+	if _silent or stream == null or not is_instance_valid(node):
+		return null
+
+	var player = SoundCuePlayer.new()
+	player.name = "Loop_%s" % slot
+	player.volume_db = volume_db
+	node.add_child(player)
+	player.finished.connect(player.play) # starts over even if the file wasn't imported as a loop
+	player.play_cue(stream)
+	return player
+
+
+func stop(player: Node) -> void:
+	## This function stops a sound from loop() and throws its player away
+	# player: what loop() returned (null is fine)
+	# Guard case for a loop that never started, or is already gone
+	if not is_instance_valid(player):
+		return
+	player.queue_free()
+
+
+func has_slot(slot: StringName) -> bool:
+	## This function says if a slot has a file
+	# slot: the sound's name
+	return stream_for(slot) != null
+
+
+func stream_for(slot: StringName) -> AudioStream:
+	## This function finds a slot's sound, once; later calls use the cached answer
+	# slot: the sound's name (its file name without the extension)
+	# returns: the sound, or null if no file is there yet
+	if _streams.has(slot):
+		return _streams[slot]
+
+	var found: AudioStream = null
+	for ext in EXTENSIONS:
+		var path = "%s/%s.%s" % [base_dir, slot, ext]
+		if ResourceLoader.exists(path):
+			found = load(path) as AudioStream
+			break
+	if found == null:
+		print_verbose("Sfx: slot '%s' has no file yet (%s/%s.ogg, .wav or .mp3)" % [slot, base_dir, slot])
+	_streams[slot] = found
+	return found
+
+
+func _free_player() -> SoundCuePlayer:
+	## This function gives a positional player that isn't busy, or takes over the oldest one
+	for player in _pool:
+		if not player.playing:
+			return player
+	_next = (_next + 1) % _pool.size()
+	return _pool[_next]
+
+
+func _free_ui_player() -> AudioStreamPlayer:
+	## This function gives a non-positional player that isn't busy, or takes over the oldest one
+	for player in _ui_pool:
+		if not player.playing:
+			return player
+	_next_ui = (_next_ui + 1) % _ui_pool.size()
+	return _ui_pool[_next_ui]

@@ -28,6 +28,7 @@ var username: String = "" # name from the title screen, set by the spawner befor
 @onready var land_sound = $LandPlayer3D
 @onready var name_tag: WorldLabel = $NameTag # floating name above the player
 @onready var carry: Carry = $Carry # what this player holds, and how it slows them
+@onready var life: Life = $Life # whether this player is dead (a dead player doesn't move)
 
 func _enter_tree() -> void:
 	set_multiplayer_authority(name.to_int())
@@ -67,6 +68,10 @@ func _physics_process(delta: float) -> void:
 	_update_animation()
 
 	if !is_multiplayer_authority():
+		return
+
+	# Guard case for being dead: the body stays where it fell, hidden, while we spectate
+	if life.dead:
 		return
 
 	# Guard case for sitting: the seat holds us, and Jump only gets us up

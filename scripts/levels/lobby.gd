@@ -67,13 +67,14 @@ func _unload_airport() -> void:
 	if _airport == null:
 		return
 
-	# every player stands up and empties their hands, since the seats and items go away with the airport
+	# every player stands up and empties their hands (the seats and items go away with the airport), and comes back to life
 	for node in get_children():
 		if not node is CharacterBody3D:
 			continue
 		if node.seat != null:
 			node.leave_seat(node.seat)
 		node.carry.reset()
+		node.life.reset() # a new round starts with everyone alive
 
 	_airport.queue_free()
 	_airport = null

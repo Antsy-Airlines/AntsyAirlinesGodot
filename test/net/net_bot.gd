@@ -123,6 +123,8 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_at_row()
 		"leave": # leave the lobby on purpose
 			_net.leave_lobby()
+		"skip": # press Space to vote to skip the cinematic
+			_press_interact("skip_cutscene")
 		"ready": # press Back to Lobby on the results screen
 			var results = current_scene.get_node_or_null("Airport/FlightResults")
 			if results != null:
@@ -201,8 +203,8 @@ func _stand_at_toolkit() -> void:
 
 
 func _press_interact(action: String = "interact") -> void:
-	## This function presses and lets go of E (or Q), through the normal input path
-	# action: "interact" for E, "pick_up" for Q
+	## This function presses and lets go of E (or Q, or Space), through the normal input path
+	# action: "interact" for E, "pick_up" for Q, "skip_cutscene" for Space
 	for down in [true, false]:
 		var ev = InputEventAction.new()
 		ev.action = action
@@ -286,12 +288,20 @@ func _state() -> Dictionary:
 	s["round"] = loop.round_number if loop != null else 0
 	var flight = current_scene.get_node_or_null("Airport/FlightResults") if current_scene != null else null
 	s["results"] = flight.results if flight != null else {}
+	var vote = loop.get_node_or_null("SkipVote") if loop != null else null
+	s["skip_votes"] = [vote.votes, vote.total] if vote != null else [0, 0]
+	s["skipped"] = vote.is_skipped if vote != null else false
 
-	# every player we can see: name and where they stand
+	# every player we can see: name, where they stand, and whether they are dead (and hidden)
 	if current_scene != null:
 		for node in current_scene.get_children():
 			if node is CharacterBody3D:
-				s["players"][str(node.name)] = {"name": node.username, "pos": _vec(node.global_position)}
+				s["players"][str(node.name)] = {
+					"name": node.username,
+					"pos": _vec(node.global_position),
+					"dead": node.get_node_or_null("Life") != null and node.get_node("Life").dead, # read by node, not the Life class: naming it compiles it before the autoloads exist
+					"hidden": not node.get_node("CharacterMesh").visible,
+				}
 
 	# Guard case for no airport yet
 	var cargo = _cargo()
@@ -336,13 +346,17 @@ func _state() -> Dictionary:
 			}
 		s["seated"] = []
 		for p in escort.passengers.passengers:
-			if p.state == Passenger.State.SEATED:
+			# the enum is read through the instance: naming the Passenger class here would compile passenger.gd
+			# when this script loads, before the autoloads it uses exist, and the bot would fail to start
+			if p.state == p.State.SEATED:
 				s["seated"].append(str(p.seat.name))
 	var me = _me()
 	if me != null:
 		s["prompt"] = me.get_node("Interactor").prompt # the E hint our screen shows
 		s["speed"] = me.carry.speed_mul
 		s["held_item"] = me.carry.item
+		var spectator = me.get_node_or_null("Spectator")
+		s["spectating"] = spectator.target_name() if spectator != null and spectator.spectating else "" # who our dead player watches
 
 	_add_passengers(s, me)
 	return s
@@ -366,7 +380,7 @@ func _add_passengers(s: Dictionary, me: Node3D) -> void:
 			"state": p.state,
 			"pos": _vec(p.global_position),
 			"talking": p.is_talking(),
-			"text": p.bubble.text,
+			"text": p.line,
 		}
 
 	# Guard case for no player of our own to ask the seats about

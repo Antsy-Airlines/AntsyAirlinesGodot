@@ -171,6 +171,11 @@ func _while_rough(delta: float) -> void:
 func _set_active(on: bool) -> void:
 	## This function runs on everyone when rough air starts or ends (the climb starts over either way)
 	# on: true when it starts
+	# the whole plane shakes, so the start isn't positional; the fix sounds at the control
+	if on and not active:
+		Sfx.play_ui(&"turbulence_start")
+	elif active and not on:
+		Sfx.play(&"challenge_fixed", global_position)
 	active = on
 	progress = 0.0
 	pilot_id = 0
@@ -211,7 +216,8 @@ func _shake(delta: float) -> void:
 
 
 func _make_control() -> void:
-	## This function builds the lever on its plate, and the warning text, on every computer
+	## This function builds the lever on its plate (assets/props/altitude_switch.glb once it exists), and the
+	## warning text, on every computer
 	var plate = MeshInstance3D.new()
 	var plate_mesh = BoxMesh.new()
 	plate_mesh.size = BASE_SIZE
@@ -220,7 +226,7 @@ func _make_control() -> void:
 	var plate_mat = StandardMaterial3D.new()
 	plate_mat.albedo_color = BASE_COLOR
 	plate.material_override = plate_mat
-	add_child(plate)
+	var visual = PropVisual.wrap("altitude_switch", plate)
 
 	var lever = MeshInstance3D.new()
 	var lever_mesh = BoxMesh.new()
@@ -230,7 +236,8 @@ func _make_control() -> void:
 	var lever_mat = StandardMaterial3D.new()
 	lever_mat.albedo_color = LEVER_COLOR
 	lever.material_override = lever_mat
-	add_child(lever)
+	visual.add_child(lever)
+	add_child(visual) # after both placeholders are in, so a model hides them both
 
 	# standing over the lever, facing back toward the pilot (-z), so it reads the right way round
 	var label = WorldLabel.new()

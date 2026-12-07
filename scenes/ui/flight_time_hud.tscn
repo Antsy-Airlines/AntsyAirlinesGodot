@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/flight_time_hud.gd" id="1_flight_time_hud"]
+[ext_resource type="Script" path="res://scripts/ui/pixel_meter.gd" id="2_meter"]
+
+[node name="FlightTimeHud" type="CanvasLayer"]
+script = ExtResource("1_flight_time_hud")
+
+[node name="FlightTimePanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+offset_left = 16.0
+offset_top = 244.0
+offset_right = 336.0
+offset_bottom = 296.0
+mouse_filter = 2
+
+[node name="Rows" type="VBoxContainer" parent="FlightTimePanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="FlightTimeLabel" type="Label" parent="FlightTimePanel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+text = "LANDING IN 10:00"
+horizontal_alignment = 1
+
+[node name="FlightTimeBar" type="Control" parent="FlightTimePanel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("2_meter")
+max_value = 600.0
+value = 0.0
+auto_color = false

@@ -11,6 +11,7 @@ signal crashed # everyone: integrity hit 0
 
 # Declaring Default/Const variables
 const MAX_INTEGRITY := 100.0 # a plane in one piece
+const LOW_INTEGRITY := 25.0 # at or under this the low-integrity warning sounds (once per drop below it)
 
 @export var takeoff: Takeoff # the bar shows from takeoff on
 
@@ -56,6 +57,8 @@ func _set_integrity(value: float) -> void:
 	## This function runs on everyone when the integrity changes by a whole point
 	# value: the new integrity
 	var dif = value - integrity
+	if value <= LOW_INTEGRITY and integrity > LOW_INTEGRITY:
+		Sfx.play_ui(&"integrity_low")
 	integrity = value
 	integrity_changed.emit(integrity, dif)
 

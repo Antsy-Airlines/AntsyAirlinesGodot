@@ -384,6 +384,9 @@ func _get_up(seat_name: String, line: String, knocked: bool) -> void:
 	p.get_up()
 	if line != "":
 		p.say(line)
+	# a passenger getting up on their own starts the escort (thrown-out ones have the turbulence sound)
+	if not knocked:
+		Sfx.play(&"passenger_up", p.global_position)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -434,6 +437,7 @@ func _sit_back(seat_name: String, line: String) -> void:
 	if p != null:
 		p.sit_back()
 		p.say(line)
+		Sfx.play(&"passenger_seated", p.global_position)
 
 
 # ---------------- joining late ----------------

@@ -6,8 +6,12 @@ extends Node3D
 ## (blade angles are not synced, nobody can tell).
 ## Sound: starting plays the start sound, then the engine loop once it ends; stopping plays the stop sound.
 ## A late joiner hears the loop straight away if the engines are already running.
+## Each blade also gets a flat cylinder Area3D around its disc (sized from the blade's mesh): touching it while the
+## blades turn kills a player (Life asks touches()).
 
 # Declaring Default/Const variables
+const GROUP := &"propellers" # every Propellers joins this group, so players can check if they touch one
+
 @export var blades: Array[Node3D] = [] # the propeller meshes, each with its origin on its hub
 @export var spin_axis: Vector3 = Vector3.BACK # turning axis in each blade's own space
 @export var max_speed: float = 6.0 # revolutions per second at full speed
@@ -18,12 +22,20 @@ extends Node3D
 @export var stop_sound: AudioStream # played when the engines stop
 @export var start_sound_offset: float = 0.0 # seconds; > 0 waits before playing, < 0 skips that far into the sound
 @export var stop_sound_offset: float = 0.0 # seconds; > 0 waits before playing, < 0 skips that far into the sound
+@export var hazard_margin: float = 0.3 # metres added around each blade's disc that still count as touching it
+@export var hazard_depth: float = 0.6 # metres: thickness of the deadly disc along the spin axis
 
 # Declaring tracking variables
 var is_spinning: bool = false # what the server last said
 var speed: float = 0.0 # revolutions per second right now
 var _angle: float = 0.0 # radians the blades have turned from rest
 var _rest: Array[Quaternion] = [] # each blade's rotation at rest
+var _hazards: Array[Area3D] = [] # one deadly disc per blade, kept on its hub
+
+
+# Called when the node enters the scene tree.
+func _enter_tree() -> void:
+	add_to_group(GROUP)
 
 
 # Called when the node enters the scene tree for the first time.
@@ -31,6 +43,8 @@ func _ready() -> void:
 	# remembering the rest pose; rotations go through quaternions so mesh scale is never touched
 	for blade in blades:
 		_rest.append(blade.quaternion)
+		_hazards.append(_make_hazard(blade))
+	_place_hazards()
 
 	# the loop takes over from the start sound when it ends
 	for player in audio_players:
@@ -43,6 +57,9 @@ func _ready() -> void:
 
 # Called every physics frame. 'delta' is the elapsed time since the previous frame.
 func _physics_process(delta: float) -> void:
+	# the deadly discs follow their hubs (the plane jumps onto the runway at the takeoff)
+	_place_hazards()
+
 	# winding the speed towards full or stopped
 	var goal = max_speed if is_spinning else 0.0
 	speed = move_toward(speed, goal, max_speed / spin_up_time * delta)
@@ -55,6 +72,69 @@ func _physics_process(delta: float) -> void:
 	var turn = Quaternion(spin_axis.normalized(), _angle)
 	for i in blades.size():
 		blades[i].quaternion = _rest[i] * turn
+
+
+func is_dangerous() -> bool:
+	## This function says if the blades turn (starting, running or winding down), so touching them kills
+	return is_spinning or speed > 0.0
+
+
+func touches(body: PhysicsBody3D) -> bool:
+	## This function says if a body touches one of the turning blades' discs
+	# body: the body to check, like a player
+	# Guard case for blades standing still
+	if not is_dangerous():
+		return false
+	for hazard in _hazards:
+		if hazard.overlaps_body(body):
+			return true
+	return false
+
+
+func hazards() -> Array[Area3D]:
+	## This function gives the deadly discs, one per blade (for tests)
+	return _hazards
+
+
+func _make_hazard(blade: Node3D) -> Area3D:
+	## This function builds the deadly disc around one blade: a flat cylinder as wide as the blade's mesh
+	# blade: the propeller mesh, with its origin on its hub
+	var axis := spin_axis.normalized()
+	var radius := 0.0 # metres from the hub to the furthest blade tip
+	for mesh in [blade] + blade.find_children("*", "MeshInstance3D", true, false):
+		if not mesh is MeshInstance3D:
+			continue
+		var box: AABB = blade.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+		for i in 8:
+			var corner := box.get_endpoint(i)
+			var flat := corner - axis * corner.dot(axis) # in the disc's plane
+			radius = maxf(radius, (blade.global_basis * flat).length())
+
+	var hazard := Area3D.new()
+	hazard.name = "Hazard" + blade.name
+	hazard.monitorable = false
+	var shape := CollisionShape3D.new()
+	var disc := CylinderShape3D.new()
+	disc.radius = radius + hazard_margin
+	disc.height = hazard_depth
+	shape.shape = disc
+	hazard.add_child(shape)
+	add_child(hazard)
+	return hazard
+
+
+func _place_hazards() -> void:
+	## This function puts each deadly disc on its blade's hub, its round side facing along the spin axis
+	for i in _hazards.size():
+		var blade := blades[i]
+		var hub := blade.global_transform
+		var axis := (hub.basis * spin_axis).normalized() # the spin axis in the world
+		var side := axis.cross(Vector3.UP)
+		if side.length_squared() < 0.01:
+			side = axis.cross(Vector3.RIGHT)
+		side = side.normalized()
+		# a cylinder's height runs along its y, so y goes along the spin axis
+		_hazards[i].global_transform = Transform3D(Basis(side, axis, side.cross(axis)), hub.origin)
 
 
 func set_spinning(on: bool) -> void:

@@ -16,6 +16,7 @@ signal request_served(id: int)
 const ITEMS: Array[String] = ["food", "water"]
 const GIVE_RANGE := 2.2 # metres a player can hand an item to a seated passenger from (they sit beside the aisle)
 const HAND_OFF := Vector3(0, 1.05, 0.45) # where a held item's bottom sits from the player's feet (up, in front)
+const TICK_FROM := 5.0 # seconds left on a request from which its countdown ticks every second
 const THANKS_LINES: Array[String] = [
 	"Thank you so much!",
 	"Finally!",
@@ -55,9 +56,11 @@ func _ready() -> void:
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta: float) -> void:
-	# counting every request down (the server's count is the one that matters)
+	# counting every request down (the server's count is the one that matters), ticking near the end
 	for seat_name in requests:
+		var before: float = requests[seat_name].time_left # seconds left last frame
 		requests[seat_name].time_left -= delta
+		_tick(seat_name, before, requests[seat_name].time_left)
 	_show_requests()
 	_place_items()
 
@@ -107,7 +110,7 @@ func interact(id: int) -> void:
 	if p == null or held.get(id, "") != requests[p.seat.name].item:
 		return
 
-	_hand(id, "")
+	_hand(id, "", true)
 	request_served.emit(id)
 	_finish(p.seat.name, true)
 
@@ -153,11 +156,12 @@ func drop_held(id: int) -> void:
 	_hand(id, "")
 
 
-func _hand(id: int, item: String) -> void:
+func _hand(id: int, item: String, served: bool = false) -> void:
 	## This function puts an item in a player's hands or empties them, for everyone (server only)
 	# id: the player
 	# item: "food", "water" or "" for empty hands
-	_set_held.rpc(id, item)
+	# served: true when the hands empty because the item went to a passenger
+	_set_held.rpc(id, item, served)
 
 	# Guard case for a player who is gone (left the game)
 	var hands = Carry.of(_player(id))
@@ -286,8 +290,25 @@ func _place_items() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _set_held(id: int, item: String) -> void:
-	## This function runs on everyone when a player takes an item or gives it away ("" = empty hands)
+func _set_held(id: int, item: String, served: bool = false) -> void:
+	## This function runs on everyone when a player takes an item, puts it back or gives it away ("" = empty hands)
+	# id: the player
+	# item: "food", "water" or ""
+	# served: true when it went to a passenger (a serve sound, not a put-back one)
+	var old: String = held.get(id, "") # what they held before
+	var player = _player(id)
+	var at: Vector3 = player.global_position if player != null else global_position # where the sound comes from
+	if item != "":
+		Sfx.play(StringName(item + "_pickup"), at)
+	elif served and old != "":
+		Sfx.play(StringName(old + "_serve"), at)
+	elif old != "":
+		Sfx.play(StringName(old + "_dropoff"), at)
+	_show_held(id, item)
+
+
+func _show_held(id: int, item: String) -> void:
+	## This function shows an item in a player's hands, or empty hands, without a sound (late joiners snap to it)
 	# id: the player
 	# item: "food", "water" or ""
 	# throwing away the old item in their hands
@@ -304,6 +325,19 @@ func _set_held(id: int, item: String) -> void:
 	_shown[id] = GalleyCounter.make_item(item)
 	add_child(_shown[id])
 	_place_items()
+
+
+func _tick(seat_name: String, before: float, after: float) -> void:
+	## This function ticks once a second from the passenger who asked, in a request's last few seconds
+	# seat_name: whose request
+	# before: seconds left last frame
+	# after: seconds left now
+	# Guard case for a request not near its end yet, or still in the same whole second
+	if after > TICK_FROM or after <= 0.0 or ceilf(after) == ceilf(before):
+		return
+	var p = _passenger_at(seat_name)
+	if p != null:
+		Sfx.play(&"request_tick", p.global_position)
 
 
 # ---------------- players leaving and joining late ----------------
@@ -335,7 +369,7 @@ func _apply_state(asks: Array, hands: Array) -> void:
 	for ask in asks:
 		_open(ask[0], ask[1], ask[2])
 	for pair in hands:
-		_set_held(pair[0], pair[1])
+		_show_held(pair[0], pair[1])
 
 
 # ---------------- helpers ----------------

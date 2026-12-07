@@ -177,10 +177,11 @@ func test_saying_something_shows_a_bubble_that_fades() -> void:
 	var p: Passenger = _boarding.passengers[0]
 	p.say("I'm hungry.")
 	assert_bool(p.bubble.visible).is_true()
-	assert_str(p.bubble.text).is_equal("I'm hungry.")
+	assert_str(p.line).is_equal("I'm hungry.")
 	assert_bool(p.is_talking()).is_true()
 
-	await await_millis(int(Passenger.BUBBLE_TIME * 1000) + 200)
+	# the bubble's time counts from the last letter
+	await await_millis(int((Passenger.type_time(p.line) + Passenger.BUBBLE_TIME) * 1000) + 300)
 	assert_bool(p.bubble.visible).is_false()
 
 
@@ -194,7 +195,7 @@ func test_only_passengers_on_board_talk() -> void:
 	_at(first.board_at + 1.0)
 	_boarding._someone_talks()
 	assert_bool(first.is_talking()).is_true()
-	assert_array(_boarding.BOARDING_LINES).contains([first.bubble.text])
+	assert_array(_boarding.BOARDING_LINES).contains([first.line])
 
 
 func test_lines_fit_what_they_are_doing() -> void:

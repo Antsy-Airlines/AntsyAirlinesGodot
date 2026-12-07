@@ -10,10 +10,17 @@ const SCRIPT_DIRS := ["res://scripts"] # where labels get made in code
 # Declaring tracking variables
 var _theme: Theme # the theme the project uses
 var _node: Node # the node made for the current test
+var _developer_style: UiStyle # the look this computer started in (a developer may have saved the classic one)
 
 
 func before() -> void:
 	_theme = load(ProjectSettings.get_setting("gui/theme/custom"))
+	_developer_style = UiStyles.current
+	UiStyles.apply(UiStyles.STYLES[0]) # these tests check the pixel look
+
+
+func after() -> void:
+	UiStyles.apply(_developer_style)
 
 
 func after_test() -> void:

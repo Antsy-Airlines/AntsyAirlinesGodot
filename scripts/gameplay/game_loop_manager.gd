@@ -2,12 +2,14 @@ class_name GameLoopManager
 extends Node
 ## Game loop: the round from start to finish, and the one place that decides when the flight ends.
 ## LOADING -> TAKEOFF -> FLYING, then the flight ends one of two ways:
-##   landed: the plane has flown flight_seconds (or the host pressed F8 in a debug run)
-##   crashed: Integrity hit 0 (this listens for its `crashed` signal), or F9 in a debug run
+##   landed: the plane has flown flight_seconds (or the host pressed Land now on the debug panel)
+##   crashed: Integrity hit 0 (this listens for its `crashed` signal), or Crash now on the debug panel
 ## The moment it ends the server freezes the payout (FlightResults.end_flight), stops new challenges and stops
 ## Integrity draining. Everyone sees the landing or crash cinematic (LANDING / GAME_OVER), then the results
 ## screen (RESULTS). Back to Lobby on that screen sends the crew to the waiting room, and this goes back to LOBBY
 ## until the host starts the next round.
+## The crew can vote to skip the cinematic (CinematicSkipVote, the child "SkipVote"): once everyone voted, the
+## results come up skip_results_seconds later, through the same countdown as when it plays out.
 ## Sits in the lobby scene, next to the airport it binds to each round. The server decides the phase; late joiners
 ## ask for it with _request_state.
 
@@ -30,9 +32,11 @@ const MESSAGE_LOOK := &"HeadingLabel" # the transition text's theme look (size a
 @export_range(10.0, 900.0, 5.0) var flight_seconds: float = 600.0 # seconds the plane flies before it lands (the director ramps up over the first 8 minutes)
 @export_range(2.0, 60.0, 0.5) var landing_seconds: float = 13.5 # seconds the landing cinematic gets before the results show (it takes about 12 s)
 @export_range(2.0, 60.0, 0.5) var game_over_seconds: float = 13.5 # seconds the crash cinematic gets before the results show
+@export_range(0.0, 5.0, 0.1) var skip_results_seconds: float = 1.0 # seconds from a skip to the results (the cinematic's fade out)
 
 # Declaring tracking variables
 var phase: int = Phase.LOBBY # where the round is, on every computer
+var skip_vote: CinematicSkipVote # the crew's vote to skip the landing or crash cinematic (on every computer)
 var round_number: int = 0 # how many rounds the server started
 var all_cargo_loaded: bool = false # true while every crate sits in the plane
 var _airport: Node3D # this round's airport (null in the lobby)
@@ -58,8 +62,17 @@ func _enter_tree() -> void:
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
+	# the skip vote gets the same path on every computer, for its RPCs
+	skip_vote = CinematicSkipVote.new()
+	skip_vote.name = "SkipVote"
+	skip_vote.game_loop = self
+	add_child(skip_vote)
+	skip_vote.skipped.connect(_on_cinematic_skipped)
+
 	HighLevelNetworkHandler.game_started.connect(_on_game_started)
 	HighLevelNetworkHandler.game_ended.connect(_on_game_ended)
+	DebugPanel.add_action(self, "Land now", func() -> void: _request_debug_finish.rpc_id(1, true), _can_debug_finish)
+	DebugPanel.add_action(self, "Crash now", func() -> void: _request_debug_finish.rpc_id(1, false), _can_debug_finish)
 	if DisplayServer.get_name() != "headless":
 		_make_transition_screen()
 
@@ -92,23 +105,9 @@ func _process(delta: float) -> void:
 			_show_results()
 
 
-# Called for input nothing else used.
-func _unhandled_input(event: InputEvent) -> void:
-	# F8 / F9 only work for the host in a debug run, after the takeoff
-	# Guard case for a release build, or not flying
-	if not OS.is_debug_build() or phase != Phase.FLYING:
-		return
-
-	# Guard case for anything but a fresh key press from the host
-	if not event is InputEventKey or not event.pressed or event.echo:
-		return
-	if not HighLevelNetworkHandler.is_host():
-		return
-
-	if event.keycode == KEY_F8:
-		_request_debug_finish.rpc_id(1, true)
-	elif event.keycode == KEY_F9:
-		_request_debug_finish.rpc_id(1, false)
+func _can_debug_finish() -> bool:
+	## This function says if the debug panel's Land now / Crash now can be used: only the host, while flying
+	return phase == Phase.FLYING and HighLevelNetworkHandler.is_host()
 
 
 # ---------------- binding to the airport ----------------
@@ -223,6 +222,11 @@ func _on_integrity_crashed() -> void:
 	finish_flight(false)
 
 
+func is_flying() -> bool:
+	## This function says if the plane is flying right now (the only phase where players can die)
+	return phase == Phase.FLYING
+
+
 func finish_flight(success: bool) -> void:
 	## This function ends the flight, once: landed or crashed (server only)
 	# success: true for a landing (flight_seconds are up), false for a crash (Integrity hit 0)
@@ -283,6 +287,15 @@ func _crash_cinematic_active() -> bool:
 	## This function says if this computer is playing the crash cinematic (see _landing_cinematic_active)
 	var runtime := _cutscene_runtime()
 	return runtime != null and runtime.crash_cinematic_active()
+
+
+func _on_cinematic_skipped() -> void:
+	## This function brings the results forward once the crew voted to skip the cinematic (server; every screen
+	## jumps its cinematic to the end meanwhile); _process still shows them, once
+	# Guard case for clients, or the results already on their way
+	if not multiplayer.is_server() or (phase != Phase.LANDING and phase != Phase.GAME_OVER):
+		return
+	_end_remaining = minf(_end_remaining, skip_results_seconds)
 
 
 func _cutscene_runtime() -> CutsceneRuntime:
@@ -360,6 +373,8 @@ func _apply_state(server_phase: int, server_round: int) -> void:
 	# server_round: the server's round number
 	round_number = server_round
 	_set_phase(server_phase)
+	if server_phase == Phase.LANDING or server_phase == Phase.GAME_OVER:
+		skip_vote.request_state() # the votes so far, for the prompt
 	if server_phase == Phase.LANDING:
 		if not _landing_cinematic_active():
 			_show_transition("LANDING", "Preparing the next airport")
@@ -370,7 +385,7 @@ func _apply_state(server_phase: int, server_round: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_debug_finish(success: bool) -> void:
-	## This function runs on the server when the host presses F8 (land) or F9 (crash) in a debug run
+	## This function runs on the server when the host presses Land now or Crash now on the debug panel
 	# success: true to land, false to crash
 	# Guard case for not being the server, or someone other than the host asking
 	if not multiplayer.is_server():

@@ -145,6 +145,10 @@ func _start(at_time: float) -> void:
 	_play_fade()
 	phase_changed.emit(phase)
 
+	# the roar of the takeoff, only for a takeoff starting now (not a late joiner catching up)
+	if at_time == 0.0:
+		Sfx.play(&"takeoff", plane.global_position)
+
 
 func _move_my_player() -> void:
 	## This function moves our own player to their spot in the cockpit (only we move our player)
@@ -159,9 +163,15 @@ func _move_my_player() -> void:
 		return
 
 	# standing at our slot's spot, facing the nose
-	var spots = cockpit_spots.get_children()
-	me.global_transform = spots[HighLevelNetworkHandler.my_slot % spots.size()].global_transform
+	me.global_transform = cockpit_spot(HighLevelNetworkHandler.my_slot)
 	me.velocity = Vector3.ZERO
+
+
+func cockpit_spot(slot: int) -> Transform3D:
+	## This function gives where a player slot stands in the cockpit, facing the nose (wraps around past the last spot)
+	# slot: the player's slot, 0 for the first player
+	var spots = cockpit_spots.get_children()
+	return spots[slot % spots.size()].global_transform
 
 
 func _move_airport() -> void:
