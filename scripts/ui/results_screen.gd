@@ -41,6 +41,7 @@ var _tween: Tween # the lines fading in and the payout counting up
 func _ready() -> void:
 	# the server has no screen, so it doesn't need the results
 	if HighLevelNetworkHandler.is_server_launch():
+		set_process(false) # _process would still run once before the free, with nothing built
 		queue_free()
 		return
 

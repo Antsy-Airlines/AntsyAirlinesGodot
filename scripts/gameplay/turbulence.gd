@@ -67,6 +67,11 @@ func _process(delta: float) -> void:
 
 # ---------------- the altitude control (E on the console) ----------------
 
+func pick_bonus() -> float:
+	## This function makes the altitude control win over the pilot seat beside it while the plane is in rough air
+	return 1.0 if active else 0.0
+
+
 func get_prompt(player: Node3D) -> String:
 	## This function says what pressing E would do at the altitude control (see Interactable)
 	# player: the player asking

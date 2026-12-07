@@ -93,7 +93,7 @@ func _nearest_usable(action: StringName) -> Interactable:
 		if thing == null or thing.use_action != action or not thing.can_interact(_player):
 			continue
 
-		var dist = thing.get_distance(_player)
+		var dist = thing.get_distance(_player) - thing.pick_bonus()
 		if dist < best_dist:
 			best = thing
 			best_dist = dist

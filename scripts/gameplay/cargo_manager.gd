@@ -19,6 +19,7 @@ const HEAVY_SPEED := 0.6 # walk speed while carrying a heavy crate (1 = normal)
 # Getting References for everyone in the scene
 @onready var _crates: Node3D = $Crates # every crate in this level
 @onready var _inside: Node3D = $"../Plane/InsideZone" # middle of the cabin floor, moves with the plane
+@onready var _takeoff: Node = get_node_or_null("../Takeoff") # crates can only be picked up while the plane is parked
 
 
 # Called when the node enters the scene tree for the first time.
@@ -298,6 +299,10 @@ func _nearest_free(pos: Vector3, id: int) -> Node3D:
 	## This function finds the closest crate in reach a player can take, loaded ones too (or null)
 	# pos: where the player stands
 	# id: the player (a heavy crate they already hold doesn't count)
+	# Guard case for a plane that already left: the cargo stays where it is until the flight is over
+	if not parked():
+		return null
+
 	var best = null
 	var best_dist = PICK_RANGE
 	for crate in _crates.get_children():
@@ -311,6 +316,11 @@ func _nearest_free(pos: Vector3, id: int) -> Node3D:
 			best = crate
 			best_dist = dist
 	return best
+
+
+func parked() -> bool:
+	## This function says if the plane is still at the airport, where crates can be picked up and moved
+	return _takeoff == null or _takeoff.phase == _takeoff.Phase.PARKED
 
 
 func _floor_distance(a: Vector3, b: Vector3) -> float:

@@ -49,6 +49,7 @@ func test_a_whole_round_from_loading_to_crash() -> void:
 	# loading: time runs out, the engines start themselves and the plane takes off
 	_world.cargo()._set_placed("Crate1", Transform3D(Basis(), plane.get_node("InsideZone").global_position), true)
 	timer.time_left = 0.05
+	timer._delay_left = 0.0
 	await await_millis(200)
 	assert_int(takeoff.phase).is_equal(takeoff.Phase.TAKEOFF)
 	assert_bool(plane.get_door("WingDoorL").locked).is_true() # nobody opens doors in flight by hand

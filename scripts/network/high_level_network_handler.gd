@@ -208,6 +208,9 @@ func _be_patient(id: int) -> void:
 	# Guard case for a test or tool that isn't on ENet
 	if enet == null:
 		return
+	# Guard case for a client hearing about another player: a client is only linked to the server (1)
+	if not multiplayer.is_server() and id != 1:
+		return
 	var link = enet.get_peer(id)
 	if link != null:
 		link.set_timeout(0, DROP_AFTER_MIN, DROP_AFTER_MAX)

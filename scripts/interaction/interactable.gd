@@ -30,6 +30,12 @@ func get_distance(player: Node3D) -> float:
 	return global_position.distance_to(player.global_position)
 
 
+func pick_bonus() -> float:
+	## This function says how many metres closer than it really is it counts when picking what E uses
+	## (0 normally; an urgent control can win over something ordinary right next to it, like a seat)
+	return 0.0
+
+
 func can_interact(player: Node3D) -> bool:
 	## This function says if a player is in range and has something to do here
 	# player: the player asking

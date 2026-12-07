@@ -12,16 +12,19 @@ const RESYNC_EVERY := 5.0 # seconds between the server sending its count, so cli
 @export var plane: Airplane # its shift handle starts the takeoff
 @export var takeoff: Node # the countdown only runs while the plane is parked
 @export var loading_time: float = 240.0 # seconds to load the cargo (the plan says 3 to 5 minutes)
+@export var start_delay: float = 13.0 # seconds the countdown waits at the start, while the loading intro cinematic plays
 
 # Declaring tracking variables
 var time_left: float = 0.0 # seconds until the plane leaves, on every computer
 var _resync_in: float = RESYNC_EVERY # server: seconds until the next count goes out
 var _done: bool = false # server: true once the engines were started
+var _delay_left: float = 0.0 # seconds until the countdown starts (the intro cinematic is playing)
 
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	time_left = loading_time
+	_delay_left = start_delay
 
 	# everyone but the server asks how long is left
 	if not multiplayer.is_server():
@@ -32,6 +35,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	# Guard case for a plane that already left
 	if not running():
+		return
+
+	# holding the full time while the intro cinematic shows the crew what to do
+	if _delay_left > 0.0:
+		_delay_left -= delta
 		return
 	time_left = maxf(time_left - delta, 0.0)
 
@@ -81,3 +89,6 @@ func _apply_state(seconds: float) -> void:
 	## This function runs on a client with the server's count
 	# seconds: how long is left
 	time_left = seconds
+	# the server's countdown already started: so does ours (a late joiner has no intro to wait for)
+	if seconds < loading_time:
+		_delay_left = 0.0

@@ -5,6 +5,7 @@ extends Node3D
 
 # Declaring Default/Const variables
 const AIRPORT_PATH := "res://scenes/levels/airport.tscn" # the map the game starts in
+const WAITING_GAP := 1.6 # metres between players' spots in the waiting room, so nobody spawns inside someone else
 
 # Getting References for everyone in the scene
 @onready var _lobby_room: Node3D = $LobbyRoom # floor and light of the waiting room
@@ -86,8 +87,8 @@ func _unload_airport() -> void:
 	if me == null:
 		return
 
-	# only we move our player, back to where players first appear in the waiting room
-	me.global_transform = Transform3D.IDENTITY
+	# only we move our player, back to our own spot in the waiting room
+	me.global_transform = waiting_spot(HighLevelNetworkHandler.my_slot)
 	me.velocity = Vector3.ZERO
 
 
@@ -99,17 +100,25 @@ func _on_child_entered(node: Node) -> void:
 
 
 func _place_my_player() -> void:
-	## This function moves our own player to our spawn point in the airport
-	# Guard case for when the game hasn't started yet
-	if _airport == null:
-		return
-
+	## This function moves our own player to our spawn point in the airport (or our spot in the waiting room)
 	# Guard case for our player not being spawned yet (the server has no player at all)
 	var me = get_node_or_null(str(multiplayer.get_unique_id()))
 	if me == null:
+		return
+
+	# before the game starts: our own spot in the waiting room, side by side with the others
+	if _airport == null:
+		me.global_transform = waiting_spot(HighLevelNetworkHandler.my_slot)
+		me.velocity = Vector3.ZERO
 		return
 
 	# only we move our player, the synchronizer shows it to everyone else
 	me.global_transform = _airport.get_spawn(HighLevelNetworkHandler.my_slot)
 	me.velocity = Vector3.ZERO
 	print("[lobby] placed at spawn %d" % HighLevelNetworkHandler.my_slot)
+
+
+static func waiting_spot(slot: int) -> Transform3D:
+	## This function gives a player's spot in the waiting room: one per slot in a row, facing the front wall
+	# slot: the player's slot (0 to 3)
+	return Transform3D(Basis(), Vector3((slot - 1.5) * WAITING_GAP, 0, 0))

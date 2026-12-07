@@ -109,6 +109,17 @@ func start(at: Transform3D) -> void:
 	world_env.environment = _env
 
 
+func skip_ahead(seconds: float) -> void:
+	## This function jumps the scenery to where it is after flying a while (a late joiner catching up)
+	# seconds: how long the flight has been going
+	time_flying = seconds
+	for island in _islands.duplicate():
+		island.position.z -= speed * seconds
+		if island.position.z < -haze_end:
+			_islands.erase(island)
+			island.queue_free()
+
+
 func cloud_cover() -> float:
 	## This function says how much the clouds cover right now (0 = clear, 1 = only clouds outside)
 	return clampf((time_flying - cloud_delay) / cloud_fade_time, 0.0, 1.0)

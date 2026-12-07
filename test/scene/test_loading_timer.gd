@@ -19,6 +19,7 @@ var _cargo # the cargo manager
 func before_test() -> void:
 	_world = TestWorld.new()
 	_timer = _world.airport.get_node("LoadingTimer")
+	_timer._delay_left = 0.0 # skipping the wait for the intro cinematic (test_waits_while_the_intro_plays covers it)
 	_cargo = _world.cargo()
 	_hud = _cargo.get_node("CargoHud")
 	_takeoff = _world.airport.get_node("Takeoff")
@@ -59,6 +60,15 @@ func test_counts_down_while_parked() -> void:
 	var before = _timer.time_left
 	await await_millis(300)
 	assert_float(_timer.time_left).is_less(before - 0.2)
+
+
+func test_waits_while_the_intro_plays() -> void:
+	_timer._delay_left = 0.5
+	var before = _timer.time_left
+	await await_millis(300)
+	assert_float(_timer.time_left).is_equal(before) # still the intro: the clock holds
+	await await_millis(500)
+	assert_float(_timer.time_left).is_less(before) # the intro is over: counting down
 
 
 func test_turns_red_near_the_end() -> void:
