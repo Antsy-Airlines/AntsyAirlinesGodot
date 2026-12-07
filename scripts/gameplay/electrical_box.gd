@@ -7,7 +7,7 @@ extends Interactable
 ## The server keeps the repair going and decides who repairs; every computer shows the result.
 ## The box's front faces its +z.
 
-signal fixed(ids: Array, seconds: float) # server: these players fixed the box after it was broken this long
+signal fixed(ids: Array, seconds: float)
 
 # Declaring Default/Const variables
 const REPAIR_SLACK := 0.75 # extra metres a repairer can drift before the repair pauses
@@ -26,7 +26,7 @@ const WARNING_COLOR := Color(1.0, 0.75, 0.2) # the warning text
 var broken: bool = false # true while it needs repairing, on every computer
 var progress: float = 0.0 # seconds of repair done, on every computer
 var repairer_id: int = 0 # who is repairing it (0 = nobody), on every computer
-var broken_for: float = 0.0 # server: seconds the box has been broken this time
+var broken_for: float = 0.0
 var _light_mat: StandardMaterial3D # the light on the front, green or red
 var _warning: Label3D # text over the box while it is broken
 
