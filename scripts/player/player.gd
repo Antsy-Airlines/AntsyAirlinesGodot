@@ -26,7 +26,7 @@ var username: String = "" # name from the title screen, set by the spawner befor
 @onready var footstep_sound = $FootstepPlayer3D
 @onready var jump_sound = $JumpPlayer3D
 @onready var land_sound = $LandPlayer3D
-@onready var name_tag: Label3D = $NameTag # floating name above the player
+@onready var name_tag: WorldLabel = $NameTag # floating name above the player
 @onready var carry: Carry = $Carry # what this player holds, and how it slows them
 
 func _enter_tree() -> void:

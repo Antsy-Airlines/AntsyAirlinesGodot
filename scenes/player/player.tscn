@@ -11,6 +11,7 @@
 [ext_resource type="Script" uid="uid://y6en05vv1igs" path="res://scripts/player/head_look.gd" id="12_headlook"]
 [ext_resource type="PackedScene" path="res://scenes/ui/seat_hint.tscn" id="13_seathint"]
 [ext_resource type="Script" path="res://scripts/player/carry.gd" id="14_carry"]
+[ext_resource type="Script" path="res://scripts/ui/world_label.gd" id="15_world_label"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_dkdl3"]
 radius = 0.3071289
@@ -1453,10 +1454,9 @@ stream = ExtResource("8_ur7pv")
 stream = ExtResource("9_y4r1p")
 
 [node name="NameTag" type="Label3D" parent="." unique_id=1721963731]
+script = ExtResource("15_world_label")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
 billboard = 1
-modulate = Color(1, 0.95, 0.86, 1)
-outline_modulate = Color(0.04, 0.06, 0.12, 1)
 font_size = 48
 
 [node name="SeatHint" parent="." unique_id=1721963800 instance=ExtResource("13_seathint")]

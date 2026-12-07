@@ -19,7 +19,7 @@ const SHOWN_GAP := 0.34 # metres between the items on top
 
 # Getting References for everyone in the scene
 @onready var _service: Node = get_parent() # the food service
-@onready var _sign: Label3D = $Sign # "FOOD" or "WATER" on the wall above
+@onready var _sign: WorldLabel = $Sign # "FOOD" or "WATER" on the wall above
 @onready var _display: Node3D = $Display # where the items on top sit
 
 

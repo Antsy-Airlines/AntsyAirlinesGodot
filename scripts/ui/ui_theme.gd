@@ -15,12 +15,15 @@ const CLASSIC_RADIUS := 6 # px: corner rounding of the classic look's boxes
 const LABELS := {
 	"MutedLabel": [UiPalette.SIZE_TEXT, UiPalette.MUTED, false], # hints and captions
 	"AccentLabel": [UiPalette.SIZE_TEXT, UiPalette.ACCENT, false], # amber info (cargo count, stats)
+	"DangerLabel": [UiPalette.SIZE_TEXT, UiPalette.BAD, false], # errors, a countdown about to run out
 	"LargeLabel": [UiPalette.SIZE_LARGE, UiPalette.TEXT, false], # results lines, status lines
 	"LargeAccentLabel": [UiPalette.SIZE_LARGE, UiPalette.ACCENT, false], # the code in the lobby menu
 	"HeadingLabel": [UiPalette.SIZE_HEADING, UiPalette.TEXT, true], # menu titles, the payout name
 	"HeadingAccentLabel": [UiPalette.SIZE_HEADING, UiPalette.ACCENT, true], # the lobby code, the payout
-	"TitleLabel": [UiPalette.SIZE_TITLE, UiPalette.TEXT, true], # the game title, LANDED / CRASHED
-	"DangerTitleLabel": [UiPalette.SIZE_TITLE, UiPalette.BAD, true], # GAME OVER
+	"HeadingDangerLabel": [UiPalette.SIZE_HEADING, UiPalette.BAD, true], # the payout after a crash
+	"TitleLabel": [UiPalette.SIZE_TITLE, UiPalette.TEXT, true], # the game title
+	"GoodTitleLabel": [UiPalette.SIZE_TITLE, UiPalette.GOOD, true], # LANDED
+	"DangerTitleLabel": [UiPalette.SIZE_TITLE, UiPalette.BAD, true], # GAME OVER, CRASHED
 }
 
 
@@ -102,6 +105,9 @@ static func _add_panels(theme: Theme) -> void:
 
 	theme.set_type_variation("Card", "PanelContainer")
 	theme.set_stylebox("panel", "Card", box(UiPalette.CARD, UiPalette.EDGE, 32, 24))
+
+	theme.set_type_variation("DangerCard", "PanelContainer")
+	theme.set_stylebox("panel", "DangerCard", box(UiPalette.CARD, UiPalette.BAD, 32, 24)) # the results after a crash
 
 	theme.set_type_variation("Tile", "PanelContainer")
 	theme.set_stylebox("panel", "Tile", box(UiPalette.TILE, UiPalette.EDGE_DIM, 12, 8))

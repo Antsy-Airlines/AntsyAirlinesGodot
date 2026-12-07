@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
-const HudScript := preload("res://scripts/ui/integrity_hud.gd") # the bar colours
+const HudScript := preload("res://scripts/ui/integrity_hud.gd") # the flash colour
 
 
 # Declaring tracking variables
@@ -94,12 +94,13 @@ func test_bar_shows_from_the_takeoff_on() -> void:
 
 
 func test_bar_goes_green_to_yellow_to_red() -> void:
-	assert_bool(HudScript.bar_color(100.0).is_equal_approx(HudScript.GOOD_COLOR)).is_true()
-	assert_bool(HudScript.bar_color(50.0).is_equal_approx(HudScript.OK_COLOR)).is_true()
-	assert_bool(HudScript.bar_color(0.0).is_equal_approx(HudScript.BAD_COLOR)).is_true()
-	_integrity.damage(80.0)
-	assert_float(_hud.get_node("%IntegrityBar").value).is_equal(20.0)
-	assert_bool(_hud._fill.bg_color.is_equal_approx(HudScript.bar_color(20.0))).is_true()
+	var bar: PixelMeter = _hud.get_node("%IntegrityBar")
+	assert_that(bar.current_color()).is_equal(UiPalette.GOOD)
+	_integrity.damage(50.0)
+	assert_that(bar.current_color()).is_equal(UiPalette.WARN)
+	_integrity.damage(30.0)
+	assert_float(bar.value).is_equal(20.0)
+	assert_that(bar.current_color()).is_equal(UiPalette.BAD)
 
 
 func test_bar_flashes_red_on_damage() -> void:

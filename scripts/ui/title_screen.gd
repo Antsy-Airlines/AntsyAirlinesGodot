@@ -7,8 +7,8 @@ const LOBBY_SCENE := "res://scenes/levels/lobby.tscn" # scene we go to once we h
 const DESK_SCENE := "res://scenes/network/front_desk.tscn" # scene the --server build runs
 const SAVE_PATH := "user://player.cfg" # file that remembers the username for next time
 const MAX_NAME_LEN := 16 # longest username allowed
-const ERROR_COLOR := Color(1, 0.45, 0.4) # red text for problems
-const STATUS_COLOR := Color(0.62, 0.68, 0.8) # dim text for "Creating lobby..."
+const ERROR_LOOK := &"DangerLabel" # red text for problems
+const STATUS_LOOK := &"MutedLabel" # dim text for "Creating lobby..."
 
 # Getting References for everyone in the scene
 @onready var _name_input: LineEdit = %NameInput # box where the username is typed
@@ -141,7 +141,7 @@ func _show_message(text: String, is_error: bool = true) -> void:
 	# text: what to show ("" hides it)
 	# is_error: red for problems, dim for progress
 	_message.text = text
-	_message.add_theme_color_override("font_color", ERROR_COLOR if is_error else STATUS_COLOR)
+	_message.theme_type_variation = ERROR_LOOK if is_error else STATUS_LOOK
 
 
 static func check_name(raw_name:String) -> String:

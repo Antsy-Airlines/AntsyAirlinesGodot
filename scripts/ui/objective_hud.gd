@@ -5,11 +5,9 @@ extends CanvasLayer
 ## Hidden once the plane leaves (the alert list takes over) and during cinematics.
 
 # Declaring Default/Const variables
-const PANEL_STYLE := preload("res://scenes/ui/hud_panel_style.tres") # like the other HUD panels
-const TITLE_COLOR := Color(0.98, 0.66, 0.22) # the HUD amber
-const STEP_COLOR := Color(1.0, 0.95, 0.85) # the step to do now
-const NOTE_COLOR := Color(0.72, 0.76, 0.84) # extra notes
-const MARKER_COLOR := Color(1.0, 0.82, 0.3) # the marker in the world
+const TITLE_COLOR := UiPalette.ACCENT # the HUD amber
+const STEP_COLOR := UiPalette.TEXT # the step to do now
+const NOTE_COLOR := UiPalette.MUTED # extra notes
 const MARKER_HEIGHT := 1.6 # metres above the target the marker floats
 
 @export var takeoff: Takeoff # tasks only show while parked
@@ -21,7 +19,7 @@ var step: String = "" # the step shown right now (for tests)
 var target: Vector3 = Vector3.ZERO # where the marker points right now
 var _panel: PanelContainer # the task list
 var _text: RichTextLabel # its text
-var _marker: Label3D # the marker in the world
+var _marker: WorldLabel # the marker in the world
 
 
 # Called when the node enters the scene tree for the first time.
@@ -143,7 +141,7 @@ func _cutscene_playing() -> bool:
 func _build() -> void:
 	## This function builds the task list in the top right and the marker in the world
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", PANEL_STYLE)
+	# PanelContainer's own look is the HUD panel
 	_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_panel.offset_left = -380.0
@@ -160,18 +158,15 @@ func _build() -> void:
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.custom_minimum_size = Vector2(340, 0)
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_text.add_theme_font_size_override("normal_font_size", 15)
-	_text.add_theme_font_size_override("bold_font_size", 17)
 	_panel.add_child(_text)
 
 	# the marker lives in the airport, so it is in the 3D world
-	_marker = Label3D.new()
+	_marker = WorldLabel.new()
+	_marker.kind = WorldLabel.Kind.SIGN # amber, like the HUD
 	_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_marker.no_depth_test = true # seen through walls
 	_marker.fixed_size = true # the same size near or far
 	_marker.pixel_size = 0.0011
-	_marker.font_size = 44
-	_marker.outline_size = 12
-	_marker.modulate = MARKER_COLOR
+	_marker.font_size = 48
 	_marker.visible = false
 	get_parent().add_child.call_deferred(_marker)

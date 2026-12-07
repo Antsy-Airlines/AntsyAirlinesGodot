@@ -16,6 +16,7 @@ var _previous_mouse_mode: Input.MouseMode
 
 
 func _ready() -> void:
+	UiStyles.fade(fade_rect) # dithered steps in the pixel look
 	fade_rect.modulate.a = 0.0
 	caption.visible = false
 

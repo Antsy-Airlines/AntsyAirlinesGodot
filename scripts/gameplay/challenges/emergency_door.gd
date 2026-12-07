@@ -10,7 +10,6 @@ extends Challenge
 
 # Declaring Default/Const variables
 const PUSH_SLACK := 0.75 # extra metres a pusher can drift before they stop pushing
-const WARNING_COLOR := Color(1.0, 0.3, 0.25) # the countdown over the door
 
 @export var door: PlaneDoor # the plane door that bursts open
 @export var integrity: Integrity # the integrity it drains
@@ -25,7 +24,7 @@ var active: bool = false # true while the door is burst open, on every computer
 var time_left: float = 0.0 # seconds until the next big hit, on every computer
 var pushers: Array[int] = [] # peer ids pushing the door, on every computer
 var open_for: float = 0.0
-var _warning: Label3D # the countdown over the door
+var _warning: WorldLabel # the countdown over the door
 
 
 # Called when the node enters the scene tree for the first time.
@@ -189,11 +188,10 @@ func _set_pushers(ids: Array) -> void:
 
 func _make_warning() -> void:
 	## This function builds the countdown that floats inside by the door, hidden until it bursts
-	_warning = Label3D.new()
+	_warning = WorldLabel.new()
+	_warning.kind = WorldLabel.Kind.DANGER # red
 	_warning.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_warning.no_depth_test = true # seen through the seats
-	_warning.modulate = WARNING_COLOR
-	_warning.outline_size = 12
 	_warning.font_size = 48
 	_warning.fixed_size = true # the same size on screen near or far, so it reads from across the cabin
 	_warning.pixel_size = 0.0008

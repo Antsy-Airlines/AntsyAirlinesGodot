@@ -16,7 +16,7 @@ const ITEM := "toolkit" # what the holder's hands hold (see Carry)
 # Declaring tracking variables
 var holder_id: int = 0 # who holds it (0 = on its spot), on every computer
 var _case: Node3D # the case mesh, placed every frame (top level, so it can follow a player)
-var _sign: Label3D # "TOOLKIT" over its spot, hidden while someone holds it
+var _sign: WorldLabel # "TOOLKIT" over its spot, hidden while someone holds it
 
 
 # Called when the node enters the scene tree for the first time.
@@ -28,12 +28,11 @@ func _ready() -> void:
 	add_child(_case)
 
 	# a sign over its spot, so players can find it when the electrical box fails
-	_sign = Label3D.new()
+	_sign = WorldLabel.new()
+	_sign.kind = WorldLabel.Kind.SIGN # amber, like the other signs
 	_sign.text = "TOOLKIT"
 	_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_sign.modulate = CASE_COLOR.lightened(0.3)
-	_sign.outline_size = 8
-	_sign.font_size = 28
+	_sign.font_size = 32
 	_sign.pixel_size = 0.004
 	_sign.position = Vector3(0, 0.55, 0)
 	add_child(_sign)

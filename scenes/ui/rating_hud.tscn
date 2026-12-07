@@ -1,14 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/ui/rating_hud.gd" id="1_rating_hud"]
-[ext_resource type="StyleBox" path="res://scenes/ui/hud_panel_style.tres" id="2_panel_style"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_back"]
-bg_color = Color(0.1, 0.12, 0.18, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+[ext_resource type="Script" uid="uid://dr8h7g3jm78vc" path="res://scripts/ui/rating_hud.gd" id="1_rating_hud"]
+[ext_resource type="Script" path="res://scripts/ui/pixel_meter.gd" id="2_meter"]
 
 [node name="RatingHud" type="CanvasLayer"]
 script = ExtResource("1_rating_hud")
@@ -17,9 +10,8 @@ script = ExtResource("1_rating_hud")
 unique_name_in_owner = true
 offset_left = 16.0
 offset_top = 112.0
-offset_right = 256.0
-offset_bottom = 170.0
-theme_override_styles/panel = ExtResource("2_panel_style")
+offset_right = 336.0
+offset_bottom = 164.0
 
 [node name="Rows" type="VBoxContainer" parent="RatingPanel"]
 layout_mode = 2
@@ -28,17 +20,12 @@ theme_override_constants/separation = 4
 [node name="RatingLabel" type="Label" parent="RatingPanel/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.94, 0.98, 1)
-theme_override_font_sizes/font_size = 16
 text = "Passenger Rating 5.0 / 5"
 horizontal_alignment = 1
 
-[node name="RatingBar" type="ProgressBar" parent="RatingPanel/Rows"]
+[node name="RatingBar" type="Control" parent="RatingPanel/Rows"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
-theme_override_styles/background = SubResource("StyleBoxFlat_bar_back")
+script = ExtResource("2_meter")
 max_value = 5.0
-step = 0.01
 value = 5.0
-show_percentage = false
