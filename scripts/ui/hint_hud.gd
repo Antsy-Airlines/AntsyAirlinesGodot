@@ -84,6 +84,7 @@ func _build() -> void:
 	_sign.offset_bottom = -124.0
 	_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sign.modulate.a = 0.0
+	_sign.add_to_group("hud_panel") # edge arrows keep clear of it
 	add_child(_sign)
 
 	var row = HBoxContainer.new()

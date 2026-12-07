@@ -151,6 +151,7 @@ func _build() -> void:
 	_panel.offset_top = 116.0 # below the lobby code panel (16 to 104)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
+	_panel.add_to_group("hud_panel") # edge arrows keep clear of it
 	add_child(_panel)
 
 	_text = RichTextLabel.new()

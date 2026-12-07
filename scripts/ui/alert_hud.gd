@@ -3,12 +3,14 @@ extends CanvasLayer
 ## corner while the plane is flying. Crash threats (door, electrical box, turbulence) are red and come first,
 ## passenger problems (requests, passengers out of their seats) are amber.
 ## Every challenge keeps its state on every computer, so each player builds the list on their own.
-## It also shows the plane diagram in the top left (plane_diagram.gd), which pulses where each problem is.
+## It also shows the plane diagram in the top left (plane_diagram.gd), which pulses where each problem is, and
+## arrows at the screen edge to problems you can't see (edge_arrows.gd).
 
 # Declaring Default/Const variables
 const PANEL_STYLE := preload("res://scenes/ui/hud_panel_style.tres") # like the other HUD panels
 const HudStyle := preload("res://scripts/ui/hud_style.gd") # the HUD look
 const PlaneDiagram := preload("res://scripts/ui/plane_diagram.gd") # the drawing of the plane
+const EdgeArrows := preload("res://scripts/ui/edge_arrows.gd") # arrows to problems off screen
 const DANGER_COLOR := Color(1.0, 0.42, 0.36) # crash threats
 const PASSENGER_COLOR := Color(0.98, 0.66, 0.22) # passenger problems, like the HUD amber
 const DETAIL_COLOR := Color(0.78, 0.81, 0.88) # where to go and what to do
@@ -29,6 +31,7 @@ var _panel: PanelContainer # the whole list
 var _rows: VBoxContainer # one label per alert
 var diagram: Control # the plane diagram (plane_diagram.gd)
 var _map_panel: PanelContainer # the panel around it
+var edge_arrows: Control # arrows to problems off screen (edge_arrows.gd)
 
 
 # Called when the node enters the scene tree for the first time.
@@ -46,6 +49,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var flying = _flying()
 	_map_panel.visible = flying and not _cutscene_playing()
+	edge_arrows.visible = _map_panel.visible
 	var lines = alerts() if flying else []
 	_panel.visible = not lines.is_empty()
 	if lines.is_empty():
@@ -189,6 +193,7 @@ func _build() -> void:
 	_panel.offset_top = 116.0 # below the lobby code panel (16 to 104)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
+	_panel.add_to_group("hud_panel") # edge arrows keep clear of it
 	add_child(_panel)
 
 	_rows = VBoxContainer.new()
@@ -203,6 +208,7 @@ func _build() -> void:
 	_map_panel.offset_top = 10.0
 	_map_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_map_panel.visible = false
+	_map_panel.add_to_group("hud_panel")
 	add_child(_map_panel)
 	var box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
@@ -217,6 +223,12 @@ func _build() -> void:
 	diagram.plane = door.get_parent() if door != null and door.get_parent() is Node3D else null
 	diagram.seat_rows = _seat_rows(diagram.plane)
 	box.add_child(diagram)
+
+	# arrows to problems off screen (they keep clear of the panels)
+	edge_arrows = EdgeArrows.new()
+	edge_arrows.hud = self
+	edge_arrows.visible = false
+	add_child(edge_arrows)
 
 
 func _make_row() -> RichTextLabel:

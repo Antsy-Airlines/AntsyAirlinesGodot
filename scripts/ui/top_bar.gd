@@ -198,6 +198,7 @@ func _build() -> void:
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	bar.offset_top = TOP
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_to_group("hud_panel") # edge arrows keep clear of it
 	add_child(bar)
 
 	var row = HBoxContainer.new()

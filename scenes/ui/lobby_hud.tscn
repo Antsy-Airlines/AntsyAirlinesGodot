@@ -79,7 +79,7 @@ content_margin_bottom = 6.0
 [node name="LobbyHud" type="CanvasLayer"]
 script = ExtResource("1_hud")
 
-[node name="CodePanel" type="PanelContainer" parent="."]
+[node name="CodePanel" type="PanelContainer" parent="." groups=["hud_panel"]]
 unique_name_in_owner = true
 anchors_preset = 1
 anchor_left = 1.0

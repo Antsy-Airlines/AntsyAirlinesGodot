@@ -156,6 +156,31 @@ func test_the_diagram_shows_while_flying_with_the_nose_up() -> void:
 	assert_bool(Rect2(Vector2.ZERO, map.SIZE).has_point(back)).is_true()
 
 
+# ---------------- edge arrows ----------------
+
+func test_arrows_point_to_problems_out_of_sight_only() -> void:
+	_fly()
+	_world.add_player(1, _plane.get_node("InsideZone").global_position + Vector3(0, 0.3, 0), 90.0) # facing the nose
+	_plane.get_node("ElectricalBox").start() # behind us, at the back of the cabin
+	_plane.get_node("RouteChange").start() # ahead of us, in the cockpit
+	await await_millis(200)
+	var arrows = _alerts.edge_arrows.arrows
+	var kinds = arrows.map(func(a): return a.problem.kind)
+	assert_array(kinds).contains(["box"])
+	assert_array(kinds).not_contains(["route"])
+
+	# behind us: the arrow sits low on the screen and points down
+	var box = arrows.filter(func(a): return a.problem.kind == "box")[0]
+	assert_float(box.dir.y).is_greater(0.2)
+	assert_float(box.metres).is_greater(5.0)
+
+	# and never on a HUD panel
+	for arrow in arrows:
+		for panel in _alerts.get_tree().get_nodes_in_group("hud_panel"):
+			if panel.is_visible_in_tree():
+				assert_bool(panel.get_global_rect().has_point(arrow.at)).is_false()
+
+
 # ---------------- loading tasks ----------------
 
 func test_loading_tasks_walk_a_player_through_one_crate() -> void:
