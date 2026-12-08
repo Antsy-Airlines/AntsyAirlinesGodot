@@ -275,6 +275,8 @@ func _input(event: InputEvent) -> void:
 
 func take_photo() -> String:
 	## This function saves what the camera sees (with the filter, without the help) and flashes; returns the path
+	if DisplayServer.get_name() == "headless":
+		return "" # No rendered frame is available for capture.
 	var help_was := _help.visible
 	_help.visible = false
 	await RenderingServer.frame_post_draw

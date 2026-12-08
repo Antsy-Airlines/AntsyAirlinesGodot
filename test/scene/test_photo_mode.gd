@@ -88,6 +88,9 @@ func test_filters_and_depth_of_field() -> void:
 func test_saves_a_picture() -> void:
 	_photo.enter()
 	var path: String = await _photo.take_photo()
+	if DisplayServer.get_name() == "headless":
+		assert_str(path).is_empty()
+		return
 	assert_str(path).starts_with("user://screenshots/antsy_")
 	assert_bool(FileAccess.file_exists(path)).is_true()
 	assert_bool(_photo._help.text.contains("Saved")).is_true()
