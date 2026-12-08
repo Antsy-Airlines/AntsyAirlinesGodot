@@ -127,6 +127,7 @@ func _make_material() -> StandardMaterial3D:
 	mat.albedo_texture = load(PALETTE)
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST # palette squares stay crisp
 	mat.roughness = 0.9
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED # the pack's walls and windows are one-sided; seen from inside they vanished
 	ResourceSaver.save(mat, MATERIAL_PATH)
 	return load(MATERIAL_PATH)
 

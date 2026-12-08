@@ -5,5 +5,6 @@
 [resource]
 resource_name = "Airport"
 albedo_texture = ExtResource("1_gkmsh")
+cull_mode = 2
 roughness = 0.9
 texture_filter = 0
