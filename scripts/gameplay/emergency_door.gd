@@ -1,6 +1,7 @@
 extends Interactable
 ## Emergency door: now and then in flight (when the challenge director says) a wing door bursts open. Two players must push it shut together:
 ## each presses E at the door to start pushing (E again lets go), and once two are pushing it closes.
+## A crew of one or two only needs one pusher, so the door doesn't take the whole crew (see pushers_needed).
 ## While it is open the wind drains Integrity a little; every time the countdown runs out the plane takes
 ## a big hit and the countdown starts over, until it is shut.
 ## The server keeps the countdown and decides who is pushing; every computer shows the result.
@@ -70,11 +71,18 @@ func get_prompt(player: Node3D) -> String:
 	if not active or player.get("seat") != null:
 		return ""
 
+	if pushers_needed() == 1:
+		return "Press E to push the door shut"
 	if pushers.has(player.name.to_int()):
 		return "Pushing, need one more (E to let go)"
 	if pushers.is_empty():
 		return "Press E to push the door shut (needs 2 players)"
 	return "Press E to help push the door shut"
+
+
+func pushers_needed() -> int:
+	## This function says how many players must push to shut the door: 2, or 1 for a crew of one or two
+	return 1 if Crew.size(self) <= 2 else 2
 
 
 func interact(id: int) -> void:
@@ -90,7 +98,7 @@ func interact(id: int) -> void:
 	else:
 		now.append(id)
 
-	if now.size() >= 2:
+	if now.size() >= pushers_needed():
 		fixed.emit(now, open_for)
 		shut()
 	else:

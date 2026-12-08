@@ -3,6 +3,7 @@ extends Node
 ## more often and more of them can be going at once as the flight goes on, so the end of a flight is the hardest.
 ## Each challenge (food and water, emergency door, electrical box, turbulence) has can_start(), start() and
 ## active_count(); the director only calls those and picks among the ones that can start, by weight.
+## The crew size scales it (see Crew): a small crew gets longer gaps and never more challenges at once than players.
 ## The server alone runs it; the challenges themselves tell every computer what happened.
 
 # Declaring Default/Const variables
@@ -68,13 +69,16 @@ func difficulty(flying: float) -> float:
 func gap_at(flying: float) -> float:
 	## This function gives the wait between challenges after flying a while (shorter as the flight goes on)
 	# flying: seconds the plane has been flying
-	return lerpf(gap_start, gap_end, difficulty(flying))
+	return lerpf(gap_start, gap_end, difficulty(flying)) * Crew.gap_scale(Crew.size(self))
 
 
 func busy_at(flying: float) -> int:
 	## This function gives how many challenges may go at once after flying a while (more as the flight goes on)
 	# flying: seconds the plane has been flying
-	return roundi(lerpf(busy_start, busy_end, difficulty(flying)))
+	var busy = roundi(lerpf(busy_start, busy_end, difficulty(flying)))
+	# a small crew never gets more at once than it has players (a full crew has no such cap)
+	var crew = Crew.size(self)
+	return mini(busy, crew) if crew < Crew.FULL else busy
 
 
 func active_count() -> int:

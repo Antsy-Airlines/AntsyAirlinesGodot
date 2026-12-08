@@ -4,7 +4,8 @@ extends Node3D
 ## Two things to do before the wheels touch:
 ##   lower the landing gear with the gear lever on the cockpit console (E), and
 ##   line the plane up with the runway from the pilot seats: a seated pilot steers with A/D (move_left/move_right)
-##   against a gusty crosswind. One pilot can do it; two pilots steer twice as hard, which beats the strong gusts.
+##   against a gusty crosswind. One pilot can do it; two pilots steer twice as hard, which beats the strong gusts
+##   (a crew of one gets gentler gusts).
 ## At touchdown:
 ##   lined up (within tolerance) with the gear down: a clean landing, the game loop's finish_flight(true)
 ##   lined up with the gear up: a belly landing, the plane takes belly_cost then lands if it survives
@@ -157,7 +158,7 @@ func _fly(delta: float) -> void:
 	_gust_in -= delta
 	if _gust_in <= 0.0:
 		_gust_in = gust_every
-		_wind_goal = randf_range(-wind_max, wind_max)
+		_wind_goal = randf_range(-wind_max, wind_max) * wind_scale()
 	wind = move_toward(wind, _wind_goal, wind_max * delta)
 
 	offset = clampf(offset + (wind + steer() * steer_rate) * delta, -80.0, 80.0)
@@ -170,6 +171,11 @@ func _fly(delta: float) -> void:
 	if _sync_in <= 0.0:
 		_sync_in = SYNC_EVERY
 		_sync.rpc(offset, time_left, wind)
+
+
+func wind_scale() -> float:
+	## This function softens the gusts for a crew of one, who can only ever have one pilot
+	return 0.7 if Crew.size(self) <= 1 else 1.0
 
 
 func steer() -> float:
