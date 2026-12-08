@@ -35,6 +35,8 @@ func _fly_approach(seconds: float, start: float, end: float) -> void:
 	_landing.wind_max = 0.0
 	_landing.steer_rate = 0.0
 	_landing.begin_approach()
+	# The test supplies each offset. Pause flight simulation so weather cannot move it.
+	_landing.set_process(false)
 	_landing.offset = start
 	var ms := int(seconds * 1000.0)
 	var steps := 8
