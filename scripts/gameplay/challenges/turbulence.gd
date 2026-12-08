@@ -248,6 +248,7 @@ func _make_control() -> void:
 	label.pixel_size = 0.003
 	label.position = Vector3(0, BASE_SIZE.y + LEVER_SIZE.y + 0.06, 0)
 	label.rotation_degrees.y = 180.0
+	label.sharp = true # drawn crisp over the pixelated view
 	add_child(label)
 
 	_warning = WorldLabel.new()

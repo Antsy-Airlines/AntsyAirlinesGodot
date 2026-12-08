@@ -43,6 +43,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.3)
 [node name="Sign" type="Label3D" parent="."]
 script = ExtResource("wl_world_label")
 kind = 1
+sharp = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.56)
 pixel_size = 0.004
 font_size = 64

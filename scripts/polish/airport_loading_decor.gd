@@ -142,5 +142,6 @@ func _label(item_name: String, words: String, place: Vector3, size: int, kind: W
 	label.font_size = size
 	label.pixel_size = LABEL_PIXEL
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.sharp = true # drawn crisp over the pixelated view
 	label.position = place
 	add_child(label)
