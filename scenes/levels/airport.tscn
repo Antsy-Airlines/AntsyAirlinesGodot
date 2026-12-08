@@ -1,12 +1,15 @@
 [gd_scene format=3 uid="uid://cuwqykdlydb7m"]
 
 [ext_resource type="Script" uid="uid://dotsctmaskpj5" path="res://scripts/levels/airport.gd" id="1_airport"]
+[ext_resource type="Script" path="res://scripts/airport/terminal_building.gd" id="70_terminal"]
+[ext_resource type="Script" path="res://scripts/airport/jet_bridge.gd" id="71_jet_bridge"]
+[ext_resource type="Script" path="res://scripts/airport/runway.gd" id="72_runway"]
+[ext_resource type="Script" path="res://scripts/airport/ant_scale_props.gd" id="73_props"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/ad_stand.scn" id="3_ad_stand"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/airplane_1.scn" id="4_airplane_1"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/airplane_2.scn" id="5_airplane_2"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/airplane_3.scn" id="6_airplane_3"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/airplane_4.scn" id="7_airplane_4"]
-[ext_resource type="PackedScene" path="res://assets/airport/pieces/airplane_stairs.scn" id="8_airplane_stairs"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/backpack.scn" id="9_backpack"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/baggage_container.scn" id="10_baggage_container"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/baggage_truck_1.scn" id="11_baggage_truck_1"]
@@ -17,21 +20,15 @@
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/chairs.scn" id="16_chairs"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/check_in_desk.scn" id="17_check_in_desk"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/check_in_kiosk.scn" id="18_check_in_kiosk"]
-[ext_resource type="PackedScene" path="res://assets/airport/pieces/control_tower.scn" id="19_control_tower"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/departure_sign.scn" id="20_departure_sign"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/fire_truck.scn" id="21_fire_truck"]
-[ext_resource type="PackedScene" path="res://assets/airport/pieces/hangar.scn" id="22_hangar"]
-[ext_resource type="PackedScene" path="res://assets/airport/pieces/jet_bridge.scn" id="23_jet_bridge"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/luggage_trolley.scn" id="24_luggage_trolley"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/passenger_bus.scn" id="25_passenger_bus"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/plant.scn" id="26_plant"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/queue_post_belt.scn" id="27_queue_post_belt"]
-[ext_resource type="PackedScene" path="res://assets/airport/pieces/runway_straight.scn" id="28_runway_straight"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/security_camera.scn" id="29_security_camera"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/security_check.scn" id="30_security_check"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/suitcase.scn" id="31_suitcase"]
-[ext_resource type="PackedScene" path="res://assets/airport/pieces/terminal_1.scn" id="32_terminal_1"]
-[ext_resource type="PackedScene" path="res://assets/airport/pieces/terminal_2.scn" id="33_terminal_2"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/ticket_machine.scn" id="34_ticket_machine"]
 [ext_resource type="PackedScene" path="res://assets/airport/pieces/trash_can.scn" id="35_trash_can"]
 [ext_resource type="PackedScene" path="res://scenes/props/sliding_door.tscn" id="36_sliding_door"]
@@ -155,27 +152,22 @@ shape = SubResource("BoxShape3D_ground")
 
 [node name="Buildings" type="Node3D" parent="." unique_id=877965396]
 
-[node name="Terminal1" parent="Buildings" unique_id=1026705081 instance=ExtResource("32_terminal_1")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -94.58, 0, -28.86)
+[node name="Terminal" type="Node3D" parent="Buildings" unique_id=1166478001]
+script = ExtResource("70_terminal")
+with_pier_opening = true
 
-[node name="Terminal2" parent="Buildings" unique_id=1996004328 instance=ExtResource("33_terminal_2")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -94.59, 0.01, 52.83)
-
-[node name="Hangar" parent="Buildings" unique_id=490979141 instance=ExtResource("22_hangar")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -94.6, 0, 127.63)
-
-[node name="ControlTower" parent="Buildings" unique_id=442638228 instance=ExtResource("19_control_tower")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -94.57, 0.14, -91.39)
+[node name="AntScaleProps" type="Node3D" parent="Buildings" unique_id=1166478004]
+script = ExtResource("73_props")
 
 [node name="Runways" type="Node3D" parent="." unique_id=804934845]
 
-[node name="RunwayNorth" parent="Runways" unique_id=1045054960 instance=ExtResource("28_runway_straight")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 130, 0.03, -134.6)
-
-[node name="RunwaySouth" parent="Runways" unique_id=1883694189 instance=ExtResource("28_runway_straight")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 130, 0.03, 134.6)
+[node name="Airfield" type="Node3D" parent="Runways" unique_id=1166478003]
+script = ExtResource("72_runway")
 
 [node name="Planes" type="Node3D" parent="." unique_id=1123557774]
+
+[node name="JetBridge" type="Node3D" parent="Planes" unique_id=1166478002]
+script = ExtResource("71_jet_bridge")
 
 [node name="Airplane1" parent="Planes" unique_id=1693033765 instance=ExtResource("4_airplane_1")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -21.2, 0, 136.78)
@@ -188,12 +180,6 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -36.64541, 0, -147.62456)
 
 [node name="Airplane4" parent="Planes" unique_id=468633172 instance=ExtResource("7_airplane_4")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -41.8, 0, -89.81842)
-
-[node name="JetBridge" parent="Planes" unique_id=661024827 instance=ExtResource("23_jet_bridge")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49.6, 0, 30.1)
-
-[node name="AirplaneStairs" parent="Planes" unique_id=224383633 instance=ExtResource("8_airplane_stairs")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 0, -86)
 
 [node name="Vehicles" type="Node3D" parent="." unique_id=906175098]
 
@@ -365,7 +351,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.5, 0.42, -37)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -110, 0.42, -26)
 
 [node name="SecurityCamera" parent="Terminal1Inside" unique_id=179394562 instance=ExtResource("29_security_camera")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -71.5, 4.42, -29)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -75.8, 5.6, -24.5)
 
 [node name="Terminal1Entrance" type="Node3D" parent="." unique_id=75522094]
 

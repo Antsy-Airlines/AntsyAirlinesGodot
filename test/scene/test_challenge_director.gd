@@ -74,6 +74,13 @@ func test_runs_every_challenge_in_the_airport() -> void:
 
 
 func test_starts_a_real_challenge_in_flight() -> void:
+	# A random pick can start a hazard that also spills luggage. Use a real
+	# challenge with a single active instance to check the director's timing.
+	var emergency_door := _world.airport.get_node("Plane/EmergencyDoor") as Node
+	var challenges: Array[Node] = [emergency_door]
+	var weights: Array[float] = [1.0]
+	_director.challenges = challenges
+	_director.weights = weights
 	_world.airport.get_node("Plane/Passengers").seat_everyone()
 	_director._next_in = 0.0
 	_takeoff.phase = _takeoff.Phase.FLYING
