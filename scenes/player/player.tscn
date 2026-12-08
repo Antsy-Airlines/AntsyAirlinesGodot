@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/interaction_prompt.tscn" id="11_prompt"]
 [ext_resource type="Script" uid="uid://y6en05vv1igs" path="res://scripts/player/head_look.gd" id="12_headlook"]
 [ext_resource type="PackedScene" path="res://scenes/ui/seat_hint.tscn" id="13_seathint"]
+[ext_resource type="PackedScene" path="res://scenes/ui/controls_hud.tscn" id="40_controlshud"]
 [ext_resource type="Script" path="res://scripts/player/carry.gd" id="14_carry"]
 [ext_resource type="Script" path="res://scripts/ui/world_label.gd" id="15_world_label"]
 [ext_resource type="Script" path="res://scripts/player/life.gd" id="16_life"]
@@ -1467,6 +1468,8 @@ billboard = 1
 font_size = 48
 
 [node name="SeatHint" parent="." unique_id=1721963800 instance=ExtResource("13_seathint")]
+
+[node name="ControlsHud" parent="." unique_id=1721963830 instance=ExtResource("40_controlshud")]
 
 [node name="Spectator" type="Camera3D" parent="." unique_id=1721963810]
 script = ExtResource("17_spectator")

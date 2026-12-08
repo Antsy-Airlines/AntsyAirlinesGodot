@@ -36,6 +36,7 @@ func _ready() -> void:
 	_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_rect)
 	_build_text_overlay()
+	UiHider.keep(self) # the 3D picture itself, not UI: it stays while the UI is hidden (H)
 	get_window().size_changed.connect(_update_block)
 	RenderingServer.frame_pre_draw.connect(_follow_camera) # after every node moved its camera this frame
 	DebugPanel.add_action(self, "Next 3D pixel size", cycle_lines, is_on)

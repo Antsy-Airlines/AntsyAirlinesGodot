@@ -478,6 +478,7 @@ func _make_transition_screen() -> void:
 	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_message.theme_type_variation = MESSAGE_LOOK
 	_message.text = ""
+	UiHider.keep(_transition_layer) # part of the picture: it stays while the UI is hidden (H)
 
 
 func _show_transition(title: String, detail: String) -> void:

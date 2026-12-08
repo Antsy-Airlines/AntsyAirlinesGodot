@@ -43,6 +43,7 @@ var _paused_ui_inputs: Dictionary = {} # HUD node -> was it taking input before 
 func _ready() -> void:
 	UiStyles.fade(fade_rect) # dithered steps in the pixel look
 	fade_rect.modulate.a = 0.0
+	UiHider.keep($FadeLayer) # part of the picture: it stays while the UI is hidden (H)
 	caption.visible = false
 	skip_panel.visible = false
 	set_process(false)
