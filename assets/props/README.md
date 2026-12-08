@@ -38,10 +38,15 @@ How the current files were made:
 
 | File | Source | `--node` | Other options |
 |---|---|---|---|
+| `crate.glb` | `psx_style_low_poly_crate_1.glb` | (whole file) | `--fit 0.8 0.8 0.8` |
+| `heavy_crate.glb` | `low_poly_metal_crate.glb` | (whole file) | `--fit 1.2 1.2 1.2 --max-texture 1024` |
 | `red/blue/green/orange/purple_chips.glb` | `low_poly_fluffy_chips_pack.glb` | `Plane.001` to `Plane.005` (in that colour order) | `--fit 0.26 0.44 0.18` |
 | `milk.glb`, `orange_juice.glb`, `apple_juice.glb` | `free_package_drinks.glb` | `Milk_blue straw`, `orange juice_white straw`, `apple juice_yellow straw` | `--turn 90 --fit 0.18 0.48 0.18` (art faces -X) |
 | `water.glb` | `low_poly_water_bottle.glb` | (whole file) | `--fit 0.18 0.48 0.18` |
 | `toolkit.glb` | `low_poly_toolbox.glb` | (whole file) | `--fit 1.26 0.48 0.78` |
+
+`crate.glb` uses `crate_material.tres` instead of its embedded material (set in its import settings, Materials >
+Material > Use External), for nearest filtering: its 64 px PSX-style texture stays crisp instead of blurring.
 
 Notes:
 - Bottom centre means the model's lowest point sits at Y = 0, centred on X and Z. The game puts that point on the

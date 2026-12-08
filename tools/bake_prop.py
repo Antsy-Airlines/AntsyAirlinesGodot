@@ -263,6 +263,9 @@ def bake(args):
             out["material"] = materials[material]
         prims.append(out)
     name = args.node or "Model"
+    for key in ["extensionsUsed", "extensionsRequired"]:  # material extensions (e.g. KHR_materials_specular)
+        if key in gltf:
+            writer.gltf[key] = gltf[key]
     writer.gltf["meshes"] = [{"name": name, "primitives": prims}]
     writer.gltf["nodes"] = [{"name": name, "mesh": 0}]
     writer.gltf["scenes"] = [{"nodes": [0]}]

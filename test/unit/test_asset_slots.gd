@@ -163,14 +163,17 @@ func test_prop_shows_its_model_when_there_is_one() -> void:
 	assert_bool(visual.model.visible).is_true()
 
 
-func test_crates_keep_their_placeholder_today() -> void:
-	var crate = LightCrate.instantiate()
-	_root.add_child(crate)
-	var visual: PropVisual = crate.get_node("Visual")
-	assert_str(visual.prop_name).is_equal("crate")
-	assert_bool(visual.has_model()).is_false()
-	assert_bool(visual.get_node("Box").visible).is_true()
-	assert_object(crate.get_node_or_null("Shape")).is_not_null() # the collider stays outside the visual
+func test_crates_show_their_models_at_the_collider_size() -> void:
+	for pair in [[LightCrate, "crate", 0.8], [preload("res://scenes/props/heavy_crate.tscn"), "heavy_crate", 1.2]]:
+		var crate = pair[0].instantiate()
+		_root.add_child(crate)
+		var visual: PropVisual = crate.get_node("Visual")
+		assert_str(visual.prop_name).is_equal(pair[1])
+		assert_bool(visual.has_model()).is_true()
+		assert_bool(visual.get_node("Box").visible).is_false() # the placeholder hides
+		var shown: AABB = visual.shown_bounds()
+		assert_float(shown.size.y).is_equal_approx(pair[2], 0.01) # as tall as the collider box
+		assert_object(crate.get_node_or_null("Shape")).is_not_null() # the collider stays outside the visual
 
 
 func test_food_water_and_toolkit_are_prop_visuals() -> void:
