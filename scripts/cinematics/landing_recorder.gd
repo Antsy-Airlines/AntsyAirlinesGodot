@@ -62,6 +62,8 @@ func offset_at(progress: float) -> float:
 	if samples.is_empty():
 		return 0.0
 	var t = clampf(progress, 0.0, 1.0) * float(samples[-1]["t"])
+	if t <= float(samples[0]["t"]):
+		return float(samples[0]["offset"])
 	for i in range(1, samples.size()):
 		var b: Dictionary = samples[i]
 		if float(b["t"]) >= t:

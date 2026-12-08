@@ -53,6 +53,7 @@ func test_records_the_approach() -> void:
 	assert_str(_recorder.result).is_equal("landed")
 	assert_int(_recorder.samples.size()).is_greater(4)
 	assert_float(_recorder.offset_at(0.0)).is_equal_approx(6.0, 0.8)
+	assert_float(_recorder.offset_at(0.0)).is_equal(float(_recorder.samples[0]["offset"]))
 	assert_float(_recorder.touchdown_offset()).is_equal_approx(1.0, 0.01)
 	assert_bool(_recorder.gear_at(1.0)).is_true()
 
