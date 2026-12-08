@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## Lobby overlay for players: the lobby code to share in the corner, and an Esc menu to copy it or leave.
 ## Before the game starts it also shows who the host is, and gives the host a Start button.
+## In the waiting room (between flights) it shows our money (Wallet), what the last flight paid, and where to spend it.
+## In the bottom left corner it lists the upgrades we own, all the time (lobby and flight; hidden in cutscenes).
 
 # Declaring Default/Const variables
 const COPIED_TIME := 1.5 # seconds the copy button says "Copied!"
@@ -17,6 +19,14 @@ const COPIED_TIME := 1.5 # seconds the copy button says "Copied!"
 @onready var _status_panel: PanelContainer = %StatusPanel # top box: host / waiting and player count
 @onready var _status_label: Label = %StatusLabel # "You're the host" or "Waiting for the host"
 @onready var _status_hint: Label = %StatusHint # player count and what to do next
+@onready var _wallet_panel: PanelContainer = %WalletPanel # our money, in the waiting room only
+@onready var _money_label: Label = %MoneyLabel # "$350"
+@onready var _earned_label: Label = %EarnedLabel # "Last flight +$120" (hidden before the first flight)
+@onready var _upgrades_panel: PanelContainer = %UpgradesPanel # bottom left: the upgrades we own (hidden if none)
+@onready var _upgrades_list: VBoxContainer = %UpgradesList # one label per owned upgrade
+
+# Declaring tracking variables
+var _shown_upgrades: Array[String] = [] # the upgrade ids the list shows now, so it is only rebuilt when they change
 
 
 # Called when the node enters the scene tree for the first time.
@@ -44,6 +54,45 @@ func _ready() -> void:
 	# alone there is no lobby to leave, just the game
 	if HighLevelNetworkHandler.is_singleplayer:
 		_leave_button.text = "Quit to title"
+
+
+# Called every frame. 'delta' is the elapsed time since the previous frame.
+func _process(_delta: float) -> void:
+	_show_wallet()
+
+
+func _show_wallet() -> void:
+	## This function shows our money while we are in the waiting room (our player may arrive after the HUD)
+	var scene = get_tree().current_scene
+	var me = scene.get_node_or_null(str(multiplayer.get_unique_id())) if scene != null else null
+	var wallet = Wallet.of(me)
+	_show_upgrades(wallet)
+	_wallet_panel.visible = wallet != null and not HighLevelNetworkHandler.is_started
+	# Guard case for nothing to show
+	if not _wallet_panel.visible:
+		return
+	_money_label.text = "$%d" % wallet.money
+	_earned_label.text = "Last flight +$%d" % wallet.last_earned
+	_earned_label.visible = wallet.last_earned > 0
+
+
+func _show_upgrades(wallet: Wallet) -> void:
+	## This function lists the upgrades we own in the bottom left corner, by name
+	# wallet: our wallet (null: our player isn't here yet, nothing to list)
+	var owned: Array[String] = wallet.upgrades if wallet != null else ([] as Array[String])
+	_upgrades_panel.visible = not owned.is_empty()
+	# Guard case for the same upgrades as last frame
+	if owned == _shown_upgrades:
+		return
+	_shown_upgrades = owned.duplicate()
+	for label in _upgrades_list.get_children():
+		label.queue_free()
+	for id in owned:
+		var upgrade = UpgradeCatalog.main().find(id)
+		var label = Label.new()
+		label.text = upgrade.display_name if upgrade != null else id
+		label.theme_type_variation = &"AccentLabel"
+		_upgrades_list.add_child(label)
 
 
 func _unhandled_input(event: InputEvent) -> void:

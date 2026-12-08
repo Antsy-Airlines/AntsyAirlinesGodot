@@ -1,5 +1,6 @@
 extends CanvasLayer
-## Results screen: LANDED or CRASHED with the crew size, a tile for each player with what they did, the breakdown
+## Results screen: LANDED or CRASHED with the crew size, a tile for each player with what they did, how long they
+## survived and what they earned (the crew payout, or pity money after a crash), the breakdown
 ## (cargo value, passenger rating, fast fix bonus, damage) and the crew payout. The lines fade in one after another,
 ## then the payout counts up. On a crash the values are struck through and the payout is $0.
 ## Back to Lobby readies us up; Ready X/N and the countdown next to it show when everyone goes back.
@@ -93,7 +94,7 @@ func _show(results: Dictionary) -> void:
 
 func _make_tile(member: Dictionary) -> PanelContainer:
 	## This function builds one crew tile: the player's name over what they did
-	# member: {name, cargo, served, fixes} for one player
+	# member: {id, name, cargo, served, fixes, survived, earned} for one player
 	var tile = PanelContainer.new()
 	tile.theme_type_variation = &"Tile"
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -102,7 +103,14 @@ func _make_tile(member: Dictionary) -> PanelContainer:
 	tile.add_child(rows)
 	rows.add_child(_make_label(member.name, &"LargeLabel"))
 	rows.add_child(_make_label("Crates %d · Served %d · Fixes %d" % [member.cargo, member.served, member.fixes], &"AccentLabel"))
+	rows.add_child(_make_label("Survived %s · Earned $%d" % [time_text(member.get("survived", 0)), member.get("earned", 0)], &"MutedLabel"))
 	return tile
+
+
+static func time_text(seconds: int) -> String:
+	## This function writes a duration as minutes and seconds, like "4:05"
+	# seconds: whole seconds
+	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 
 func _make_label(text: String, look: StringName) -> Label:

@@ -229,7 +229,7 @@ func test_the_director_can_break_it_once_at_a_time() -> void:
 
 
 func test_a_late_joiner_gets_the_box() -> void:
-	_box._apply_state(true, 2.5, 4)
+	_box._apply_state(true, 2.5, 4, 1.0)
 	assert_bool(_box.broken).is_true()
 	assert_float(_box.progress).is_equal(2.5)
 	assert_int(_box.repairer_id).is_equal(4)

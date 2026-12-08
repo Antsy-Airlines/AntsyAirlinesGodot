@@ -602,13 +602,14 @@ script = ExtResource("59_loading_timer")
 plane = NodePath("../Plane")
 takeoff = NodePath("../Takeoff")
 
-[node name="FlightResults" type="Node" parent="." unique_id=1166477788 node_paths=PackedStringArray("cargo", "food", "rating", "integrity", "fixables")]
+[node name="FlightResults" type="Node" parent="." unique_id=1166477788 node_paths=PackedStringArray("cargo", "food", "rating", "integrity", "fixables", "takeoff")]
 script = ExtResource("60_flight_results")
 cargo = NodePath("../Cargo")
 food = NodePath("../Plane/FoodService")
 rating = NodePath("../PassengerRating")
 integrity = NodePath("../Integrity")
 fixables = [NodePath("../Plane/EmergencyDoor"), NodePath("../Plane/ElectricalBox")]
+takeoff = NodePath("../Takeoff")
 
 [node name="ResultsScreen" parent="FlightResults" unique_id=1166477789 instance=ExtResource("61_results_screen")]
 

@@ -2,6 +2,9 @@ class_name FlightResults
 extends Node
 ## The game loop decides when the flight ends: end_flight() freezes the numbers the moment it ends, and
 ## show_results() shows them once the landing or crash cinematic is over. finish_flight() does both at once.
+## When the flight ends every player is paid into their own Wallet: the whole crew payout after a landing, or pity
+## money after a crash (PITY_PER_MINUTE for each full minute they stayed alive since the plane left), so a crew that
+## keeps losing can still save up for upgrades.
 
 signal results_shown(results: Dictionary)
 signal ready_changed(ready_count: int)
@@ -11,12 +14,14 @@ const FAST_FIX_TIME := 15.0
 const FAST_FIX_BONUS := 25
 const DAMAGE_COST := 2
 const CRATE_VALUE := 100
+const PITY_PER_MINUTE := 30 # dollars a crashed flight pays each player per full minute they survived on the plane
 
 @export var cargo: CargoManager
 @export var food: FoodService
 @export var rating: PassengerRating
 @export var integrity: Integrity # the integrity: damage taken
 @export var fixables: Array[Challenge] = []
+@export var takeoff: Takeoff # survival time counts once the plane has left (none: it never counts)
 
 var results: Dictionary = {} # what the results screen shows, on every computer (empty until it is shown)
 var final: Dictionary = {} # server: the numbers frozen when the flight ended (empty while still flying)
@@ -26,6 +31,7 @@ var loaders: Dictionary = {}
 var served: Dictionary = {}
 var fixes: Dictionary = {}
 var fast_fixes: int = 0
+var survived: Dictionary = {} # server: peer id -> seconds alive on the plane since it left, until the flight ended
 var _sent_home: bool = false
 
 
@@ -46,6 +52,7 @@ func _process(delta: float) -> void:
 	if not multiplayer.is_server():
 		return
 
+	_count_survival(delta)
 	if not results.is_empty() and should_go_home(ready_ids.size(), _crew_ids().size(), time_left):
 		_send_home()
 
@@ -55,6 +62,20 @@ static func payout_for(cargo_value: int, passenger_rating: float, fast_fix_count
 		return 0
 	var pay = cargo_value * passenger_rating / 5.0 + fast_fix_count * FAST_FIX_BONUS - damage * DAMAGE_COST
 	return maxi(roundi(pay), 0)
+
+
+static func pity_for(seconds: float) -> int:
+	## This function gives the pity money for surviving a crashed flight this long: PITY_PER_MINUTE per full minute
+	# seconds: how long the player stayed alive on the plane
+	return floori(maxf(seconds, 0.0) / 60.0) * PITY_PER_MINUTE
+
+
+static func earned_for(payout: int, seconds: float, landed: bool) -> int:
+	## This function gives what one player earns from a flight: the crew payout after a landing, pity money after a crash
+	# payout: the crew payout (0 after a crash)
+	# seconds: how long the player stayed alive on the plane
+	# landed: true for a landing
+	return payout if landed else pity_for(seconds)
 
 
 static func should_go_home(ready_count: int, crew_count: int, seconds_left: float) -> bool:
@@ -82,15 +103,17 @@ func end_flight(success: bool) -> void:
 
 	var damage = integrity.MAX_INTEGRITY - integrity.integrity
 	var value = cargo_value()
+	var payout = payout_for(value, rating.rating, fast_fixes, damage, success) # the crew payout
 	final = {
 		"landed": success,
 		"cargo_value": value,
 		"rating": rating.rating,
 		"fix_bonus": fast_fixes * FAST_FIX_BONUS,
 		"damage_cost": roundi(damage * DAMAGE_COST),
-		"payout": payout_for(value, rating.rating, fast_fixes, damage, success),
-		"crew": _crew_stats(),
+		"payout": payout,
+		"crew": _crew_stats(payout, success),
 	}
+	_pay_crew(final.crew)
 
 
 func show_results() -> void:
@@ -126,7 +149,31 @@ func _on_fixed(ids: Array, seconds: float) -> void:
 		fast_fixes += 1
 
 
-func _crew_stats() -> Array:
+func _count_survival(delta: float) -> void:
+	## This function adds the frame to every living player's time on the plane, from takeoff until the flight ends
+	## (server only)
+	# delta: seconds since the last frame
+	# Guard case for a flight already over, or a plane still parked
+	if not final.is_empty() or takeoff == null or takeoff.phase == Takeoff.Phase.PARKED:
+		return
+	for id in _crew_ids():
+		if not Life.is_dead(_player(id)):
+			survived[id] = survived.get(id, 0.0) + delta
+
+
+func _pay_crew(crew: Array) -> void:
+	## This function puts what each player earned into their wallet (server only)
+	# crew: the frozen crew stats, with each player's id and earnings
+	for member in crew:
+		var wallet = Wallet.of(_player(member.id))
+		if wallet != null:
+			wallet.earn(member.earned)
+
+
+func _crew_stats(payout: int, landed: bool) -> Array:
+	## This function lists every player's stats and earnings for the results
+	# payout: the crew payout
+	# landed: true for a landing
 	var crates = {}
 	for crate in _loaded_crates():
 		for id in loaders.get(String(crate.name), []):
@@ -134,11 +181,15 @@ func _crew_stats() -> Array:
 
 	var crew = []
 	for id in _crew_ids():
+		var seconds: float = survived.get(id, 0.0) # time alive on the plane
 		crew.append({
+			"id": id,
 			"name": _player(id).username,
 			"cargo": crates.get(id, 0),
 			"served": served.get(id, 0),
 			"fixes": fixes.get(id, 0),
+			"survived": floori(seconds),
+			"earned": earned_for(payout, seconds, landed),
 		})
 	return crew
 

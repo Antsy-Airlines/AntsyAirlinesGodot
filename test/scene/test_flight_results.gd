@@ -64,10 +64,11 @@ func test_counts_who_loaded_served_and_fixed() -> void:
 	_world.airport.get_node("Plane/ElectricalBox").fixed.emit([2], 40.0)
 
 	_results.finish_flight(true)
+	var payout: int = _results.results.payout
 	var crew = _results.results.crew
 	assert_array(crew).is_equal([
-		{"name": "P1", "cargo": 1, "served": 0, "fixes": 0},
-		{"name": "P2", "cargo": 0, "served": 1, "fixes": 1},
+		{"id": 1, "name": "P1", "cargo": 1, "served": 0, "fixes": 0, "survived": 0, "earned": payout},
+		{"id": 2, "name": "P2", "cargo": 0, "served": 1, "fixes": 1, "survived": 0, "earned": payout},
 	])
 
 

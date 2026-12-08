@@ -38,6 +38,70 @@ theme_type_variation = &"MutedLabel"
 text = "Esc to copy or leave"
 horizontal_alignment = 1
 
+[node name="WalletPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 316.0
+offset_bottom = 128.0
+
+[node name="WalletBox" type="VBoxContainer" parent="WalletPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="WalletTitle" type="Label" parent="WalletPanel/WalletBox"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "YOUR MONEY"
+horizontal_alignment = 1
+
+[node name="MoneyLabel" type="Label" parent="WalletPanel/WalletBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingAccentLabel"
+text = "$0"
+horizontal_alignment = 1
+
+[node name="EarnedLabel" type="Label" parent="WalletPanel/WalletBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+horizontal_alignment = 1
+
+[node name="WalletHint" type="Label" parent="WalletPanel/WalletBox"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Spend it at the UPGRADES counter"
+horizontal_alignment = 1
+
+[node name="UpgradesPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -16.0
+offset_right = 16.0
+offset_bottom = -16.0
+grow_vertical = 0
+
+[node name="UpgradesBox" type="VBoxContainer" parent="UpgradesPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="UpgradesTitle" type="Label" parent="UpgradesPanel/UpgradesBox"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "UPGRADES"
+
+[node name="UpgradesList" type="VBoxContainer" parent="UpgradesPanel/UpgradesBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
 [node name="StatusPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
 visible = false

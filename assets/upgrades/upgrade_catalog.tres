@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="UpgradeCatalog" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/upgrades/upgrade_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" path="res://scripts/gameplay/upgrades/upgrade.gd" id="2_upgrade"]
+
+[sub_resource type="Resource" id="electrician"]
+script = ExtResource("2_upgrade")
+id = "electrician"
+display_name = "Electrician training"
+description = "Fix plane short circuits twice as fast."
+price = 250
+color = Color(1, 0.8, 0.15, 1)
+
+[sub_resource type="Resource" id="pilot"]
+script = ExtResource("2_upgrade")
+id = "pilot"
+display_name = "Pro Pilot training"
+description = "Climb out of turbulence twice as fast."
+price = 250
+color = Color(0.25, 0.5, 0.95, 1)
+
+[sub_resource type="Resource" id="benchpress"]
+script = ExtResource("2_upgrade")
+id = "benchpress"
+display_name = "405 Benchpress"
+description = "Two-person jobs need only you: carry heavy crates and shut the emergency door alone."
+price = 400
+color = Color(0.85, 0.25, 0.2, 1)
+
+[resource]
+script = ExtResource("1_catalog")
+upgrades = Array[ExtResource("2_upgrade")]([SubResource("electrician"), SubResource("pilot"), SubResource("benchpress")])

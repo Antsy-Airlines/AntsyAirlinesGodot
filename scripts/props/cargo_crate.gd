@@ -1,11 +1,13 @@
 extends AnimatableBody3D
 ## One cargo crate. On the ground it is solid; while someone carries it, it floats in front of them.
 ## Heavy crates need two players: one grabs a side, and it only lifts once a second player grabs the other.
+## A player with the 405 Benchpress holds both sides (holder and helper are the same id): it floats in front of them.
 ## The cargo manager on the server decides who holds it. This script only shows that on every computer.
 
 # Declaring Default/Const variables
 const CARRY_OFF := Vector3(0, 0.7, 0.9) # where the crate's bottom sits from the holder's feet (up, in front)
 const HEAVY_LIFT := 0.4 # metres a heavy crate is lifted off the floor between its two carriers
+const SOLO_OFF := Vector3(0, 0.4, 1.1) # where a heavy crate's bottom sits from a lone carrier's feet (up, in front)
 const SOLID_LAYER := 1 # physics layer the crate is on while it sits on the ground
 
 @export var heavy: bool = false # true for crates that need two players to lift
@@ -39,6 +41,11 @@ func _physics_process(_delta: float) -> void:
 		global_transform = Transform3D(holder.global_basis, holder.global_transform * CARRY_OFF)
 		return
 
+	# heavy crate carried alone: the same, a little further out and lower
+	if is_solo():
+		global_transform = Transform3D(holder.global_basis, holder.global_transform * SOLO_OFF)
+		return
+
 	# Guard case for a helper that isn't on this computer yet (or just left)
 	var helper = _find(helper_id)
 	if helper == null:
@@ -55,6 +62,11 @@ func is_lifted() -> bool:
 	if heavy:
 		return holder_id != 0 and helper_id != 0
 	return holder_id != 0
+
+
+func is_solo() -> bool:
+	## This function says if one player carries this heavy crate on their own (holder and helper are the same)
+	return heavy and holder_id != 0 and holder_id == helper_id
 
 
 func set_holders(id: int, help_id: int = 0) -> void:

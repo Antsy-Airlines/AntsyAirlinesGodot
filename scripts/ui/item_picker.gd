@@ -6,9 +6,12 @@ extends CanvasLayer
 ## Used by the galley (FoodService opens it on our computer when the server says we pressed E at a counter). Another
 ## feature (a shop) instances scenes/ui/item_picker.tscn in its own level or HUD and does the same.
 ## Esc closes it without choosing anything.
-## While open it stops our player (PlayerLock) and frees the mouse. Pick with the mouse, or move the focus with the
-## arrow keys or WASD and take with E or Enter. The grid scrolls once there are more rows than fit (MAX_ROWS_SHOWN),
-## following the focus.
+## While open it stops our player (PlayerLock) and frees the mouse. It is mouse only: hovering a cell turns its border
+## white and click chooses it (no keyboard focus; E and the movement keys do nothing while it is open). The grid
+## scrolls once there are more rows than fit (MAX_ROWS_SHOWN). Entries with a description show it under the grid
+## while the mouse is on their cell.
+## Choosing closes it, unless it was opened with keep_open (a shop): then the opener answers with flash() (a green
+## border for a choice that went through, a red flash for a refused one) and refresh() (new details, same cells).
 ## It closes itself when a cutscene starts or our player dies. Freed on dedicated servers (no screen).
 
 signal chosen(item_id: String) # our computer: the player picked the entry with this id
@@ -16,26 +19,22 @@ signal closed # our computer: the picker went away (picked or not)
 
 # Declaring Default/Const variables
 const CELL_SCENE := preload("res://scenes/ui/item_cell.tscn") # one grid cell
-const DEFAULT_HINT := "E or click to take   Esc to close" # the line under the grid unless open() says otherwise
+const DEFAULT_HINT := "Click to take   Esc to close" # the line under the grid unless open() says otherwise
 const MAX_COLUMNS := 4 # cells per row at most
 const MAX_ROWS_SHOWN := 2 # rows shown before the grid scrolls
-const MOVES := { # our movement keys -> which way they move the focus in the grid
-	"move_forward": SIDE_TOP,
-	"move_back": SIDE_BOTTOM,
-	"move_left": SIDE_LEFT,
-	"move_right": SIDE_RIGHT,
-}
 
 # Getting References for everyone in the scene
 @onready var _dim: ColorRect = %Dim # darkens the game behind; clicking it closes the picker
 @onready var _title: Label = %Title # "Choose a drink"
 @onready var _scroll: ScrollContainer = %Scroll # scrolls the grid when it is taller than MAX_ROWS_SHOWN
 @onready var _grid: GridContainer = %Grid # the cells
+@onready var _description: Label = %Description # the pointed-at entry's description (hidden if no entry has one)
 @onready var _hint: Label = %Hint # how to use it
 
 # Declaring tracking variables
 var _lock := PlayerLock.new() # keeps our player still while the picker is open
 var _previous_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED # mouse mode to give back on close
+var _keep_open: bool = false # true: choosing leaves the picker open (the opener answers with flash and refresh)
 
 
 # Called when the node enters the scene tree for the first time.
@@ -50,8 +49,9 @@ func _ready() -> void:
 	_dim.gui_input.connect(_on_dim_input)
 
 
-# Called when the node leaves the scene tree (the level unloads).
+# Called when the node leaves the scene tree (the level unloads, or the lobby's waiting room is put away).
 func _exit_tree() -> void:
+	close() # gives the mouse back too
 	_lock.unlock()
 
 
@@ -71,24 +71,9 @@ func _input(event: InputEvent) -> void:
 		close()
 		return
 
-	# Guard case for key repeats (holding a key moves or takes once)
-	if event.is_echo():
-		return
-
-	# E chooses the cell with the focus (Enter does too: the focused button handles ui_accept itself)
-	if event.is_action_pressed("interact"):
+	# E does nothing while it is open (it would use the counter behind it again); the mouse chooses
+	if event.is_action("interact"):
 		get_viewport().set_input_as_handled()
-		var cell = get_viewport().gui_get_focus_owner() as ItemCell
-		if cell != null and not cell.disabled:
-			_choose(cell.item_id)
-		return
-
-	# WASD moves the focus like the arrow keys do
-	for action in MOVES:
-		if event.is_action_pressed(action):
-			get_viewport().set_input_as_handled()
-			_move_focus(MOVES[action])
-			return
 
 
 func is_open() -> bool:
@@ -96,31 +81,35 @@ func is_open() -> bool:
 	return visible
 
 
-func open(title: String, entries: Array[PickerEntry], hint: String = DEFAULT_HINT) -> void:
+func open(title: String, entries: Array[PickerEntry], hint: String = DEFAULT_HINT, keep_open: bool = false) -> void:
 	## This function shows the grid with these choices and stops our player until it closes
 	# title: the heading, like "Choose a drink"
 	# entries: the choices, in order
 	# hint: the line under the grid saying how to use it
+	# keep_open: true to stay open after a choice (a shop answers with flash and refresh)
 	# Guard case for nothing to choose from
 	if entries.is_empty():
 		return
 
 	_clear()
+	_keep_open = keep_open
 	_title.text = title
 	_hint.text = hint
-	var first: ItemCell = null # the cell that gets the focus
+	_description.text = ""
+	_description.visible = entries.any(func(entry): return entry.description != "")
+	var first: ItemCell = null # one of the cells, to measure
 	for entry in entries:
 		var cell: ItemCell = CELL_SCENE.instantiate()
 		_grid.add_child(cell)
 		cell.setup(entry)
 		cell.pressed.connect(_choose.bind(entry.id))
+		cell.mouse_entered.connect(_describe.bind(cell))
 		if first == null:
 			first = cell
 	_size_grid(first, entries.size())
 
 	# Guard case for opening again while open (another counter): only the cells change
 	if is_open():
-		first.grab_focus.call_deferred()
 		return
 
 	visible = true
@@ -130,7 +119,6 @@ func open(title: String, entries: Array[PickerEntry], hint: String = DEFAULT_HIN
 	_previous_mouse_mode = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_scroll.scroll_vertical = 0
-	first.grab_focus.call_deferred() # after layout, so the scroll follows it
 
 
 func close() -> void:
@@ -149,6 +137,36 @@ func close() -> void:
 	closed.emit()
 
 
+func refresh(title: String, entries: Array[PickerEntry], hint: String) -> void:
+	## This function updates the words and states of the cells shown, keeping the cells and their models (a shop
+	## after a purchase); cells whose id isn't in entries stay as they are
+	# title: the new heading
+	# entries: the choices, by id
+	# hint: the new line under the grid
+	# Guard case for a closed picker
+	if not is_open():
+		return
+	_title.text = title
+	_hint.text = hint
+	for cell in cells():
+		for entry in entries:
+			if entry.id == cell.item_id:
+				cell.show_entry(entry)
+
+
+func flash(item_id: String, good: bool) -> void:
+	## This function answers a choice on its cell: a green border if it went through, a red flash if it was refused
+	# item_id: the entry chosen
+	# good: true if it went through
+	for cell in cells():
+		if cell.item_id != item_id:
+			continue
+		if good:
+			cell.mark_good()
+		else:
+			cell.flash_bad()
+
+
 func cells() -> Array[ItemCell]:
 	## This function lists the cells shown right now, in order (for tests)
 	var found: Array[ItemCell] = []
@@ -159,10 +177,17 @@ func cells() -> Array[ItemCell]:
 
 
 func _choose(item_id: String) -> void:
-	## This function closes the picker and says what was picked
+	## This function says what was picked, and closes the picker unless it stays open for answers
 	# item_id: the chosen entry's id
-	close()
+	if not _keep_open:
+		close()
 	chosen.emit(item_id)
+
+
+func _describe(cell: ItemCell) -> void:
+	## This function shows the description of the cell pointed at
+	# cell: the cell the mouse is on
+	_description.text = cell.description
 
 
 func _size_grid(cell: ItemCell, count: int) -> void:
@@ -179,21 +204,6 @@ func _size_grid(cell: ItemCell, count: int) -> void:
 	_scroll.custom_minimum_size = Vector2(
 		_grid.columns * cell_size.x + (_grid.columns - 1) * gap_x + bar,
 		shown * cell_size.y + (shown - 1) * gap_y)
-
-
-func _move_focus(side: Side) -> void:
-	## This function moves the keyboard focus to the next cell on one side, if there is one
-	# side: which way
-	var focus = get_viewport().gui_get_focus_owner()
-	# Guard case for no focus in the grid: starting at the first cell
-	if focus == null or not _grid.is_ancestor_of(focus):
-		var shown = cells()
-		if not shown.is_empty():
-			shown[0].grab_focus()
-		return
-	var next = focus.find_valid_focus_neighbor(side)
-	if next != null and _grid.is_ancestor_of(next):
-		next.grab_focus()
 
 
 func _clear() -> void:

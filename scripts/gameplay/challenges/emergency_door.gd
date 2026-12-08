@@ -2,6 +2,7 @@ class_name EmergencyDoor
 extends Challenge
 ## Emergency door: now and then in flight (when the challenge director says) a wing door bursts open. Two players must push it shut together:
 ## each presses E at the door to start pushing (E again lets go), and once two are pushing it closes.
+## A player with the 405 Benchpress upgrade (Upgrade.BENCHPRESS) shuts it on their own.
 ## While it is open the wind drains Integrity a little; every time the countdown runs out the plane takes
 ## a big hit and the countdown starts over, until it is shut.
 ## The server keeps the countdown and decides who is pushing; every computer shows the result.
@@ -79,12 +80,15 @@ func get_prompt(player: Node3D) -> String:
 	if pushers.has(player.name.to_int()):
 		return "Pushing, need one more (E to let go)"
 	if pushers.is_empty():
+		if Wallet.has_upgrade(player, Upgrade.BENCHPRESS):
+			return "Press E to push the door shut"
 		return "Press E to push the door shut (needs 2 players)"
 	return "Press E to help push the door shut"
 
 
 func interact(id: int) -> void:
-	## This function starts or stops a player pushing, and shuts the door once two push (server only)
+	## This function starts or stops a player pushing, and shuts the door once two push, or one with the
+	## 405 Benchpress (server only)
 	# id: the player who pressed E
 	# Guard case for a shut door
 	if not active:
@@ -96,11 +100,19 @@ func interact(id: int) -> void:
 	else:
 		now.append(id)
 
-	if now.size() >= 2:
+	if is_enough(now):
 		fixed.emit(now, open_for)
 		shut()
 	else:
 		_set_pushers.rpc(now)
+
+
+func is_enough(ids: Array) -> bool:
+	## This function says if these pushers can shut the door: two of them, or one with the 405 Benchpress
+	# ids: everyone pushing
+	if ids.size() >= 2:
+		return true
+	return ids.any(func(id): return Wallet.has_upgrade(_player(id), Upgrade.BENCHPRESS))
 
 
 # ---------------- opening and shutting (server) ----------------
