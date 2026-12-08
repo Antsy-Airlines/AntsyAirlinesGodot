@@ -9,6 +9,8 @@ const ManagerScript := preload("res://scripts/gameplay/cargo_manager.gd") # the 
 # Declaring Default/Const variables
 const FACE_OUT := 90.0 # yaw that faces +x
 const INSIDE_STAND := 1.5 # metres behind the cabin middle to stand, facing +x (towards the cockpit) so drops land inside
+const GLASS_X := -75.65 # inside face of the terminal's glass front
+const GLASS_Z := -46.0 # a stretch of the glass front with no door or furniture next to it
 
 # Declaring tracking variables
 var _world # fresh airport for each test
@@ -202,12 +204,12 @@ func test_dropping_at_a_wall_keeps_the_crate_inside() -> void:
 	# facing the glass from 0.8 m away: a normal drop spot would be past it
 	var me = _world.add_player(1, _next_to("Crate1"), FACE_OUT)
 	_cargo.interact(1)
-	_world.place(me, Vector3(-79.3, 0.45, -14), FACE_OUT)
+	_world.place(me, Vector3(GLASS_X - 0.8, 0.45, GLASS_Z), FACE_OUT)
 	await await_millis(50)
 	_cargo.interact(1)
 
 	var crate = _world.crate("Crate1")
-	assert_float(crate.global_position.x + 0.4).is_less(-78.5) # its far side is still inside the glass
+	assert_float(crate.global_position.x + 0.4).is_less(GLASS_X) # its far side is still inside the glass
 	assert_float(crate.global_position.y).is_equal_approx(0.42, 0.05)
 
 
@@ -215,7 +217,7 @@ func test_dropping_against_the_glass_does_not_shove_the_holder() -> void:
 	# pressed up against the glass, the drop spot backs off onto us
 	var me = _world.add_player(1, _next_to("Crate1"), FACE_OUT)
 	_cargo.interact(1)
-	_world.place(me, Vector3(-78.9, 0.45, -14), FACE_OUT)
+	_world.place(me, Vector3(GLASS_X - 0.4, 0.45, GLASS_Z), FACE_OUT)
 	await await_millis(50)
 	var before = me.global_position
 	_cargo.interact(1)
@@ -226,7 +228,7 @@ func test_dropping_against_the_glass_does_not_shove_the_holder() -> void:
 	assert_float(me.global_position.distance_to(before)).is_less(0.3)
 	assert_int(crate.collision_layer).is_equal(0)
 
-	_world.place(me, Vector3(-82, 0.45, -14), FACE_OUT)
+	_world.place(me, Vector3(GLASS_X - 3.5, 0.45, GLASS_Z), FACE_OUT)
 	await await_millis(75)
 	assert_int(crate.collision_layer).is_equal(1)
 
@@ -415,9 +417,9 @@ func test_inside_edges() -> void:
 
 
 func test_hud_shows_the_count_and_the_hint() -> void:
-	var hud = _cargo.get_node("CargoHud")
+	var hud = _world.airport.get_node("TopBar")
 	await await_millis(50)
-	assert_str(hud.get_node("%Counter").text).is_equal("Cargo 0/8 loaded")
+	assert_str(hud.cargo_label.text).is_equal("0/8")
 
 	# the hint is the shared prompt on our own player, hidden until something is in reach
 	var me = _world.add_player(1, _world.airport.get_spawn(0).origin)

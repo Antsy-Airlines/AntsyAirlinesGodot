@@ -12,11 +12,11 @@ signal changed # everyone: the bank, the route or the unlocked routes changed
 # Declaring Default/Const variables
 ## Each route: its name, the bank it needs, how much it pays (x the payout), and how it changes the flight:
 ## gaps (x the director's waits), busy (+ challenges at once), ramp (x the time it takes to get as hard as it gets),
-## wind (x the landing crosswind).
+## wind (x the landing crosswind), storm (the flight always flies into a storm, if the airport has weather).
 const ROUTES := [
-	{"name": "Island Hop", "unlock": 0, "pay": 1.0, "gaps": 1.0, "busy": 0, "ramp": 1.0, "wind": 1.0},
-	{"name": "Coastal Run", "unlock": 1500, "pay": 1.5, "gaps": 0.8, "busy": 1, "ramp": 0.85, "wind": 1.25},
-	{"name": "Storm Front", "unlock": 4000, "pay": 2.0, "gaps": 0.65, "busy": 1, "ramp": 0.7, "wind": 1.5},
+	{"name": "Island Hop", "unlock": 0, "pay": 1.0, "gaps": 1.0, "busy": 0, "ramp": 1.0, "wind": 1.0, "storm": false},
+	{"name": "Coastal Run", "unlock": 1500, "pay": 1.5, "gaps": 0.8, "busy": 1, "ramp": 0.85, "wind": 1.25, "storm": false},
+	{"name": "Storm Front", "unlock": 4000, "pay": 2.0, "gaps": 0.65, "busy": 1, "ramp": 0.7, "wind": 1.5, "storm": true},
 ]
 
 # Declaring tracking variables
@@ -94,6 +94,10 @@ func apply_route(airport: Node) -> void:
 	var landing = airport.get_node_or_null("Plane/Landing")
 	if landing != null:
 		landing.wind_max *= float(info.wind)
+	# the Storm Front lives up to its name: the airport's weather (if it has any) forecasts a storm for everyone
+	var weather = airport.get_node_or_null("Weather")
+	if weather != null and weather.has_method("set_forecast") and bool(info.get("storm", false)):
+		weather.call("set_forecast", true)
 
 
 func bank_payout(payout: int) -> Dictionary:
