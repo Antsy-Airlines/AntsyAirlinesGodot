@@ -33,12 +33,12 @@ const RAMP_SHOT_FROM := Vector3(11.3, 4.3, -13.0) # metres, plane space: the ram
 const RAMP_SHOT_TO := Vector3(5.8, 2.8, -9.0) # metres, plane space: the ramp shot's end, closer and lower
 const SMOKE_STEP := 0.07 # crash progress between two smoke puffs
 const SMOKE_END := 0.85 # crash progress after which no more smoke puffs come
-const FIRE_AT := 0.83 # crash progress at which the fireball appears (and the plane hits: the impact sound)
-const TOUCHDOWN_AT := 0.69 # landing progress at which the wheels meet the runway (the impact sound)
-const IMPACT_SLOT := &"plane_impact" # the touchdown sound slot (trimmed to end as the landing fades to black)
-const CRASH_IMPACT_SLOT := &"crash_impact" # the crash hit sound slot (trimmed to end as the crash fades to black)
+const FIRE_AT := 0.83 # crash progress at which the fireball appears (and the plane hits: the explosion sound)
+const TOUCHDOWN_AT := 0.69 # landing progress at which the wheels meet the runway
+const LANDING_SOUND_SLOT := &"plane_impact" # the landing's sound slot: starts with the landing, trimmed to LANDING_SECONDS (ends as it goes black)
+const CRASH_SOUND_SLOT := &"crash_impact" # the crash's sound slot: starts with the crash, trimmed to CRASH_SECONDS (ends as it goes black)
 const EXPLOSION_SLOT := &"explosion" # the crash's fireball sound slot
-const EXPLOSION_DB := -4.0 # decibels: the explosion sits a little under the impact it plays with
+const EXPLOSION_DB := -4.0 # decibels: the explosion sits a little under the crash sound it plays over
 const CRASH_TRAVEL := 130.0 # metres the crashing plane travels forward (+Z, its nose) over the cinematic, past its run-in
 const CRASH_SINK := 87.0 # metres the crashing plane drops over the cinematic
 const CRASH_FIRST_SINK := 0.3 # share of CRASH_SINK that is a steady drop from the first frame (the rest speeds up)
@@ -75,9 +75,9 @@ var _loop_was_running := true # was the flight scenery moving before the stage
 var _plane_was_visible := true # the live plane's visibility before the stage
 var _next_smoke := SMOKE_STEP # crash progress at which the next smoke puff comes
 var _fire_spawned := false # true once the crash fireball appeared
-var _touched_down := false # true once the landing reached touchdown (its sound played, or was skipped past)
-var _impact_player: AudioStreamPlayer # the UI player the touchdown / crash sound plays on (null when none)
-var _impact_slot := IMPACT_SLOT # the slot _impact_player plays (the touchdown or the crash hit)
+var _cinematic_sound_started := false # true once the landing / crash sound started (or the clip was already past its end)
+var _cinematic_player: AudioStreamPlayer # the UI player the landing / crash sound plays on (null when none)
+var _cinematic_slot := LANDING_SOUND_SLOT # the slot _cinematic_player plays (the landing or the crash sound)
 var _explosion_player: AudioStreamPlayer # the UI player the crash's explosion plays on (null when none)
 
 
@@ -329,7 +329,7 @@ func _prepare_landing(_cutscene: Cutscene) -> bool:
 	if not is_inside_tree() or not _make_stage("LocalLandingStage"):
 		return false
 	_build_runway()
-	_touched_down = false
+	_cinematic_sound_started = false
 	return true
 
 
@@ -343,6 +343,7 @@ func _prepare_crash(_cutscene: Cutscene) -> bool:
 	_build_crash_clouds()
 	_next_smoke = 0.0 # the smoke trail is there from the first frame
 	_fire_spawned = false
+	_cinematic_sound_started = false
 	return true
 
 
@@ -363,7 +364,7 @@ func _on_cinematic_skipped() -> void:
 	if director.skip_mode() != Cutscene.Skip.CREW_VOTE:
 		return
 	director.skip_to_end()
-	# the touchdown / crash sounds fade out with the picture
+	# the landing / crash sounds fade out with the picture
 	_stop_cinematic_sounds(director.fade_seconds)
 
 
@@ -628,9 +629,9 @@ func _landing_frame(progress: float) -> void:
 	cam.global_position = _stage_plane.global_position + _stage.global_basis * Vector3(41.0, camera_height, camera_back)
 	cam.look_at(_stage_plane.global_position + Vector3.UP * 2.0, Vector3.UP)
 
-	if progress >= TOUCHDOWN_AT and not _touched_down:
-		_touched_down = true
-		_play_impact_sound(progress, false)
+	if not _cinematic_sound_started:
+		_cinematic_sound_started = true
+		_play_cinematic_sound(progress, LANDING_SOUND_SLOT, LANDING_SECONDS)
 
 	if progress < 0.61:
 		_set_caption("FINAL APPROACH  |  DESCENDING")
@@ -646,6 +647,10 @@ func _crash_frame(progress: float) -> void:
 	# Guard case for the stage going away mid-shot
 	if not is_instance_valid(_stage_plane) or not is_instance_valid(_stage):
 		return
+
+	if not _cinematic_sound_started:
+		_cinematic_sound_started = true
+		_play_cinematic_sound(progress, CRASH_SOUND_SLOT, CRASH_SECONDS)
 
 	# coming in at flight speed and diving faster and faster, nose (+Z) first, nose down and rolling
 	var sink := crash_height(progress) # metres up (going down)
@@ -675,36 +680,47 @@ func _crash_frame(progress: float) -> void:
 		var fire := _stage_sphere(Color(1.0, 0.43, 0.11, 0.9), 5.5)
 		fire.position = _stage_plane.position + Vector3(0.0, -4.0, 0.0)
 		create_tween().tween_property(fire, "scale", Vector3.ONE * 7.0, FIRE_GROW_SECONDS).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		_play_impact_sound(progress, true)
+		_play_explosion(progress)
 
 	_set_caption(crash_caption(progress, end_reason()))
 
 
 # ---------------- sound ----------------
 
-func _play_impact_sound(progress: float, crash: bool) -> void:
-	## This function plays the touchdown or crash hit (and the crash's explosion) as the motion reaches it; not
-	## positional, since the camera is far away. A crew skip lands on the last frame (progress 1) behind the black:
-	## a skip that jumps past the moment stays quiet instead of firing every sound at once over the results
-	# progress: 0..1 through the landing or crash
-	# crash: true for the crash (the explosion plays too)
+func _play_cinematic_sound(progress: float, slot: StringName, seconds: float) -> void:
+	## This function starts the landing or crash sound on the clip's first frame (like the takeoff roar), so it ends
+	## as the clip fades to black; not positional, since the camera is far away. A clip already in progress (a long
+	## first frame) starts the sound that far in, and one already at its end (a skip) stays quiet
+	# progress: 0..1 through the landing or crash when the sound starts
+	# slot: the sound to play (trimmed to the clip's length)
+	# seconds: how long the clip lasts
 	# Guard case for a skip landing on the last frame
 	if progress >= 1.0:
 		return
 
-	_impact_slot = CRASH_IMPACT_SLOT if crash else IMPACT_SLOT
-	_impact_player = Sfx.play_ui(_impact_slot)
-	if crash:
-		_explosion_player = Sfx.play_ui(EXPLOSION_SLOT, EXPLOSION_DB)
+	_cinematic_slot = slot
+	_cinematic_player = Sfx.play_ui(slot)
+	if _cinematic_player != null and progress > 0.0:
+		_cinematic_player.seek(progress * seconds)
+
+
+func _play_explosion(progress: float) -> void:
+	## This function plays the crash's explosion as the fireball appears; a skip that jumps past the moment stays
+	## quiet instead of firing it over the results
+	# progress: 0..1 through the crash
+	# Guard case for a skip landing on the last frame
+	if progress >= 1.0:
+		return
+	_explosion_player = Sfx.play_ui(EXPLOSION_SLOT, EXPLOSION_DB)
 
 
 func _stop_cinematic_sounds(seconds: float) -> void:
-	## This function fades out the long touchdown / crash sound and the explosion (a crew skip, or the airport going
+	## This function fades out the long landing / crash sound and the explosion (a crew skip, or the airport going
 	## back to the waiting room), unless their shared UI players already moved on to other sounds
 	# seconds: how long the fade takes (0 stops them right away)
-	Sfx.fade_out(_impact_player, _impact_slot, seconds)
+	Sfx.fade_out(_cinematic_player, _cinematic_slot, seconds)
 	Sfx.fade_out(_explosion_player, EXPLOSION_SLOT, seconds)
-	_impact_player = null
+	_cinematic_player = null
 	_explosion_player = null
 
 
