@@ -99,7 +99,7 @@ static func _add_labels(theme: Theme) -> void:
 
 
 static func _add_panels(theme: Theme) -> void:
-	## This function sets up the HUD panel (the default), menu cards and the tiles inside them
+	## This function sets up the HUD panel (the default), menu cards, the tiles inside them and small badges
 	# theme: the theme being built
 	theme.set_stylebox("panel", "PanelContainer", box(UiPalette.PANEL, UiPalette.EDGE_DIM, 12, 8))
 
@@ -111,6 +111,9 @@ static func _add_panels(theme: Theme) -> void:
 
 	theme.set_type_variation("Tile", "PanelContainer")
 	theme.set_stylebox("panel", "Tile", box(UiPalette.TILE, UiPalette.EDGE_DIM, 12, 8))
+
+	theme.set_type_variation("Badge", "PanelContainer")
+	theme.set_stylebox("panel", "Badge", box(UiPalette.TILE, UiPalette.ACCENT, 6, 0)) # the "?" on the admin button
 
 
 static func _add_buttons(theme: Theme) -> void:

@@ -1,8 +1,9 @@
 class_name TitleScreen
 extends Control
-## First screen of the game: Multiplayer, Singleplayer or Quit.
+## First screen of the game: Multiplayer, Singleplayer, Singleplayer admin or Quit.
 ## Multiplayer asks for a username, then creates a lobby or joins one with a code (through the front desk).
 ## Singleplayer goes straight to the lobby scene with no connection at all (HighLevelNetworkHandler.start_singleplayer).
+## Singleplayer admin is the same, plus the debug panel (HighLevelNetworkHandler.is_admin); hovering its "?" explains it.
 
 # Declaring Default/Const variables
 const LOBBY_SCENE := "res://scenes/levels/lobby.tscn" # scene we go to once we have a lobby
@@ -14,6 +15,9 @@ const STATUS_LOOK := &"MutedLabel" # dim text for "Creating lobby..."
 const SOLO_NAME := "Pilot" # singleplayer name when no good username was saved yet
 const MODE_SUBTITLE := "Fly alone or with friends" # subtitle on the first page
 const MULTI_SUBTITLE := "Pick a name, then start a lobby or join one" # subtitle on the multiplayer page
+const ADMIN_TEXT := "Singleplayer with the debug panel (%s), for testing the game fast: start any challenge, " 		+ "land or crash on demand, or give yourself money for shop upgrades." # the admin note, %s is the panel key
+const INFO_GAP := 12 # px: room between the "?" badge and the admin note
+const SCREEN_EDGE := 8 # px: closest the admin note gets to the window's edge
 
 # Getting References for everyone in the scene
 @onready var _subtitle: Label = %Subtitle # line under the title, says what to do on this page
@@ -21,6 +25,9 @@ const MULTI_SUBTITLE := "Pick a name, then start a lobby or join one" # subtitle
 @onready var _multi_menu: Control = %MultiplayerMenu # multiplayer page: username, create or join
 @onready var _multi_button: Button = %MultiplayerButton # opens the multiplayer page
 @onready var _solo_button: Button = %SingleplayerButton # starts a game alone, offline
+@onready var _admin_button: Button = %AdminButton # starts a game alone with the debug panel
+@onready var _admin_badge: Control = %AdminBadge # the "?" inside the admin button; hovering it shows the note
+@onready var _admin_info: Control = %AdminInfo # the note explaining Singleplayer admin
 @onready var _back_button: Button = %BackButton # multiplayer page back to the first page
 @onready var _name_input: LineEdit = %NameInput # box where the username is typed
 @onready var _code_input: LineEdit = %CodeInput # box where a friend's lobby code is typed
@@ -45,6 +52,10 @@ func _ready() -> void:
 	# connecting the buttons
 	_multi_button.pressed.connect(_show_multiplayer)
 	_solo_button.pressed.connect(_on_singleplayer)
+	_admin_button.pressed.connect(_on_singleplayer.bind(true))
+	_admin_badge.mouse_entered.connect(_show_admin_info.bind(true))
+	_admin_badge.mouse_exited.connect(_show_admin_info.bind(false))
+	%Text.text = ADMIN_TEXT % KeyNames.of(DebugPanel.ACTION, "F9")
 	_back_button.pressed.connect(_show_modes)
 	_create_button.pressed.connect(_on_create)
 	_join_button.pressed.connect(_on_join)
@@ -86,18 +97,39 @@ func _show_multiplayer() -> void:
 	## This function shows the multiplayer page: username, then create or join a lobby
 	_mode_menu.visible = false
 	_multi_menu.visible = true
+	_show_admin_info(false)
 	_subtitle.text = MULTI_SUBTITLE
 	_show_message("")
 	_name_input.grab_focus()
 
 
-func _on_singleplayer() -> void:
+func _on_singleplayer(admin: bool = false) -> void:
 	## This function starts a game alone: no front desk, no server, everything runs on this computer
+	# admin: true for Singleplayer admin, which also gets the debug panel
 	HighLevelNetworkHandler.username = _solo_name()
 	HighLevelNetworkHandler.is_singleplayer = true # the lobby scene starts offline instead of connecting
+	HighLevelNetworkHandler.is_admin = admin
 
 	_solo_button.disabled = true # no double starts while the scene changes
+	_admin_button.disabled = true
+	_show_admin_info(false)
 	SceneTransition.change_scene(LOBBY_SCENE)
+
+
+func _show_admin_info(open: bool) -> void:
+	## This function shows the Singleplayer admin note beside the "?" badge, or hides it
+	# open: true while the mouse is over the badge
+	_admin_info.visible = open
+	# Guard case for hiding
+	if not open:
+		return
+
+	# shrinking to fit the text (a free-floating container only grows by itself), then to the right of the badge,
+	# top edges level, kept inside the window
+	_admin_info.reset_size()
+	var badge := _admin_badge.get_global_rect()
+	var room := (get_viewport_rect().size - _admin_info.size - Vector2.ONE * SCREEN_EDGE).max(Vector2.ONE * SCREEN_EDGE)
+	_admin_info.global_position = Vector2(badge.end.x + INFO_GAP, badge.position.y).clamp(Vector2.ONE * SCREEN_EDGE, room)
 
 
 func _on_create() -> void:

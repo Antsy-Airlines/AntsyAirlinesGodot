@@ -14,7 +14,9 @@ const ROWS: Array[Dictionary] = [
 	{"actions": [&"drop"], "text": "Drop"},
 	{"actions": [&"switch_camera"], "text": "Camera"},
 	{"actions": [&"hide_ui"], "text": "Hide UI"},
-] # one row per control: the actions whose keys it shows (run together) and what it does
+	{"actions": [&"toggle_debug"], "text": "Debug panel", "debug": true},
+] # one row per control: the actions whose keys it shows (run together), what it does, and "debug" for rows only
+# shown while the debug panel is available (DebugPanel.is_enabled)
 
 # Getting References for everyone in the scene
 @onready var _heading: Label = %Heading # "Controls  F1"
@@ -57,9 +59,18 @@ func is_collapsed() -> bool:
 	return _collapsed
 
 
+func shown_rows() -> Array[Dictionary]:
+	## This function gives the rows this run shows: every row, less the debug ones when there is no debug panel
+	var rows: Array[Dictionary] = []
+	for row in ROWS:
+		if not row.get("debug", false) or DebugPanel.is_enabled():
+			rows.append(row)
+	return rows
+
+
 func _build_rows() -> void:
 	## This function fills the list with a key label and an action label per row
-	for row in ROWS:
+	for row in shown_rows():
 		var actions: Array[StringName] = []
 		actions.assign(row.actions)
 

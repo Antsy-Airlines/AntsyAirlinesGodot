@@ -39,6 +39,7 @@ var player_count: int = 0 # client: how many players are in the lobby
 var is_started: bool = false # true once the host started the game
 var my_slot: int = 0 # client: which airport spawn point is ours
 var is_singleplayer: bool = false # true while playing alone: this computer is the server and the only player, with no connection
+var is_admin: bool = false # true in Singleplayer admin: singleplayer with the debug panel (F9), even in a release build
 var _names: Dictionary = {} # server only: peer id -> username
 var _slots: Dictionary = {} # server only: peer id -> spawn slot
 var _is_room: bool = false # server only: started with --room, so it closes when empty
@@ -471,6 +472,7 @@ func _back_to_title(msg: String) -> void:
 	is_started = false
 	my_slot = 0
 	is_singleplayer = false
+	is_admin = false
 	_names.clear() # singleplayer ran the server here, so forgetting its players too
 	_slots.clear()
 	SceneTransition.change_scene(TITLE_SCENE)
