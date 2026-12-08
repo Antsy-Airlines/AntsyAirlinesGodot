@@ -74,7 +74,7 @@ func test_counts_who_loaded_served_and_fixed() -> void:
 func test_serving_a_request_counts_for_the_server() -> void:
 	var service = _world.airport.get_node("Plane/FoodService")
 	service.passengers.seat_everyone()
-	var seat_name = service.open_request(service.passengers.passengers[0].seat.name, "water")
+	var seat_name = service.open_request(service.passengers.passengers[0].seat.name, "", "water")
 	var passenger = service._passenger_at(seat_name)
 	_world.add_player(1, passenger.global_position + Vector3(0.6, 0, 0))
 	service._set_held(1, "water")

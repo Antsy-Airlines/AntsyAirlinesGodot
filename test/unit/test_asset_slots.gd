@@ -163,21 +163,46 @@ func test_prop_shows_its_model_when_there_is_one() -> void:
 	assert_bool(visual.model.visible).is_true()
 
 
-func test_crates_keep_their_placeholder_today() -> void:
-	var crate = LightCrate.instantiate()
-	_root.add_child(crate)
-	var visual: PropVisual = crate.get_node("Visual")
-	assert_str(visual.prop_name).is_equal("crate")
-	assert_bool(visual.has_model()).is_false()
-	assert_bool(visual.get_node("Box").visible).is_true()
-	assert_object(crate.get_node_or_null("Shape")).is_not_null() # the collider stays outside the visual
+func test_crates_show_their_models_at_the_collider_size() -> void:
+	for pair in [[LightCrate, "crate", 0.8], [preload("res://scenes/props/heavy_crate.tscn"), "heavy_crate", 1.2]]:
+		var crate = pair[0].instantiate()
+		_root.add_child(crate)
+		var visual: PropVisual = crate.get_node("Visual")
+		assert_str(visual.prop_name).is_equal(pair[1])
+		assert_bool(visual.has_model()).is_true()
+		assert_bool(visual.get_node("Box").visible).is_false() # the placeholder hides
+		var shown: AABB = visual.shown_bounds()
+		assert_float(shown.size.y).is_equal_approx(pair[2], 0.01) # as tall as the collider box
+		assert_object(crate.get_node_or_null("Shape")).is_not_null() # the collider stays outside the visual
 
 
 func test_food_water_and_toolkit_are_prop_visuals() -> void:
-	var made: Array[PropVisual] = [GalleyCounter.make_item("food"), GalleyCounter.make_item("water"), Toolkit.make_case()]
-	assert_str(made[0].prop_name).is_equal("food")
+	var made: Array[PropVisual] = [GalleyCounter.make_item("red_chips"), GalleyCounter.make_item("water"), Toolkit.make_case()]
+	assert_str(made[0].prop_name).is_equal("red_chips")
 	assert_str(made[1].prop_name).is_equal("water")
 	assert_str(made[2].prop_name).is_equal("toolkit")
 	for visual in made:
 		_root.add_child(visual) # freed with the test root
-		assert_bool(visual.has_model()).is_false()
+		assert_bool(visual.has_model()).is_true() # assets/props has all three
+
+
+func test_a_model_is_fitted_inside_its_placeholder() -> void:
+	var visual = _visual("mountain3D", MODEL_DIR)
+	var room = AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE) # the 1 m box placeholder, centred
+	var shown = visual.shown_bounds()
+	# inside the box (with a hair of rounding), touching it on at least one axis, standing on its bottom, centred
+	assert_bool(room.grow(0.001).encloses(shown)).is_true()
+	assert_float(maxf(shown.size.x, maxf(shown.size.y, shown.size.z))).is_equal_approx(1.0, 0.001)
+	assert_float(shown.position.y).is_equal_approx(-0.5, 0.001)
+	assert_float(shown.get_center().x).is_equal_approx(0.0, 0.001)
+	assert_float(shown.get_center().z).is_equal_approx(0.0, 0.001)
+
+
+func test_fit_off_shows_the_model_as_exported() -> void:
+	var placeholder = MeshInstance3D.new()
+	placeholder.mesh = BoxMesh.new()
+	var visual = PropVisual.wrap("mountain3D", placeholder)
+	visual.base_dir = MODEL_DIR
+	visual.fit = false
+	_root.add_child(visual)
+	assert_that(visual.model.transform).is_equal(Transform3D.IDENTITY)

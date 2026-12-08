@@ -1,5 +1,6 @@
 extends "res://test/helpers/net_suite.gd"
-## Food and water over the network: bot players take items from the galley counters by the cockpit (with Q).
+## Food and water over the network: bot players take items from the galley counters by the cockpit (E opens the
+## picker, a second E takes the first variety: red chips for snacks, water for drinks).
 ## The server decides who holds what, and every computer must show the same hands.
 ## (Requests only open while flying, so their rules are tested offline in test_food_service.gd.)
 
@@ -35,7 +36,7 @@ func _press(watcher: String, check: Callable) -> Dictionary:
 	# check: func(state) -> bool, true once the press did its job
 	var s = {}
 	for attempt in PRESS_TRIES:
-		await _wait_for("a", func(st): return st.prompt != "", 3.0)
+		await _wait_for("a", func(st): return st.prompt != "" or st.get("picker", false), 3.0)
 		await _send("a", "press")
 		s = await _wait_for(watcher, check, PRESS_WAIT)
 		if not s.is_empty() and check.call(s):
@@ -53,10 +54,10 @@ func test_taking_food_shows_on_every_computer() -> void:
 	await _start_game()
 	await _to_counter("food")
 
-	var b = await _press("b", func(s): return _holds(s) == "food")
-	assert_str(_holds(b)).is_equal("food")
-	var a = await _wait_for("a", func(s): return s.prompt.contains("Press E to put the food back"))
-	assert_str(a.prompt).contains("Press E to put the food back")
+	var b = await _press("b", func(s): return _holds(s) == "red_chips")
+	assert_str(_holds(b)).is_equal("red_chips")
+	var a = await _wait_for("a", func(s): return s.prompt.contains("Press E to put the Red Chips back"))
+	assert_str(a.prompt).contains("Press E to put the Red Chips back")
 
 
 func test_putting_it_back_shows_on_every_computer() -> void:
@@ -83,8 +84,8 @@ func test_leaving_with_water_empties_the_hands_for_the_others() -> void:
 func test_a_late_joiner_sees_who_holds_what() -> void:
 	await _start_game()
 	await _to_counter("food")
-	await _press("b", func(s): return _holds(s) == "food")
+	await _press("b", func(s): return _holds(s) == "red_chips")
 
 	await _joined("c")
-	var c = await _wait_for("c", func(s): return _holds(s) == "food")
-	assert_str(_holds(c)).is_equal("food")
+	var c = await _wait_for("c", func(s): return _holds(s) == "red_chips")
+	assert_str(_holds(c)).is_equal("red_chips")

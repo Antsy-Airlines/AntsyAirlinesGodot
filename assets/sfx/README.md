@@ -28,8 +28,8 @@ nothing.
 | `heavy_crate_drop` | positional | A heavy crate is put down (or falls when its carriers drift apart) | real (`metal_crate_drop`) |
 | `crate_loaded` | positional | A crate is put down inside the plane (plays with the drop sound) | no file (silent) |
 | `countdown_beep` | UI | Once a second in the last 10 s of the loading countdown | no file (silent) |
-| `sliding_door_open` | positional | The airport's automatic glass door slides open (a player walks up) | no file (silent) |
-| `sliding_door_close` | positional | The airport's automatic glass door slides shut (the last player walks away) | no file (silent) |
+| `sliding_door_open` | positional | The airport's automatic glass door slides open (a player walks up) | real (`sliding_door_open`) |
+| `sliding_door_close` | positional | The airport's automatic glass door slides shut (the last player walks away) | real (`sliding_door_close`) |
 | `takeoff` | UI | The takeoff starts; flat because the chase camera is far from the plane, and fades out when a crew skip jumps past the takeoff | real (`takeoff`) |
 | `cabin_noise` | loop | Cabin white noise while the plane is flying | real (`airplane_white_noise_loop.ogg`, imported with Loop on) |
 | `electrical_failure` | positional | The electrical box fails | real (`short_circuit`) |

@@ -92,7 +92,7 @@ func drop_prompt() -> String:
 	# Guard case for empty hands, or an item whose own key already puts it down
 	if hands == null or not DROP_LINE_ITEMS.has(hands.item):
 		return ""
-	return "Press G to drop the %s" % hands.item
+	return "Press G to drop the %s" % ServiceMenu.main().kind_name(hands.item) # "snack"/"drink"; others keep their name
 
 
 func _unhandled_input(event: InputEvent) -> void:

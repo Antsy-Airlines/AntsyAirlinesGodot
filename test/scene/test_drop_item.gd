@@ -50,7 +50,7 @@ func _at_counter(item: String) -> CharacterBody3D:
 	# item: "food" or "water"
 	var counter = _service.get_node("FoodCounter" if item == "food" else "WaterCounter")
 	var me = _world.add_player(1, counter.global_transform * Vector3(0, 0.05, 0.6))
-	counter.interact(1)
+	_service.take(1, ServiceMenu.main().of_kind(item)[0].id) # what choosing in the picker asks the server
 	assert_str(me.carry.item).is_equal(item)
 	return me
 
@@ -161,7 +161,7 @@ func test_the_server_ignores_a_drop_request_from_someone_else() -> void:
 	_interactor(me).drop_for(2)
 	_interactor(two).drop_for(2)
 	assert_str(me.carry.item).is_equal("food")
-	assert_str(_service.held.get(1, "")).is_equal("food")
+	assert_str(_service.held.get(1, "")).is_equal("red_chips")
 	assert_bool(two.carry.is_empty()).is_true()
 
 	# our own request still works
@@ -173,9 +173,9 @@ func test_the_server_ignores_a_drop_request_from_someone_else() -> void:
 
 func test_the_hint_shows_g_for_food_and_the_toolkit_but_not_crates() -> void:
 	var me = _at_counter("food")
-	assert_str(_interactor(me).drop_prompt()).is_equal("Press G to drop the food")
+	assert_str(_interactor(me).drop_prompt()).is_equal("Press G to drop the snack")
 	await await_millis(50)
-	assert_str(_interactor(me).prompt).contains("Press G to drop the food")
+	assert_str(_interactor(me).prompt).contains("Press G to drop the snack")
 	me.carry.drop()
 	assert_str(_interactor(me).drop_prompt()).is_empty()
 	me.free()

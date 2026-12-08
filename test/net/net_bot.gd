@@ -324,6 +324,8 @@ func _state() -> Dictionary:
 		for id in food.held:
 			s["held"][str(id)] = food.held[id]
 		s["asks"] = {}
+		var picker = current_scene.get_node_or_null("Airport/ItemPicker")
+		s["picker"] = picker != null and picker.visible # the item picker is open on this computer
 		for seat_name in food.requests:
 			s["asks"][str(seat_name)] = food.requests[seat_name].item
 	# who holds the toolkit (0 = on its spot)

@@ -59,12 +59,12 @@ func test_the_line_types_out_letter_by_letter() -> void:
 
 func test_bbcode_tags_are_not_typed_out() -> void:
 	var line = "I want %s now" % DialogueBank.item_tag("water")
-	assert_str(SpeechBubble.plain_text(line)).is_equal("I want water now")
+	assert_str(SpeechBubble.plain_text(line)).is_equal("I want Water now")
 	_p.say(line)
 	assert_str(_p.bubble.text).is_equal(line)
-	await _await_text("I want water now")
-	assert_str(_p.shown_text()).is_equal("I want water now")
-	assert_int(_p.bubble.visible_characters).is_equal("I want water now".length())
+	await _await_text("I want Water now")
+	assert_str(_p.shown_text()).is_equal("I want Water now")
+	assert_int(_p.bubble.visible_characters).is_equal("I want Water now".length())
 
 
 func test_the_bubble_is_as_tall_as_its_text() -> void:

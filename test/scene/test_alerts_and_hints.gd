@@ -69,7 +69,7 @@ func test_passenger_problems_come_after_crash_threats() -> void:
 	var lines = _alerts.alerts()
 	assert_int(lines.size()).is_equal(3)
 	assert_str(lines[0]).contains("ELECTRICAL BOX")
-	assert_str(lines[1]).contains("REQUESTS").contains("1 food").contains("1 water")
+	assert_str(lines[1]).contains("REQUESTS").contains("1 snack").contains("1 drink")
 	assert_str(lines[2]).contains("OUT OF SEAT").contains("1 passenger")
 
 
