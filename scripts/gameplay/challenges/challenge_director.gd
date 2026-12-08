@@ -6,6 +6,7 @@ extends Node
 ## (challenge.gd); the director only calls can_start(), start() and active_count() and picks among the ones
 ## that can start, by weight.
 ## The server alone runs it; the challenges themselves tell every computer what happened.
+## It also puts a "Start <challenge>" button for each challenge on the debug panel (F9), for the host while flying.
 
 # Declaring Default/Const variables
 const MIN_GAP := 2.0 # seconds to wait before trying again when nothing could start
@@ -30,6 +31,9 @@ var stopped: bool = false # true once the flight is over (landed or crashed): no
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	_next_in = first_delay
+	for i in challenges.size():
+		var label = "Start " + str(challenges[i].name).capitalize() # e.g. "Start Emergency Door"
+		DebugPanel.add_action(self, label, func() -> void: _request_debug_start.rpc_id(1, i), _can_debug_start.bind(i))
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
@@ -52,6 +56,43 @@ func _process(delta: float) -> void:
 func stop() -> void:
 	## This function stops new challenges for good, once the flight is over (the game loop calls it)
 	stopped = true
+
+
+func _can_debug_start(index: int) -> bool:
+	## This function says if a debug panel "Start ..." button can be used: only the host, while flying, if it can start
+	# index: the challenge's place in challenges
+	# Guard case for someone other than the host
+	if not HighLevelNetworkHandler.is_host():
+		return false
+	return _can_start_now(index)
+
+
+func _can_start_now(index: int) -> bool:
+	## This function says if the challenge at index could start now: the plane flying, not down or over, and it can start
+	# index: the challenge's place in challenges
+	# Guard case for a bad index, the plane not flying, or a flight already over
+	if index < 0 or index >= challenges.size():
+		return false
+	if takeoff == null or takeoff.phase != Takeoff.Phase.FLYING:
+		return false
+	if stopped or (integrity != null and integrity.has_crashed):
+		return false
+	return challenges[index].can_start()
+
+
+@rpc("any_peer", "call_local", "reliable") # call_local: in singleplayer the host is the server
+func _request_debug_start(index: int) -> void:
+	## This function runs on the server when the host presses a "Start ..." button on the debug panel; it skips the
+	## busy limit on purpose (a debug tool)
+	# index: the challenge's place in challenges
+	# Guard case for not being the server, someone other than the host asking, or a challenge that can't start now
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != HighLevelNetworkHandler.host_id:
+		return
+	if not _can_start_now(index):
+		return
+	challenges[index].start()
 
 
 func difficulty(flying: float) -> float:
