@@ -53,12 +53,7 @@ static func from_motion(duration: float, update: Callable, skip_mode: int = Skip
 
 static func skip_key_name() -> String:
 	## This function gives the name of the skip key, like "SPACE", for the prompts
-	for event in InputMap.action_get_events(SKIP_ACTION):
-		var key := event as InputEventKey
-		if key != null:
-			var code := key.keycode if key.keycode != KEY_NONE else key.physical_keycode
-			return OS.get_keycode_string(code).to_upper()
-	return "SPACE"
+	return KeyNames.of(SKIP_ACTION, "SPACE")
 
 
 func is_motion() -> bool:
