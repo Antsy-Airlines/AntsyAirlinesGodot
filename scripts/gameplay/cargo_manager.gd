@@ -2,7 +2,8 @@ class_name CargoManager
 extends Interactable
 ## Cargo loading: players press E to pick up a crate, carry it into the plane and put it down anywhere inside.
 ## A crate counts as loaded while it sits inside the plane; picking it back up takes it out of the count.
-## Heavy crates need two players: each presses E on it, then they carry it together, slower.
+## Heavy crates need two players: each presses E on it, then they carry it together, slower. A player with the
+## 405 Benchpress upgrade (Upgrade.BENCHPRESS) lifts one on their own: they are both its holder and its helper.
 ## The server decides who holds what and what counts as loaded. Every computer just shows the result.
 ## E presses and the prompt come through each player's Interactor, like every other Interactable.
 ## A player's Carry says what their hands hold: a crate fills them (no sprinting), and a lifted heavy one slows them.
@@ -109,7 +110,9 @@ func _hint_for(me: Node3D) -> String:
 
 	# heavy crate in reach: grab a side, or help someone already holding it
 	if crate.heavy:
-		return "Press E to help lift" if crate.holder_id != 0 else "Press E to grab (needs 2 players)"
+		if crate.holder_id != 0:
+			return "Press E to help lift"
+		return "Press E to lift" if can_lift_alone(me) else "Press E to grab (needs 2 players)"
 	return "Press E to pick up"
 
 
@@ -148,8 +151,19 @@ func interact(id: int) -> void:
 		_hold(crate, crate.holder_id, id)
 		return
 
+	# a free heavy crate and the 405 Benchpress: we take both sides and it lifts
+	if crate.heavy and can_lift_alone(player):
+		_hold(crate, id, id)
+		return
+
 	# otherwise we pick it up (or grab the first side of a heavy one)
 	_hold(crate, id, 0)
+
+
+static func can_lift_alone(player: Node) -> bool:
+	## This function says if a player lifts heavy crates on their own (the 405 Benchpress upgrade)
+	# player: the player
+	return Wallet.has_upgrade(player, Upgrade.BENCHPRESS)
 
 
 func drop_held(id: int) -> void:
@@ -227,7 +241,11 @@ func _place_at(crate: Node3D, spot: Transform3D) -> void:
 
 	var before = [crate.holder_id, crate.helper_id]
 	if in_plane:
-		crate_loaded.emit(crate.name, before.filter(func(id): return id != 0))
+		var loaders: Array = [] # who carried it in, once each (a solo carrier is both holder and helper)
+		for id in before:
+			if id != 0 and not loaders.has(id):
+				loaders.append(id)
+		crate_loaded.emit(crate.name, loaders)
 	_set_placed.rpc(crate.name, spot, in_plane)
 	_update_hands(before, crate)
 

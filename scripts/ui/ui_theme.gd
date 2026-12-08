@@ -135,6 +135,28 @@ static func _add_buttons(theme: Theme) -> void:
 		theme.set_color("font_pressed_color", variation, colour)
 		theme.set_color("font_focus_color", variation, colour.lightened(0.35))
 
+	_add_picker_cells(theme)
+
+
+static func _add_picker_cells(theme: Theme) -> void:
+	## This function sets up the item picker's cells: a quiet border that turns white under the mouse, and the
+	## green (bought, owned) and red (refused) borders a cell swaps to
+	# theme: the theme being built
+	var looks := { # variation -> [normal border, hover border]
+		"PickerCell": [UiPalette.EDGE_DIM, UiPalette.CELL_HOVER],
+		"PickerCellGood": [UiPalette.GOOD, UiPalette.GOOD],
+		"PickerCellBad": [UiPalette.BAD, UiPalette.BAD],
+	}
+	for variation in looks:
+		var edges: Array = looks[variation]
+		theme.set_type_variation(variation, "Button")
+		theme.set_stylebox("normal", variation, box(UiPalette.TILE, edges[0]))
+		theme.set_stylebox("hover", variation, box(UiPalette.TILE, edges[1]))
+		theme.set_stylebox("pressed", variation, box(UiPalette.BUTTON_DOWN, edges[1]))
+		theme.set_stylebox("hover_pressed", variation, box(UiPalette.BUTTON_DOWN, edges[1]))
+		theme.set_stylebox("disabled", variation, box(UiPalette.BUTTON_DOWN, edges[0]))
+		theme.set_stylebox("focus", variation, StyleBoxEmpty.new()) # mouse only: no focus ring
+
 
 static func _button_look(theme: Theme, type: String, size: int, text: Color, bg: Color, hover: Color, down: Color) -> void:
 	## This function gives a button type its boxes and text colours; pressed ones sink by one border

@@ -7,6 +7,7 @@ extends Challenge
 ## Hitting rough air also throws passengers out of their seats (1 early in the flight, 2 later on). Putting them
 ## back is the passenger escort's job (see passenger_escort.gd), so fixing it fully is climbing out of it and
 ## leading everyone back to their row.
+## A pilot with Pro Pilot training (Upgrade.PILOT) climbs trained_speed times as fast.
 ## The server keeps the climb going and decides who is at the control; every computer shakes its own camera.
 ## This node is the altitude control itself, on the cockpit console.
 
@@ -27,6 +28,7 @@ const LATE_FROM := 0.5 # director difficulty (0 to 1) from which turbulence thro
 @export var knock_early: int = 1 # passengers thrown out early in the flight
 @export var knock_late: int = 2 # passengers thrown out later on
 @export var climb_time: float = 3.0 # seconds at the control to climb out of it
+@export var trained_speed: float = 2.0 # how many times as fast a pilot with Pro Pilot training climbs
 @export var drain_per_sec: float = 0.5 # integrity lost every second it lasts
 @export var scare_every: float = 10.0 # seconds between rating drops while it lasts
 @export var scare_cost: float = 0.25 # rating lost each time
@@ -35,6 +37,7 @@ const LATE_FROM := 0.5 # director difficulty (0 to 1) from which turbulence thro
 var active: bool = false # true while the plane is in rough air, on every computer
 var progress: float = 0.0 # seconds of climbing done, on every computer
 var pilot_id: int = 0 # who is at the control (0 = nobody), on every computer
+var climb_rate: float = 1.0 # seconds of climbing done per second by the current pilot, on every computer
 var _scare_in: float = 0.0 # server: seconds until the next rating drop
 var _shake_time: float = 0.0 # this computer: drives the jolts
 var _shaken: Camera3D = null # this computer: the camera we moved, so it can be put back
@@ -55,7 +58,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	# climbing on every computer (the server's count is the one that matters)
 	if active and pilot_id != 0:
-		progress += delta
+		progress += delta * climb_rate
 	_shake(delta)
 	_show_warning()
 
@@ -96,9 +99,15 @@ func interact(id: int) -> void:
 		return
 
 	if pilot_id == id:
-		_set_pilot.rpc(0, progress)
+		_set_pilot.rpc(0, progress, 1.0)
 	elif pilot_id == 0:
-		_set_pilot.rpc(id, progress)
+		_set_pilot.rpc(id, progress, rate_for(id))
+
+
+func rate_for(id: int) -> float:
+	## This function says how fast a player climbs: trained_speed with Pro Pilot training, 1 otherwise (server)
+	# id: the player
+	return trained_speed if Wallet.has_upgrade(_player(id), Upgrade.PILOT) else 1.0
 
 
 func percent() -> int:
@@ -161,7 +170,7 @@ func _while_rough(delta: float) -> void:
 	# walked off: the climb pauses, keeping what was done
 	var pilot = _player(pilot_id)
 	if pilot == null or get_distance(pilot) > interact_range + CLIMB_SLACK:
-		_set_pilot.rpc(0, progress)
+		_set_pilot.rpc(0, progress, 1.0)
 		return
 	if progress >= climb_time:
 		_set_active.rpc(false)
@@ -179,17 +188,20 @@ func _set_active(on: bool) -> void:
 	active = on
 	progress = 0.0
 	pilot_id = 0
+	climb_rate = 1.0
 
 
 @rpc("authority", "call_local", "reliable")
-func _set_pilot(id: int, done: float) -> void:
+func _set_pilot(id: int, done: float, rate: float) -> void:
 	## This function runs on everyone when someone starts or stops climbing
 	# id: who is at the control now (0 = nobody)
 	# done: seconds of climbing done so far, so every computer agrees
+	# rate: how fast they climb (see rate_for)
 	if id != pilot_id:
 		Sfx.play(&"altitude_switch", global_position)
 	pilot_id = id
 	progress = done
+	climb_rate = rate
 
 
 # ---------------- showing it ----------------
@@ -280,18 +292,20 @@ func _show_warning() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _request_state() -> void:
 	## This function runs on the server when a computer loads the airport and asks about the air
-	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), active, progress, pilot_id)
+	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), active, progress, pilot_id, climb_rate)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _apply_state(on: bool, done: float, id: int) -> void:
+func _apply_state(on: bool, done: float, id: int, rate: float) -> void:
 	## This function runs on a client with the server's view of the air
 	# on: whether it is rough
 	# done: seconds of climbing done
 	# id: who is at the control (0 = nobody)
+	# rate: how fast they climb
 	active = on
 	progress = done
 	pilot_id = id
+	climb_rate = rate
 
 
 # ---------------- helpers ----------------

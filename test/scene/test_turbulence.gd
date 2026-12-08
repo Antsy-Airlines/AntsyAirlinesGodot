@@ -185,7 +185,7 @@ func test_the_director_can_start_it_once_at_a_time() -> void:
 
 
 func test_a_late_joiner_gets_the_air() -> void:
-	_rough._apply_state(true, 1.5, 3)
+	_rough._apply_state(true, 1.5, 3, 1.0)
 	assert_bool(_rough.active).is_true()
 	assert_float(_rough.progress).is_equal(1.5)
 	assert_int(_rough.pilot_id).is_equal(3)

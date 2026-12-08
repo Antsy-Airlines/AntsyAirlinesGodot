@@ -36,6 +36,7 @@ const ACCENT_DOWN := Color(0.82, 0.55, 0.1) # primary buttons held down
 const GOOD := Color(0.42, 0.86, 0.36) # healthy bars, LANDED, bonuses
 const WARN := Color(1.0, 0.8, 0.2) # half-way bars, warnings that can wait a moment
 const BAD := Color(0.95, 0.3, 0.25) # empty bars, CRASHED, errors, the open door
+const CELL_HOVER := Color(1.0, 1.0, 1.0) # pure white: the border of the picker cell under the mouse
 const STRUCK := Color(0.42, 0.43, 0.48) # values struck through after a crash
 const ITEM_FOOD := Color(1.0, 0.86, 0.25) # food, named in a passenger's request (yellow)
 const ITEM_DRINK := Color(0.35, 0.7, 1.0) # drinks, named in a passenger's request (blue)

@@ -5,6 +5,7 @@ extends Challenge
 ## turns red, it sparks a warning, and Integrity drains until it is fixed. A player brings the toolkit, presses E
 ## at the box to start repairing (E again stops) and stays there until the repair finishes. Walking away or
 ## letting go of the toolkit pauses the repair; what was done so far is kept.
+## A repairer with Electrician training (Upgrade.ELECTRICIAN) repairs trained_speed times as fast.
 ## The server keeps the repair going and decides who repairs; every computer shows the result.
 ## The box's front faces its +z.
 
@@ -20,11 +21,13 @@ const BROKEN_LIGHT := Color(1.0, 0.15, 0.1) # red while broken
 @export var integrity: Integrity # the integrity it drains
 @export var repair_time: float = 5.0 # seconds of repairing to fix it
 @export var drain_per_sec: float = 1.5 # integrity lost every second it is broken
+@export var trained_speed: float = 2.0 # how many times as fast a repairer with Electrician training repairs
 
 # Declaring tracking variables
 var broken: bool = false # true while it needs repairing, on every computer
 var progress: float = 0.0 # seconds of repair done, on every computer
 var repairer_id: int = 0 # who is repairing it (0 = nobody), on every computer
+var repair_rate: float = 1.0 # seconds of repair done per second by the current repairer, on every computer
 var broken_for: float = 0.0
 var _light_mat: StandardMaterial3D # the light on the front, green or red
 var _warning: WorldLabel # text over the box while it is broken
@@ -46,7 +49,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	# repairing on every computer (the server's count is the one that matters)
 	if broken and repairer_id != 0:
-		progress += delta
+		progress += delta * repair_rate
 	_show_box()
 	_sound_repair()
 
@@ -94,9 +97,15 @@ func interact(id: int) -> void:
 		return
 
 	if repairer_id == id:
-		_set_repairer.rpc(0, progress)
+		_set_repairer.rpc(0, progress, 1.0)
 	elif repairer_id == 0 and toolkit != null and toolkit.holds(id):
-		_set_repairer.rpc(id, progress)
+		_set_repairer.rpc(id, progress, rate_for(id))
+
+
+func rate_for(id: int) -> float:
+	## This function says how fast a player repairs: trained_speed with Electrician training, 1 otherwise (server)
+	# id: the player
+	return trained_speed if Wallet.has_upgrade(_player(id), Upgrade.ELECTRICIAN) else 1.0
 
 
 func percent() -> int:
@@ -147,7 +156,7 @@ func _while_broken(delta: float) -> void:
 
 	# walked off or put the toolkit down: the repair pauses, keeping what was done
 	if not _can_keep_repairing(repairer_id):
-		_set_repairer.rpc(0, progress)
+		_set_repairer.rpc(0, progress, 1.0)
 		return
 	if progress >= repair_time:
 		fixed.emit([repairer_id], broken_for)
@@ -170,16 +179,19 @@ func _set_broken(on: bool) -> void:
 	broken = on
 	progress = 0.0
 	repairer_id = 0
+	repair_rate = 1.0
 	Sfx.play(&"electrical_failure" if on else &"challenge_fixed", global_position)
 
 
 @rpc("authority", "call_local", "reliable")
-func _set_repairer(id: int, done: float) -> void:
+func _set_repairer(id: int, done: float, rate: float) -> void:
 	## This function runs on everyone when someone starts or stops repairing
 	# id: who repairs now (0 = nobody)
 	# done: seconds of repair done so far, so every computer agrees
+	# rate: how fast they repair (see rate_for)
 	repairer_id = id
 	progress = done
+	repair_rate = rate
 
 
 # ---------------- showing it ----------------
@@ -258,18 +270,20 @@ func _sound_repair() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _request_state() -> void:
 	## This function runs on the server when a computer loads the airport and asks about the box
-	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), broken, progress, repairer_id)
+	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), broken, progress, repairer_id, repair_rate)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _apply_state(on: bool, done: float, id: int) -> void:
+func _apply_state(on: bool, done: float, id: int, rate: float) -> void:
 	## This function runs on a client with the server's view of the box
 	# on: whether it is broken
 	# done: seconds of repair done
 	# id: who is repairing (0 = nobody)
+	# rate: how fast they repair
 	broken = on
 	progress = done
 	repairer_id = id
+	repair_rate = rate
 
 
 # ---------------- helpers ----------------

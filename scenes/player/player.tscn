@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://scripts/player/life.gd" id="16_life"]
 [ext_resource type="Script" path="res://scripts/player/spectator.gd" id="17_spectator"]
 [ext_resource type="PackedScene" path="res://scenes/ui/spectate_hud.tscn" id="18_spectatehud"]
+[ext_resource type="Script" path="res://scripts/player/wallet.gd" id="19_wallet"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_dkdl3"]
 radius = 0.3071289
@@ -1245,6 +1246,9 @@ script = ExtResource("14_carry")
 
 [node name="Life" type="Node" parent="." unique_id=1592640140]
 script = ExtResource("16_life")
+
+[node name="Wallet" type="Node" parent="." unique_id=1592640150]
+script = ExtResource("19_wallet")
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="." unique_id=1413111630]
 replication_config = SubResource("SceneReplicationConfig_g2els")

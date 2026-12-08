@@ -9,6 +9,8 @@ ambient_light_energy = 0.55
 
 [node name="ItemCell" type="Button"]
 custom_minimum_size = Vector2(176, 216)
+focus_mode = 0
+theme_type_variation = &"PickerCell"
 script = ExtResource("1_cell")
 
 [node name="Box" type="VBoxContainer" parent="."]

@@ -186,11 +186,14 @@ func test_pressing_e_at_the_counter_takes_food_and_at_the_door_opens_it() -> voi
 	_face(me, _counter("food").global_position)
 	await await_millis(100)
 
-	# E opens the picker, a second E takes the cell with the focus (the first)
+	# E opens the picker, a click takes a cell (the first); E again does nothing while it is open
 	_press("interact")
 	await await_millis(50)
 	assert_bool(_service.picker.is_open()).is_true()
 	_press("interact")
+	await await_millis(50)
+	assert_bool(_service.picker.is_open()).is_true()
+	_service.picker.cells()[0].pressed.emit()
 	await await_millis(50)
 	assert_bool(_service.picker.is_open()).is_false()
 	assert_str(_service.held.get(1, "")).is_equal("red_chips")
@@ -222,18 +225,14 @@ func _press(action: String) -> void:
 		Input.parse_input_event(ev)
 
 
-func test_wasd_moves_the_focus_and_e_takes_that_one() -> void:
+func test_clicking_a_cell_takes_that_one() -> void:
 	var me = _at_counter("water")
 	_face(me, _counter("water").global_position)
 	await await_millis(100)
 	_press("interact")
 	await await_millis(50)
-	assert_str(get_viewport().gui_get_focus_owner().item_id).is_equal("water")
-	_press("move_right")
-	_press("move_right")
-	await await_millis(50)
-	assert_str(get_viewport().gui_get_focus_owner().item_id).is_equal("orange_juice")
-	_press("interact")
+	var juice = _service.picker.cells().filter(func(cell): return cell.item_id == "orange_juice")
+	juice[0].pressed.emit()
 	await await_millis(50)
 	assert_str(_service.held.get(1, "")).is_equal("orange_juice")
 	assert_str(me.carry.item).is_equal("water")
