@@ -68,12 +68,19 @@ func _fakes(count: int, weights: Array[float] = []) -> Array:
 
 func test_runs_every_challenge_in_the_airport() -> void:
 	var names = _director.challenges.map(func(c): return str(c.name))
-	assert_array(names).contains_exactly(["FoodService", "EmergencyDoor", "ElectricalBox", "Turbulence", "PassengerEscort", "RouteChange", "EngineFailure"])
+	assert_array(names).contains_exactly(["FoodService", "EmergencyDoor", "ElectricalBox", "Turbulence", "PassengerEscort", "RouteChange", "EngineFailure", "LooseLuggage", "Depressurization"])
 	for c in _director.challenges:
 		assert_bool(c.has_method("can_start") and c.has_method("start") and c.has_method("active_count")).is_true()
 
 
 func test_starts_a_real_challenge_in_flight() -> void:
+	# A random pick can start a hazard that also spills luggage. Use a real
+	# challenge with a single active instance to check the director's timing.
+	var emergency_door := _world.airport.get_node("Plane/EmergencyDoor") as Node
+	var challenges: Array[Node] = [emergency_door]
+	var weights: Array[float] = [1.0]
+	_director.challenges = challenges
+	_director.weights = weights
 	_world.airport.get_node("Plane/Passengers").seat_everyone()
 	_director._next_in = 0.0
 	_takeoff.phase = _takeoff.Phase.FLYING

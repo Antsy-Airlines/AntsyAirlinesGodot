@@ -149,8 +149,9 @@ theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Center/Card/Box"]
 layout_mode = 2
+theme_type_variation = &"DisplayLabel"
 theme_override_colors/font_color = Color(1, 0.95, 0.86, 1)
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 52
 text = "Antsy Airlines"
 horizontal_alignment = 1
 

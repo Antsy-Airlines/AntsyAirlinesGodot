@@ -195,13 +195,14 @@ func _ground_at(spot: Vector3, crate: Node3D) -> Vector3:
 	# spot: point above the floor
 	# crate: the crate being put down (skipped, so the ray doesn't hit its own top)
 	var query = PhysicsRayQueryParameters3D.create(spot + Vector3.UP, spot + Vector3.DOWN * 5.0)
-	query.exclude = [crate.get_rid()]
-
 	# skipping the carriers too, so the crate doesn't land on a player's head
+	# (built first and then set: query.exclude hands back a copy, so appending to it does nothing)
+	var skip: Array[RID] = [crate.get_rid()]
 	for id in [crate.holder_id, crate.helper_id]:
 		var p = _player(id)
 		if p != null:
-			query.exclude.append(p.get_rid())
+			skip.append(p.get_rid())
+	query.exclude = skip
 
 	var hit = get_world_3d().direct_space_state.intersect_ray(query)
 	if hit:

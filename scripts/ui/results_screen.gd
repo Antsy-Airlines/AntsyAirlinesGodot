@@ -6,7 +6,7 @@ extends CanvasLayer
 ## Sits under the flight results and listens to it. Hidden until the flight ends.
 
 # Declaring Default/Const variables
-const RatingHud := preload("res://scripts/ui/rating_hud.gd") # GOOD_COLOR and BAD_COLOR
+const TopBar := preload("res://scripts/ui/top_bar.gd") # GOOD_COLOR and BAD_COLOR
 const TILE_STYLE := preload("res://scenes/ui/hud_panel_style.tres") # the crew tiles, like the HUD panels
 const TEXT_COLOR := Color(0.92, 0.94, 0.98) # names and plain values, like the HUD labels
 const AMBER := Color(0.98, 0.66, 0.22) # the stats line and the payout, like the title screen button
@@ -75,12 +75,12 @@ func _show(results: Dictionary) -> void:
 
 	# the header and the card's colours: green and plain for a landing, red for a crash
 	_header.text = "LANDED" if landed else "CRASHED"
-	_header.add_theme_color_override("font_color", RatingHud.GOOD_COLOR if landed else RatingHud.BAD_COLOR)
+	_header.add_theme_color_override("font_color", TopBar.GOOD_COLOR if landed else TopBar.BAD_COLOR)
 	_crew_count.text = "Crew of %d" % results.crew.size()
 	_dim.color = DIM_COLOR if landed else CRASH_DIM_COLOR
 	var style: StyleBoxFlat = _card.get_theme_stylebox("panel").duplicate()
 	if not landed:
-		style.border_color = Color(RatingHud.BAD_COLOR, 0.35)
+		style.border_color = Color(TopBar.BAD_COLOR, 0.35)
 	_card.add_theme_stylebox_override("panel", style)
 
 	# one tile per player (award rules aren't picked yet, so just the stats)
@@ -92,9 +92,9 @@ func _show(results: Dictionary) -> void:
 	# the breakdown, struck through on a crash
 	_set_value(_cargo_value, "$%d" % results.cargo_value, TEXT_COLOR, landed)
 	_set_value(_rating_value, "%.1f / 5" % results.rating, TEXT_COLOR, landed)
-	_set_value(_bonus_value, "+$%d" % results.fix_bonus, RatingHud.GOOD_COLOR, landed)
-	_set_value(_damage_value, "-$%d" % results.damage_cost, RatingHud.BAD_COLOR, landed)
-	_payout_value.add_theme_color_override("font_color", AMBER if landed else RatingHud.BAD_COLOR)
+	_set_value(_bonus_value, "+$%d" % results.fix_bonus, TopBar.GOOD_COLOR, landed)
+	_set_value(_damage_value, "-$%d" % results.damage_cost, TopBar.BAD_COLOR, landed)
+	_payout_value.add_theme_color_override("font_color", AMBER if landed else TopBar.BAD_COLOR)
 
 	_show_airline(results)
 	replay_button.visible = landed and _runtime() != null and bool(_runtime().call("can_replay_landing"))
@@ -127,7 +127,7 @@ func _show_airline(results: Dictionary) -> void:
 	airline_line.visible = true
 	var text = "[center]%s (pay x%.1f)  ·  Airline bank [b][color=#%s]$%d[/color][/b]" % [results.route, float(results.route_pay), AMBER.to_html(false), int(results.bank)]
 	for route_name in results.get("unlocked", []):
-		text += "\n[color=#%s][b]New route unlocked: %s![/b][/color]" % [RatingHud.GOOD_COLOR.to_html(false), route_name]
+		text += "\n[color=#%s][b]New route unlocked: %s![/b][/color]" % [TopBar.GOOD_COLOR.to_html(false), route_name]
 	airline_line.text = text + "[/center]"
 
 
