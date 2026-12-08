@@ -18,6 +18,7 @@ func before_test() -> void:
 	# the lobby adds the runtime to the airport in the game
 	_runtime = load("res://scenes/cutscenes/cutscene_runtime.tscn").instantiate() as RuntimeScript
 	_runtime.play_loading_intro = false # the tests start the intro themselves
+	_runtime.allow_headless_playback = true
 	_world.airport.add_child(_runtime)
 	_director = _runtime.director
 	await await_idle_frame()
