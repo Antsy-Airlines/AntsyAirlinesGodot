@@ -41,6 +41,10 @@ func _ready() -> void:
 	HighLevelNetworkHandler.game_started.connect(_on_game_started)
 	_start_button.pressed.connect(_on_start)
 
+	# alone there is no lobby to leave, just the game
+	if HighLevelNetworkHandler.is_singleplayer:
+		_leave_button.text = "Quit to title"
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	# if it isn't Esc, the player and camera handle it
@@ -95,7 +99,10 @@ func _show_room(host: int, count: int, started: bool) -> void:
 
 	# host sees what they need, everyone else sees they are waiting
 	_status_panel.visible = true
-	if is_host:
+	if HighLevelNetworkHandler.is_singleplayer:
+		_status_label.text = "Singleplayer"
+		_status_hint.text = "Esc to start"
+	elif is_host:
 		_status_label.text = "You're the host"
 		_status_hint.text = players + (" · Esc to start" if enough else " · need %d to start" % HighLevelNetworkHandler.MIN_PLAYERS)
 	else:

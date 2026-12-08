@@ -120,6 +120,48 @@ func test_a_front_desk_problem_unlocks_the_buttons() -> void:
 	assert_bool(title.get_node("%NameInput").editable).is_true()
 
 
+func test_the_first_page_offers_the_modes() -> void:
+	var title = _title()
+	assert_bool(title.get_node("%ModeMenu").visible).is_true()
+	assert_bool(title.get_node("%MultiplayerMenu").visible).is_false()
+	assert_bool(title.get_node("%QuitButton").visible).is_true()
+
+
+func test_multiplayer_shows_the_lobby_page_and_back_returns() -> void:
+	var title = _title()
+	title.get_node("%MultiplayerButton").pressed.emit()
+	assert_bool(title.get_node("%MultiplayerMenu").visible).is_true()
+	assert_bool(title.get_node("%ModeMenu").visible).is_false()
+
+	title.get_node("%BackButton").pressed.emit()
+	assert_bool(title.get_node("%ModeMenu").visible).is_true()
+	assert_bool(title.get_node("%MultiplayerMenu").visible).is_false()
+
+
+func test_a_network_error_opens_the_multiplayer_page() -> void:
+	HighLevelNetworkHandler.last_error = "Can't reach the server."
+	var title = _title()
+	assert_bool(title.get_node("%MultiplayerMenu").visible).is_true()
+	assert_bool(title.get_node("%ModeMenu").visible).is_false()
+
+
+func test_back_is_locked_while_the_front_desk_answers() -> void:
+	var title = _title()
+	title._set_busy(true)
+	assert_bool(title.get_node("%BackButton").disabled).is_true()
+	title._set_busy(false)
+	assert_bool(title.get_node("%BackButton").disabled).is_false()
+
+
+func test_singleplayer_uses_the_saved_name_or_a_stand_in() -> void:
+	_save_name("Remembered")
+	var title = _title()
+	assert_str(title._solo_name()).is_equal("Remembered")
+
+	_save_name("bad!name")
+	assert_str(title._solo_name()).is_equal(TitleScreen.SOLO_NAME)
+
+
 # ---------------- lobby overlay ----------------
 
 func test_the_code_shows_only_once_we_have_one() -> void:
@@ -143,6 +185,17 @@ func test_the_host_sees_the_start_button() -> void:
 	assert_bool(hud.get_node("%StartButton").visible).is_true()
 	assert_bool(hud.get_node("%StartButton").disabled).is_false()
 	assert_str(hud.get_node("%StartButton").text).is_equal("Start game")
+
+
+func test_singleplayer_says_so_instead_of_a_player_count() -> void:
+	HighLevelNetworkHandler.is_singleplayer = true
+	var hud = _hud()
+	hud._show_room(1, 1, false)
+	HighLevelNetworkHandler.is_singleplayer = false
+	assert_str(hud.get_node("%StatusLabel").text).is_equal("Singleplayer")
+	assert_str(hud.get_node("%StatusHint").text).is_equal("Esc to start")
+	assert_bool(hud.get_node("%StartButton").visible).is_true()
+	assert_str(hud.get_node("%LeaveButton").text).is_equal("Quit to title")
 
 
 func test_everyone_else_waits_for_the_host() -> void:
