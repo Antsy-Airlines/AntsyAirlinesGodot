@@ -87,8 +87,8 @@ func buy(upgrade: Upgrade) -> bool:
 @rpc("any_peer", "call_local", "reliable")
 func _request_debug_gift() -> void:
 	## This function runs on the server when a player pressed the debug panel's gift button: adds DEBUG_GIFT
-	# Guard case for release builds, or someone asking for another player's wallet
-	if not OS.is_debug_build() or str(multiplayer.get_remote_sender_id()) != get_parent().name:
+	# Guard case for release builds outside Singleplayer admin, or someone asking for another player's wallet
+	if not (OS.is_debug_build() or HighLevelNetworkHandler.is_admin) or str(multiplayer.get_remote_sender_id()) != get_parent().name:
 		return
 	_set_wallet.rpc(money + DEBUG_GIFT, upgrades, last_earned)
 

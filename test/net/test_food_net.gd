@@ -1,6 +1,6 @@
 extends "res://test/helpers/net_suite.gd"
 ## Food and water over the network: bot players take items from the galley counters by the cockpit (E opens the
-## picker, a second E takes the first variety: red chips for snacks, water for drinks).
+## picker, a click on its first cell takes the first variety: red chips for snacks, water for drinks; E puts it back).
 ## The server decides who holds what, and every computer must show the same hands.
 ## (Requests only open while flying, so their rules are tested offline in test_food_service.gd.)
 
@@ -31,13 +31,14 @@ func _to_counter(item: String) -> void:
 
 
 func _press(watcher: String, check: Callable) -> Dictionary:
-	## This function has bot a press E until the watcher sees what it should do, and returns its last state
+	## This function has bot a press E (or click the picker's first cell, as the picker is mouse only) until the
+	## watcher sees what it should do, and returns its last state
 	# watcher: which bot to watch for the result
 	# check: func(state) -> bool, true once the press did its job
 	var s = {}
 	for attempt in PRESS_TRIES:
-		await _wait_for("a", func(st): return st.prompt != "" or st.get("picker", false), 3.0)
-		await _send("a", "press")
+		var a = await _wait_for("a", func(st): return st.prompt != "" or st.get("picker", false), 3.0)
+		await _send("a", "pick" if a.get("picker", false) else "press")
 		s = await _wait_for(watcher, check, PRESS_WAIT)
 		if not s.is_empty() and check.call(s):
 			return s

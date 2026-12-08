@@ -109,6 +109,8 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_at_toolkit()
 		"press": # press E
 			_press_interact()
+		"pick": # click the first cell of the open item picker (it is mouse only)
+			_pick_first()
 		"drag": # press and keep holding E (leading a passenger)
 			_hold_drag(true)
 		"release": # let go of E
@@ -208,6 +210,15 @@ func _press_interact(action: String = "interact") -> void:
 		ev.action = action
 		ev.pressed = down
 		Input.parse_input_event(ev)
+
+
+func _pick_first() -> void:
+	## This function clicks the first cell of the item picker, if it is open (the picker ignores E)
+	var picker = current_scene.get_node_or_null("Airport/ItemPicker")
+	# Guard case for no picker, or a closed one
+	if picker == null or not picker.is_open() or picker.cells().is_empty():
+		return
+	picker.cells()[0].pressed.emit()
 
 
 func _hold_drag(down: bool) -> void:

@@ -127,6 +127,18 @@ func test_the_first_page_offers_the_modes() -> void:
 	assert_bool(title.get_node("%QuitButton").visible).is_true()
 
 
+func test_the_admin_badge_explains_admin_mode_on_hover() -> void:
+	var title = _title()
+	var info: Control = title.get_node("%AdminInfo")
+	assert_bool(info.visible).is_false()
+	title.get_node("%AdminBadge").mouse_entered.emit()
+	assert_bool(info.visible).is_true()
+	assert_str(title.get_node("%Text").text).contains("F9")
+	assert_float(info.size.y).is_less(info.size.x) # wraps at its set width instead of growing tall
+	title.get_node("%AdminBadge").mouse_exited.emit()
+	assert_bool(info.visible).is_false()
+
+
 func test_multiplayer_shows_the_lobby_page_and_back_returns() -> void:
 	var title = _title()
 	title.get_node("%MultiplayerButton").pressed.emit()
@@ -196,6 +208,17 @@ func test_singleplayer_says_so_instead_of_a_player_count() -> void:
 	assert_str(hud.get_node("%StatusHint").text).is_equal("Esc to start")
 	assert_bool(hud.get_node("%StartButton").visible).is_true()
 	assert_str(hud.get_node("%LeaveButton").text).is_equal("Quit to title")
+
+
+func test_singleplayer_admin_says_so_and_names_the_debug_key() -> void:
+	HighLevelNetworkHandler.is_singleplayer = true
+	HighLevelNetworkHandler.is_admin = true
+	var hud = _hud()
+	hud._show_room(1, 1, false)
+	HighLevelNetworkHandler.is_singleplayer = false
+	HighLevelNetworkHandler.is_admin = false
+	assert_str(hud.get_node("%StatusLabel").text).is_equal("Singleplayer admin")
+	assert_str(hud.get_node("%StatusHint").text).is_equal("Esc to start · F9 debug panel")
 
 
 func test_everyone_else_waits_for_the_host() -> void:

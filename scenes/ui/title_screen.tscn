@@ -83,6 +83,32 @@ layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 text = "Singleplayer"
 
+[node name="AdminButton" type="Button" parent="Center/Card/Box/ModeMenu"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Singleplayer admin"
+
+[node name="AdminBadge" type="PanelContainer" parent="Center/Card/Box/ModeMenu/AdminButton"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -8.0
+offset_right = -8.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_default_cursor_shape = 16
+theme_type_variation = &"Badge"
+
+[node name="Mark" type="Label" parent="Center/Card/Box/ModeMenu/AdminButton/AdminBadge"]
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+text = "?"
+horizontal_alignment = 1
+
 [node name="QuitButton" type="Button" parent="Center/Card/Box/ModeMenu"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -152,3 +178,25 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"GhostButton"
 text = "Back"
+
+[node name="AdminInfo" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+mouse_filter = 2
+
+[node name="Box" type="VBoxContainer" parent="AdminInfo"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Heading" type="Label" parent="AdminInfo/Box"]
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+text = "Singleplayer admin"
+
+[node name="Text" type="Label" parent="AdminInfo/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+autowrap_mode = 3

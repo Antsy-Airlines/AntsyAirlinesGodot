@@ -59,8 +59,19 @@ func test_our_controls_list_shows_every_key() -> void:
 	await await_idle_frame()
 	var hud = player.get_node("ControlsHud")
 	var list: GridContainer = hud.find_child("List", true, false)
-	assert_int(list.get_child_count()).is_equal(hud.ROWS.size() * 2)
+	assert_int(list.get_child_count()).is_equal(hud.shown_rows().size() * 2)
 	assert_str((list.get_child(0) as Label).text).is_equal("WASD")
+
+
+func test_the_controls_list_names_the_debug_key_when_the_panel_is_on() -> void:
+	var player = _world.add_player(1, Vector3.ZERO)
+	await await_idle_frame()
+	var list: GridContainer = player.get_node("ControlsHud").find_child("List", true, false)
+	var keys := []
+	for i in range(0, list.get_child_count(), 2):
+		keys.append((list.get_child(i) as Label).text)
+	assert_bool(DebugPanel.is_enabled()).is_true() # tests run on the editor binary
+	assert_array(keys).contains(["F9"])
 
 
 func test_f1_collapses_the_controls_list() -> void:

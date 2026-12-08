@@ -1,15 +1,15 @@
 extends CanvasLayer
-## Autoload (DebugPanel): one developer panel for every debug action, opened with F9. Each action is a button.
-## Only debug runs get it (OS.is_debug_build(): running from the editor or a debug export). Release exports and
-## dedicated servers never show it, and add_action does nothing there.
+## Autoload (DebugPanel): one developer panel for every debug action, opened with F9 (toggle_debug). Each action is
+## a button. Only runs from the Godot editor and Singleplayer admin (HighLevelNetworkHandler.is_admin) get it.
+## Exported builds in any other mode and dedicated servers never show it, and add_action does nothing there.
 ## Systems add their own actions with add_action(source, ...). An action goes away when its source leaves the tree,
 ## and its button is greyed out while its `available` check says no (e.g. "Land now" outside a flight).
 
 # Declaring Default/Const variables
-const TOGGLE_KEY := KEY_F9 # opens and closes the panel
+const ACTION := &"toggle_debug" # the input action (F9) that opens and closes the panel
 const LAYER := 250 # canvas layer, over every HUD and the scene transition
 const MARGIN := 16 # px: gap between the panel and the screen's top-left corner
-const TITLE := "DEBUG  (F9)" # the panel's heading
+const TITLE := "DEBUG  (%s)" # the panel's heading, %s is the toggle key
 
 # Declaring tracking variables
 var _actions: Array[Dictionary] = [] # each {source: Node, label: String, run: Callable, available: Callable}
@@ -24,9 +24,6 @@ func _ready() -> void:
 	layer = LAYER
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
-	# Guard case for builds and launches that never get the panel
-	if not is_enabled():
-		set_process_unhandled_key_input(false)
 
 
 # Called every frame while the panel is open.
@@ -36,16 +33,17 @@ func _process(_delta: float) -> void:
 
 # Called for key presses nothing else used.
 func _unhandled_key_input(event: InputEvent) -> void:
-	# Guard case for other keys, releases and key repeat
-	if not event.is_pressed() or event.is_echo() or (event as InputEventKey).keycode != TOGGLE_KEY:
+	# Guard case for other keys, releases, key repeat, and runs that never get the panel
+	if event.is_echo() or not event.is_action_pressed(ACTION) or not is_enabled():
 		return
 	set_open(not is_open())
 	get_viewport().set_input_as_handled()
 
 
 func is_enabled() -> bool:
-	## This function says if this computer gets the panel: a debug run with a screen (not a dedicated server)
-	return OS.is_debug_build() and not HighLevelNetworkHandler.is_server_launch()
+	## This function says if this computer gets the panel: a run from the editor, or Singleplayer admin
+	## (never a dedicated server). It can change at runtime: choosing Singleplayer admin turns it on
+	return not HighLevelNetworkHandler.is_server_launch() 			and (OS.has_feature("editor") or HighLevelNetworkHandler.is_admin)
 
 
 func is_open() -> bool:
@@ -136,7 +134,7 @@ func _build() -> void:
 	var column := VBoxContainer.new()
 	_panel.add_child(column)
 	var heading := Label.new()
-	heading.text = TITLE
+	heading.text = TITLE % KeyNames.of(ACTION, "F9")
 	heading.theme_type_variation = &"MutedLabel"
 	column.add_child(heading)
 

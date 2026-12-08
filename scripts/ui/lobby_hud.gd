@@ -162,7 +162,10 @@ func _show_room(host: int, count: int, started: bool) -> void:
 
 	# host sees what they need, everyone else sees they are waiting
 	_status_panel.visible = true
-	if HighLevelNetworkHandler.is_singleplayer:
+	if HighLevelNetworkHandler.is_singleplayer and HighLevelNetworkHandler.is_admin:
+		_status_label.text = "Singleplayer admin"
+		_status_hint.text = "Esc to start · %s debug panel" % KeyNames.of(DebugPanel.ACTION, "F9")
+	elif HighLevelNetworkHandler.is_singleplayer:
 		_status_label.text = "Singleplayer"
 		_status_hint.text = "Esc to start"
 	elif is_host:
