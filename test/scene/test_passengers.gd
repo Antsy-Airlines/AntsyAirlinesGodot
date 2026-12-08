@@ -195,15 +195,22 @@ func test_only_passengers_on_board_talk() -> void:
 	_at(first.board_at + 1.0)
 	_boarding._someone_talks()
 	assert_bool(first.is_talking()).is_true()
-	assert_array(_boarding.BOARDING_LINES).contains([first.line])
+	assert_array(DialogueBank.lines("boarding", first.mood)).contains([first.line])
 
 
-func test_lines_fit_what_they_are_doing() -> void:
+func test_lines_fit_what_they_are_doing_and_their_mood() -> void:
 	_boarding.seat_everyone()
 	var p: Passenger = _boarding.passengers[0]
-	assert_array(_boarding.SEATED_LINES).contains([_boarding.line_for(p)])
+	p.mood = "nervous"
+	assert_array(DialogueBank.lines("seated", "nervous")).contains([_boarding.line_for(p)])
 	_boarding.flying = true
-	assert_array(_boarding.FLIGHT_LINES).contains([_boarding.line_for(p)])
+	assert_array(DialogueBank.lines("flight", "nervous")).contains([_boarding.line_for(p)])
+
+
+func test_every_passenger_gets_a_mood() -> void:
+	var moods = DialogueBank.moods()
+	for p in _boarding.passengers:
+		assert_array(Array(moods)).contains([p.mood])
 
 
 # ---------------- late joiners ----------------
@@ -214,11 +221,16 @@ func test_a_late_joiner_gets_the_same_passengers_and_clock() -> void:
 		names.append(p.seat.name)
 	var last: Passenger = _boarding.passengers[-1]
 
+	var moods = PackedStringArray()
+	for p in _boarding.passengers:
+		moods.append(p.mood)
+
 	# what a client does with the server's answer
-	_boarding._apply_state(names, last.board_at + 0.5)
+	_boarding._apply_state(names, last.board_at + 0.5, moods)
 	assert_int(_boarding.passengers.size()).is_equal(names.size())
 	for i in names.size():
 		assert_str(String(_boarding.passengers[i].seat.name)).is_equal(names[i])
+		assert_str(_boarding.passengers[i].mood).is_equal(moods[i])
 	assert_int(_boarding.passengers[0].state).is_equal(Passenger.State.SEATED)
 	assert_int(_boarding.passengers[-1].state).is_equal(Passenger.State.WALKING)
 
@@ -226,4 +238,4 @@ func test_a_late_joiner_gets_the_same_passengers_and_clock() -> void:
 	await await_idle_frame()
 	for p in _boarding.passengers:
 		assert_object(p.seat.passenger).is_same(p)
-	assert_int(_boarding.get_child_count()).is_equal(names.size())
+	assert_int(_boarding.get_children().filter(func(c): return c is Passenger).size()).is_equal(names.size())

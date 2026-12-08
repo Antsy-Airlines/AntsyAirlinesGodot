@@ -1,0 +1,357 @@
+{
+	"_about": "Everything NPC passengers say (read by scripts/npc/dialogue_bank.gd). Each passenger gets one mood for the whole game (picked by 'mood_weights'); a line comes from lines[situation][their mood], or lines[situation]['any'] when that mood has none. In 'request' lines, {item} becomes the coloured item name.",
+	"mood_weights": {
+		"friendly": 3.0,
+		"awkward": 2.0,
+		"nervous": 2.0,
+		"aggressive": 1.5,
+		"romantic": 1.0
+	},
+	"lines": {
+		"boarding": {
+			"any": [
+				"Excuse me, coming through!",
+				"Is this my row?",
+				"Sorry, sorry...",
+				"Where do I put my bag?",
+				"Window seat, please be a window seat...",
+				"Did I leave the oven on?"
+			],
+			"aggressive": [
+				"Move it, I've got a seat to sit in.",
+				"Who packed this aisle so narrow?",
+				"If my bag doesn't fit, someone's paying.",
+				"Out of my way, I have priority boarding. Probably."
+			],
+			"nervous": [
+				"Is it normal for the door to creak like that?",
+				"I read the safety card four times.",
+				"Okay. Okay. Just a plane. Totally fine.",
+				"Does this airline have... a record?"
+			],
+			"friendly": [
+				"Morning, everyone!",
+				"What a lovely little plane!",
+				"Hi there! Big fan of the uniform.",
+				"Oh, this is going to be fun."
+			],
+			"awkward": [
+				"Sorry, was that your foot? Was that my foot?",
+				"I'll just... squeeze... past...",
+				"Ah. Hello. Hi. Yes. Seat. Mine.",
+				"I waved at you, but you weren't waving at me."
+			],
+			"romantic": [
+				"Ah, the romance of air travel.",
+				"Maybe I'll meet someone special in 3B.",
+				"Every flight is a little love story.",
+				"Those wings... so majestic."
+			]
+		},
+		"seated": {
+			"any": [
+				"I'm hungry.",
+				"When do we leave?",
+				"Is there wifi on this plane?",
+				"This seat doesn't recline...",
+				"Why are the pilots carrying boxes?",
+				"I hope the pilot knows what they're doing.",
+				"Are those crates going to fit?"
+			],
+			"aggressive": [
+				"We were supposed to leave ten minutes ago!",
+				"Who's in charge here? I want a word.",
+				"If that crate touches my seat, I'm suing.",
+				"This armrest is mine. Remember that."
+			],
+			"nervous": [
+				"Do they check the plane before we go? Do they?",
+				"Why is it so quiet? Is quiet bad?",
+				"I counted the exits. There aren't enough.",
+				"Has anyone seen the pilot's license?"
+			],
+			"friendly": [
+				"You're all doing great out there!",
+				"Need a hand with those boxes?",
+				"Comfy seats! Well, seats.",
+				"I brought snacks if anyone wants some!"
+			],
+			"awkward": [
+				"So... do you come here often?",
+				"I have nothing to do with my hands.",
+				"Is it rude to take off my shoes? I already did.",
+				"I've been holding this seatbelt for a while now."
+			],
+			"romantic": [
+				"The light through this window is so dreamy.",
+				"What a handsome cockpit.",
+				"I'm writing a poem about this armrest.",
+				"Someone carrying crates for me? Swoon."
+			]
+		},
+		"flight": {
+			"any": [
+				"I'm hungry.",
+				"Are we there yet?",
+				"Ooh, clouds!",
+				"Is it supposed to shake like that?",
+				"Can I get some peanuts?",
+				"My ears just popped.",
+				"I need the bathroom.",
+				"I can see my house from here!"
+			],
+			"aggressive": [
+				"Smoothest flight ever. NOT.",
+				"Somebody tell the pilot to fly straighter.",
+				"I want to speak to the sky manager.",
+				"That cloud cut us off!"
+			],
+			"nervous": [
+				"Why did that bump feel different?",
+				"Should the wing be doing that?",
+				"I'm not looking down. Nope.",
+				"Is the plane supposed to make that noise?"
+			],
+			"friendly": [
+				"Best view in the world!",
+				"Hey, that island looks like a duck!",
+				"Great flying, everybody!",
+				"I love it up here!"
+			],
+			"awkward": [
+				"I said goodbye to the ground. It didn't say it back.",
+				"Is it weird I clapped when we took off?",
+				"I think my seat neighbour is asleep on me.",
+				"I keep thinking of something to say, and then don't."
+			],
+			"romantic": [
+				"Look at that sunset... I mean, cloud.",
+				"Flying through the clouds together. Sigh.",
+				"The sky is so blue. Like your eyes. Anyone's eyes.",
+				"Somewhere down there, true love waits."
+			]
+		},
+		"stare": {
+			"any": [
+				"Can I help you?",
+				"Hello?"
+			],
+			"aggressive": [
+				"What're you looking at?",
+				"Got a staring problem?",
+				"Take a picture, it lasts longer.",
+				"Keep walking, flight attendant."
+			],
+			"nervous": [
+				"I'm sorry, did I do something wrong?",
+				"Is something on my face?",
+				"Am I in the wrong seat? I'll move.",
+				"Please don't kick me off the plane."
+			],
+			"friendly": [
+				"Can I do something for you?",
+				"Hi! Need anything?",
+				"Hey! Nice to see a friendly face.",
+				"Doing alright? You look busy!"
+			],
+			"awkward": [
+				"Ummmm...",
+				"So... hi.",
+				"I'll just... look over here, then.",
+				"Are we... having a moment?"
+			],
+			"romantic": [
+				"I love this eye contact.",
+				"Are you flying this plane, or just my heart?",
+				"Don't stop looking at me like that.",
+				"You come here often? To my seat?"
+			]
+		},
+		"request": {
+			"any": [
+				"Could I get some {item}, please?",
+				"Excuse me, some {item} over here?"
+			],
+			"aggressive": [
+				"I want {item}. Now.",
+				"Where's my {item}? I asked ages ago!",
+				"Bring me {item} or I'm writing a review.",
+				"Hey! {item}! Today!"
+			],
+			"nervous": [
+				"Sorry to bother you... maybe some {item}?",
+				"If it's no trouble... could I have {item}?",
+				"I think I need {item} to calm down.",
+				"Is it okay if I ask for {item}? Is that allowed?"
+			],
+			"friendly": [
+				"When you get a sec, some {item} would be lovely!",
+				"Could I trouble you for some {item}? Thanks!",
+				"I'd love some {item} if you've got it!",
+				"Ooh, is there {item}? I'd love some!"
+			],
+			"awkward": [
+				"Um. {item}? Could I. Is there. {item}?",
+				"Would it be weird if I asked for {item}?",
+				"I've been wanting {item} for a while now. Sorry.",
+				"So, uh, {item}. Is that a thing here?"
+			],
+			"romantic": [
+				"Bring me {item}, and maybe your heart too.",
+				"Nothing says love like {item} at altitude.",
+				"I'd fall for anyone who brought me {item}.",
+				"Some {item}, darling? For me?"
+			]
+		},
+		"request_thanks": {
+			"any": [
+				"Thank you so much!",
+				"Finally!",
+				"You're a lifesaver.",
+				"Mmm, perfect.",
+				"Best crew ever!"
+			],
+			"aggressive": [
+				"Took you long enough.",
+				"Fine. Thanks, I guess.",
+				"About time!"
+			],
+			"nervous": [
+				"Oh, thank you, thank you!",
+				"Sorry for the trouble!",
+				"Phew. Okay. I feel better."
+			],
+			"friendly": [
+				"You're the best!",
+				"Thanks a bunch!",
+				"Five stars from me!"
+			],
+			"awkward": [
+				"Oh! For me? Thanks. Yes. Okay.",
+				"Thanks. I'll... eat it. Or drink it. Thanks.",
+				"I didn't think you'd actually come."
+			],
+			"romantic": [
+				"You remembered me! My hero.",
+				"I'll treasure this forever.",
+				"Our hands touched. Did you feel that?"
+			]
+		},
+		"request_missed": {
+			"any": [
+				"Forget it then...",
+				"Worst flight ever.",
+				"I'm leaving a bad review.",
+				"Does anyone work here?",
+				"Never flying Antsy again."
+			],
+			"aggressive": [
+				"Unbelievable. Absolutely unbelievable.",
+				"I want a refund!",
+				"Where's the manager of this plane?!"
+			],
+			"nervous": [
+				"It's fine. I didn't need it anyway.",
+				"Did I ask wrong?",
+				"Maybe they forgot about me..."
+			],
+			"friendly": [
+				"Aw, no worries. Maybe next time!",
+				"It's okay, you all look busy!"
+			],
+			"awkward": [
+				"Okay. I'll just sit here then.",
+				"Was I supposed to ask louder?"
+			],
+			"romantic": [
+				"Left me waiting... how cruel.",
+				"My heart, and my stomach, are broken."
+			]
+		},
+		"escort_up": {
+			"any": [
+				"I need to stretch my legs!",
+				"Where's the bathroom?",
+				"I can't sit still!",
+				"Just going for a little walk...",
+				"Is that my friend up there?"
+			],
+			"aggressive": [
+				"I'm not sitting in that thing another minute!",
+				"I'll walk where I want!"
+			],
+			"nervous": [
+				"I need to move, I'm too jittery!",
+				"Where's the nearest exit? Just checking."
+			],
+			"friendly": [
+				"Gonna say hi to everyone!",
+				"Time for a little stroll!"
+			],
+			"awkward": [
+				"I'm going to... stand. For a bit.",
+				"My leg fell asleep. Both of them."
+			],
+			"romantic": [
+				"I must find the one in row two!",
+				"A walk down the aisle... how romantic."
+			]
+		},
+		"escort_knocked": {
+			"any": [
+				"Whoa!",
+				"Aaah!",
+				"My drink!",
+				"Hold on to something!"
+			],
+			"aggressive": [
+				"Who's driving this thing?!",
+				"Hey! Watch it!"
+			],
+			"nervous": [
+				"We're going down! We're going down!",
+				"I knew it! I knew it!"
+			],
+			"friendly": [
+				"Whee! Oh no!",
+				"Oopsie daisy!"
+			],
+			"awkward": [
+				"Oh. I'm on the floor now.",
+				"Sorry! Sorry. Not my fault. Sorry."
+			],
+			"romantic": [
+				"Catch me!",
+				"I'm falling... for you!"
+			]
+		},
+		"escort_thanks": {
+			"any": [
+				"Sorry about that.",
+				"Okay, okay, I'll sit.",
+				"Much better.",
+				"Thanks for the help!"
+			],
+			"aggressive": [
+				"Fine. I'm sitting. Happy?",
+				"Don't push it."
+			],
+			"nervous": [
+				"Thank you, I was getting lost.",
+				"Am I in trouble? Please say no."
+			],
+			"friendly": [
+				"Thanks, friend!",
+				"You're a star!"
+			],
+			"awkward": [
+				"So that happened. Thanks.",
+				"We don't have to talk about it."
+			],
+			"romantic": [
+				"Walk me to my seat anytime.",
+				"Same time next flight?"
+			]
+		}
+	}
+}

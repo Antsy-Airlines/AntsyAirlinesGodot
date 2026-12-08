@@ -106,3 +106,28 @@ func test_a_late_joiner_catches_up_with_boarding() -> void:
 	assert_float(absf(a.boarding_time - c.boarding_time)).is_less(CLOCK_SLACK)
 	assert_int(int(c.passengers[c.order[0]].state)).is_not_equal(Passenger.State.WAITING)
 	_check_seats(c, "c")
+	# the late joiner gets every passenger's mood too
+	for seat_name in a.order:
+		assert_str(c.passengers[seat_name].mood).is_equal(a.passengers[seat_name].mood)
+
+
+func test_passengers_look_at_the_same_player_everywhere() -> void:
+	await _start_game(["a", "b"])
+	var first = (await _send("a", "state")).order[0]
+	var seated = func(s): return int(s.passengers[first].state) == Passenger.State.SEATED
+	var a = await _wait_for("a", seated, BOARD_WAIT)
+	assert_bool(seated.call(a)).override_failure_message("a never saw %s's passenger sit down" % first).is_true()
+
+	# every computer knows the same moods
+	var b = await _send("b", "state")
+	for seat_name in a.order:
+		assert_str(b.passengers[seat_name].mood).is_equal(a.passengers[seat_name].mood)
+
+	# a walks up in front of them: both screens show them looking at a
+	var spot: Array = a.passengers[first].front
+	await _send("a", "tp %f %f %f 180" % [spot[0], spot[1], spot[2]])
+	var looking = func(s): return int(s.passengers[first].look) == int(a.id)
+	a = await _wait_for("a", looking, 5.0)
+	b = await _wait_for("b", looking, 5.0)
+	assert_bool(looking.call(a)).override_failure_message("a's passenger looks at %s, not a" % a.passengers[first].look).is_true()
+	assert_bool(looking.call(b)).override_failure_message("b's passenger looks at %s, not a" % b.passengers[first].look).is_true()
