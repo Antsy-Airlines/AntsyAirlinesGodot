@@ -112,14 +112,18 @@ func test_host_leaving_hands_the_room_over() -> void:
 func test_a_late_joiner_goes_straight_to_the_airport_in_a_free_slot() -> void:
 	await _start_room()
 	await _joined("a")
-	await _joined("b")
+	var b = await _joined("b")
 	await _joined("c")
+	var departing_id := str(int(b.id))
+	var room = await _wait_for("a", func(s): return s.count == 3 and s.players.has(departing_id))
+	assert_int(int(room.get("count", 0))).is_equal(3)
 	await _send("a", "start")
 	await _wait_for("a", func(s): return s.started)
 
-	# b leaves, so slot 1 is free for the next player
+	# Wait for the server to publish the departure before filling the freed slot.
 	await _send("b", "leave")
-	await _wait_for("a", func(s): return s.count == 2)
+	room = await _wait_for("a", func(s): return s.count == 2 and not s.players.has(departing_id))
+	assert_int(int(room.get("count", 0))).is_equal(2)
 
 	var d = await _joined("d")
 	d = await _wait_for("d", func(s): return s.started and not s.crates.is_empty())
