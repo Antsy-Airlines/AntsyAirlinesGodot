@@ -18,8 +18,12 @@ var _interaction_process_was_on := true
 var _interaction_input_was_on := true
 
 
+# Scene tests exercise playback logic without a display. Server instances keep the default.
+var allow_headless_playback := false
+
+
 func _ready() -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" and not allow_headless_playback:
 		queue_free()
 		return
 	takeoff.phase_changed.connect(_on_takeoff_phase_changed)

@@ -18,6 +18,7 @@ func before_test() -> void:
 	_landing = _world.airport.get_node("Plane/Landing")
 	_runtime = load("res://scenes/cutscenes/cutscene_runtime.tscn").instantiate() as RuntimeScript
 	_runtime.play_loading_intro = false
+	_runtime.allow_headless_playback = true
 	_world.airport.add_child(_runtime)
 	_recorder = _runtime.landing_recorder
 	await await_idle_frame()
