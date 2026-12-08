@@ -11,7 +11,11 @@ extends Node3D
 ## each computer moving them from what the server told it.
 ## Speech types itself out a letter at a time with a short blip in the passenger's own voice (a pitch picked
 ## from their name, so every computer hears the same voice). That runs locally on each computer from the same
-## say() call; a dedicated server shows the whole line at once and stays quiet.
+## say() call; a dedicated server shows the whole line at once and stays quiet. Lines are BBCode (SpeechBubble),
+## so a request can name its item in colour; a request's line stays up until the request closes (ask).
+## Every passenger has a mood for the whole game (DialogueBank), which picks the lines they say.
+## Their head turns to whoever they look at (look_target, set by PassengerGaze on every computer, or their leader
+## while led), using the player's own head turner (HeadLook) on their borrowed body.
 
 enum State { WAITING, WALKING, SITTING_DOWN, SEATED, OUT }
 enum OutStep { GETTING_UP, ROAMING, LED, GOING_BACK } # what a passenger out of their seat is doing
@@ -29,6 +33,7 @@ const BUBBLE_FADE := 0.5 # seconds of that the bubble spends fading out
 const BUBBLE_HEIGHT := 2.05 # metres above the feet for the bottom of the bubble while standing
 const SEATED_BUBBLE_HEIGHT := 1.4 # metres above the seated origin, low enough to stay under the overhead bins
 const OUT_BUBBLE_RAISE := 0.35 # extra metres for the speech bubble out of the seat, so it clears the "!" warning
+const REQUEST_RAISE := 0.2 # extra metres for the speech bubble while asking, to fit the countdown under it
 const LED_CATCH_UP := 6.0 # how fast a led passenger closes the gap (per second, times the gap), so they keep up with a player
 const ARRIVE_DIST := 0.02 # metres from a spot that counts as there
 const MAX_STEP := 0.25 # longest step (seconds) a passenger out of their seat moves at once, so a jump in the clock never teleports them
@@ -52,20 +57,19 @@ const BLIP_DUTY := 0.35 # 0 to 1: how much of each wave is high (0.5 = plain squ
 const BLIP_LOUDNESS := 0.35 # 0 to 1 of full scale at the start (fades to 0 by the end)
 const BLIP_SLOT := &"passenger_blip" # Sfx slot that replaces the generated blip once a file is there
 
-# controls for the food and water thought cloud
-const CLOUD_ICONS := {
-	"food": preload("res://assets/challenges/food.png"),
-	"water": preload("res://assets/challenges/water.png"),
-}
-const CLOUD_CALM := Color.WHITE # plenty of time left (the cloud picture's own colours)
-const CLOUD_HURRY := UiPalette.ACCENT # amber at half time
-const CLOUD_LATE := UiPalette.BAD # red when time is almost up
+# controls for the food and water request countdown
+const COUNTDOWN_CALM := UiPalette.TEXT # plenty of time left
+const COUNTDOWN_HURRY := UiPalette.ACCENT # amber at half time
+const COUNTDOWN_LATE := UiPalette.BAD # red when time is almost up
+
+# controls for looking at someone
+const LOOK_SPEED := 5.0 # how quickly the head turns to a new look (per second; higher is snappier)
+const LOOK_FIELD := deg_to_rad(100.0) # radians either side of straight ahead someone can be and still be looked at
+const EYE_HEIGHT := 1.55 # metres above a player's feet that a passenger looks at
 
 # Getting References for everyone in the scene
-@onready var bubble: WorldLabel = $Bubble # the speech bubble over the head
-@onready var request: Node3D = $Request # thought cloud for food or water, with a countdown beside it
-@onready var _cloud: Sprite3D = $Request/Cloud # the cloud itself (changes colour as time runs out)
-@onready var _icon: Sprite3D = $Request/Icon # food or water picture inside the cloud
+@onready var bubble: SpeechBubble = $Bubble # the speech bubble over the head
+@onready var request: Node3D = $Request # shown while they wait for food or water: the countdown under their request
 @onready var _time_label: WorldLabel = $Request/Time # seconds left
 @onready var warning: WorldLabel = $Warning # the "!" over a passenger who left their seat, seen through the seats
 
@@ -77,14 +81,18 @@ var _route: PackedVector3Array = [] # corners of the walk, in the parent's space
 var _sit: Transform3D # where the seated pose goes, in the parent's space
 var _anim: AnimationPlayer # the borrowed animations
 var _tint_color: Color = Color.WHITE # colour multiplied over the clothes
+var mood: String = DialogueBank.ANY # their personality for the whole game: which lines they say (see DialogueBank)
 var _bubble_tween: Tween # the bubble's fade, if one is playing
 var _last_time: float = 0.0 # the clock at the last update, so out of the seat we know how much time went by
 
 # tracking speech
 static var _blip_stream: AudioStreamWAV = null # the blip sound, made once and shared by every passenger
-var line: String = "" # the whole line being said (the bubble may still be typing it out)
+var line: String = "" # the whole line being said, BBCode (the bubble may still be typing it out)
+var _plain: String = "" # the line without its tags: the letters that get typed out
+var _hold: bool = false # true while the line is a request, which stays up until the request closes
 var _voice: AudioStreamPlayer3D = null # plays the blips (none on a dedicated server)
 var _shown: int = 0 # letters of the line in the bubble so far
+var _bubble_base: float = SEATED_BUBBLE_HEIGHT # metres up for the bubble before raising it for a request
 var _type_wait: float = 0.0 # seconds until the next letter
 var _last_blip: int = -1000000 # msec (engine ticks) of the last blip, for BLIP_GAP
 
@@ -96,6 +104,12 @@ var _eased: float = 0.0 # 0 to 1 through getting up or sitting down
 var _ease_from: Transform3D # where sitting back down starts from
 var _lead_spot: Vector3 # while led: where they should be, in the parent's space
 var _lead_look: Vector3 # while led: who they face (the leader), in the parent's space
+
+# tracking where they look
+var head_look: Vector2 = Vector2.ZERO # radians (yaw, pitch) the head is turned, read by HeadLook
+var look_target: Node3D = null # the player they look at (null = nobody), set on every computer by PassengerGaze
+var _skeleton: Skeleton3D # the borrowed skeleton, to find where the head is
+var _head_bone: int = -1 # the head bone's index
 
 
 # Called when the node enters the scene tree for the first time.
@@ -125,32 +139,36 @@ func _process(delta: float) -> void:
 	## This function types the line on by however many letters are due this frame
 	# delta: seconds since the last frame
 	_type_wait -= delta
-	while _type_wait <= 0.0 and _shown < line.length():
-		var character = line[_shown]
+	while _type_wait <= 0.0 and _shown < _plain.length():
+		var character = _plain[_shown]
 		_shown += 1
-		bubble.text = line.left(_shown)
+		bubble.visible_characters = _shown
 		_type_wait += char_time(character)
 		if makes_blip(character):
 			_blip(character)
 
-	# typed out: the bubble's time starts now
-	if _shown >= line.length():
+	# typed out: the bubble's time starts now (a request stays up)
+	if _shown >= _plain.length():
 		set_process(false)
-		_start_fade()
+		if not _hold:
+			_start_fade()
 
 
-func setup(new_seat: Seat, route: PackedVector3Array, sit: Transform3D, start: float, tint: Color) -> void:
+func setup(new_seat: Seat, route: PackedVector3Array, sit: Transform3D, start: float, tint: Color,
+		new_mood: String = DialogueBank.ANY) -> void:
 	## This function gives the passenger their seat and the way there (call before adding to the tree)
 	# new_seat: the seat they walk to
 	# route: corners of the walk in the parent's space, from the door to the standing spot in the row
 	# sit: the seated transform in the parent's space
 	# start: boarding-clock seconds when they appear at the door
 	# tint: colour multiplied over their clothes, so passengers don't all look the same
+	# new_mood: their personality, which picks their lines (see DialogueBank)
 	seat = new_seat
 	_route = route
 	_sit = sit
 	board_at = start
 	_tint_color = tint
+	mood = new_mood
 
 
 func walk_time() -> float:
@@ -225,6 +243,7 @@ func update(time: float) -> void:
 	# time: boarding-clock seconds
 	var delta = clampf(time - _last_time, 0.0, MAX_STEP)
 	_last_time = time
+	_update_look(delta)
 
 	# out of the seat they move by themselves, not from the clock
 	if _out:
@@ -242,19 +261,23 @@ func update(time: float) -> void:
 
 	if state == State.WALKING:
 		_play("Walk", WALK_ANIM_SPEED)
-		bubble.position.y = BUBBLE_HEIGHT
+		_place_bubble(BUBBLE_HEIGHT)
 	else:
 		_play("sit", 1.0)
-		bubble.position.y = SEATED_BUBBLE_HEIGHT
+		_place_bubble(SEATED_BUBBLE_HEIGHT)
 
 
-func say(text: String) -> void:
+func say(text: String, hold: bool = false) -> void:
 	## This function types a line out in the speech bubble, keeps it up for a few seconds, then fades it out
-	# text: what the passenger says (replaces a line still being typed)
+	# text: what the passenger says, BBCode (replaces a line still being typed)
+	# hold: true to keep it up until another line or clear_request (a request)
 	line = text
+	_plain = SpeechBubble.plain_text(text)
+	_hold = hold
+	bubble.text = text
+	bubble.no_depth_test = hold # a request shows through the seats, so it is seen from down the aisle
 	bubble.visible = true
 	bubble.modulate.a = 1.0
-	bubble.outline_modulate.a = 1.0
 
 	# starting over, if they were already talking
 	if _bubble_tween != null:
@@ -262,17 +285,29 @@ func say(text: String) -> void:
 		_bubble_tween = null
 
 	# Guard case for a dedicated server (nobody watches it type) or nothing to type
-	if HighLevelNetworkHandler.is_server_launch() or text.is_empty():
-		bubble.text = text
-		_shown = text.length()
+	if HighLevelNetworkHandler.is_server_launch() or _plain.is_empty():
+		_shown = _plain.length()
+		bubble.visible_characters = -1
 		set_process(false)
-		_start_fade()
+		if not hold:
+			_start_fade()
 		return
 
-	bubble.text = ""
 	_shown = 0
+	bubble.visible_characters = 0
 	_type_wait = 0.0
 	set_process(true)
+
+
+func ask(text: String) -> void:
+	## This function says a request (BBCode naming the item) and keeps it up until the request closes
+	# text: the request line
+	say(text, true)
+
+
+func shown_text() -> String:
+	## This function gives the letters of the line on show in the bubble right now, without tags
+	return _plain.left(_shown)
 
 
 func is_typing() -> bool:
@@ -360,7 +395,6 @@ func _start_fade() -> void:
 	_bubble_tween = create_tween()
 	_bubble_tween.tween_interval(BUBBLE_TIME - BUBBLE_FADE)
 	_bubble_tween.tween_property(bubble, "modulate:a", 0.0, BUBBLE_FADE)
-	_bubble_tween.parallel().tween_property(bubble, "outline_modulate:a", 0.0, BUBBLE_FADE)
 	_bubble_tween.tween_callback(bubble.hide)
 
 
@@ -369,32 +403,109 @@ func is_talking() -> bool:
 	return bubble.visible
 
 
-func show_request(item: String, time_left: float, time_limit: float) -> void:
-	## This function shows the thought cloud with what they want and how long they will still wait
-	# item: "food" or "water"
+func show_request(time_left: float, time_limit: float) -> void:
+	## This function shows the countdown under their request: how long they will still wait
 	# time_left: seconds before they give up
 	# time_limit: seconds they wait in total
-	request.visible = true
-	_icon.texture = CLOUD_ICONS.get(item)
+	if not request.visible:
+		request.visible = true
+		_place_bubble(_bubble_base)
 	_time_label.text = "%ds" % ceili(time_left)
+	_time_label.modulate = countdown_color(time_left, time_limit)
 
-	# white while there is time, amber at half time, red near the end
+
+static func countdown_color(time_left: float, time_limit: float) -> Color:
+	## This function gives the countdown's colour: plain while there is time, amber at half time, red at the end
+	# time_left: seconds before they give up
+	# time_limit: seconds they wait in total
 	var left = clampf(time_left / maxf(time_limit, 0.01), 0.0, 1.0)
-	var color = CLOUD_LATE.lerp(CLOUD_HURRY, left * 2.0)
 	if left > 0.5:
-		color = CLOUD_HURRY.lerp(CLOUD_CALM, (left - 0.5) * 2.0)
-	_cloud.modulate = color
-	_time_label.modulate = color
+		return COUNTDOWN_HURRY.lerp(COUNTDOWN_CALM, (left - 0.5) * 2.0)
+	return COUNTDOWN_LATE.lerp(COUNTDOWN_HURRY, left * 2.0)
 
 
 func clear_request() -> void:
-	## This function hides the thought cloud (they got what they wanted, or gave up)
+	## This function hides the countdown and lets the request line fade (they got what they wanted, or gave up)
 	request.visible = false
+	_place_bubble(_bubble_base)
+	# Guard case for no request line up (something else was said since)
+	if not _hold:
+		return
+	_hold = false
+	if not is_typing():
+		_start_fade()
 
 
 func has_request() -> bool:
 	## This function says if they are waiting for food or water
 	return request.visible
+
+
+func _place_bubble(height: float) -> void:
+	## This function puts the speech bubble (and the request countdown under it) at a height over the passenger
+	# height: metres up for the bubble's bottom, before raising it to fit the countdown
+	_bubble_base = height
+	request.position.y = height + REQUEST_RAISE
+	bubble.position.y = height + (REQUEST_RAISE if request.visible else 0.0)
+
+
+func marker_spot() -> Vector3:
+	## This function gives where the E marker over this passenger floats: over them, and over their speech bubble
+	var spot = Interactable.marker_over(self)
+	if bubble.is_visible_in_tree():
+		spot.y = maxf(spot.y, bubble.global_position.y + bubble.text_height() + Interactable.MARKER_GAP)
+	return spot
+
+
+# ---------------- looking at someone ----------------
+
+func look_point() -> Vector3:
+	## This function gives the spot the passenger looks at, global (Vector3.INF for straight ahead):
+	## their leader while led, else whoever PassengerGaze picked
+	if is_led():
+		return get_parent().to_global(_lead_look) + Vector3.UP * EYE_HEIGHT
+	# Guard case for nobody to look at (or someone gone or hidden, like a dead player)
+	if not is_instance_valid(look_target) or not look_target.is_visible_in_tree():
+		return Vector3.INF
+	return look_target.global_position + Vector3.UP * EYE_HEIGHT
+
+
+func sees(point: Vector3) -> bool:
+	## This function says if a spot is far enough in front of the passenger for them to turn their head to it
+	# point: the spot, global
+	var at = to_local(point)
+	return absf(atan2(at.x, at.z)) <= LOOK_FIELD
+
+
+static func look_angles(at: Vector3, head: Vector3) -> Vector2:
+	## This function gives the head turn (yaw, pitch) to look at a spot, both in the passenger's own space
+	## (the rig faces +Z; yaw positive = left, pitch positive = up, like HeadLook); none for a spot behind them
+	# at: the spot looked at
+	# head: where the head is
+	var to = at - head
+	var yaw = atan2(to.x, to.z)
+	# Guard case for a spot too far round to turn to
+	if absf(yaw) > LOOK_FIELD:
+		return Vector2.ZERO
+	return Vector2(yaw, atan2(to.y, Vector2(to.x, to.z).length()))
+
+
+func _update_look(delta: float) -> void:
+	## This function turns the head a little toward where they look, or back to straight ahead
+	# delta: seconds since the last update
+	var want = Vector2.ZERO
+	var point = look_point()
+	if point.is_finite():
+		want = look_angles(to_local(point), _head_position())
+	head_look = head_look.lerp(want, 1.0 - exp(-LOOK_SPEED * delta))
+
+
+func _head_position() -> Vector3:
+	## This function gives where the head is, in the passenger's own space (eye height if the bone is missing)
+	# Guard case for a body without a head bone
+	if _skeleton == null or _head_bone < 0:
+		return Vector3.UP * EYE_HEIGHT
+	return to_local(_skeleton.to_global(_skeleton.get_bone_global_pose(_head_bone).origin))
 
 
 # ---------------- out of their seat ----------------
@@ -492,7 +603,7 @@ func _update_out(delta: float) -> void:
 		OutStep.GOING_BACK:
 			_go_back(delta)
 
-	bubble.position.y = BUBBLE_HEIGHT + OUT_BUBBLE_RAISE
+	_place_bubble(BUBBLE_HEIGHT + OUT_BUBBLE_RAISE)
 	warning.visible = _step == OutStep.GETTING_UP or _step == OutStep.ROAMING
 
 
@@ -514,7 +625,7 @@ func _go_back(delta: float) -> void:
 		_out = false
 		state = State.SEATED
 		warning.visible = false
-		bubble.position.y = SEATED_BUBBLE_HEIGHT
+		_place_bubble(SEATED_BUBBLE_HEIGHT)
 
 
 func _walk_path(delta: float) -> void:
@@ -567,8 +678,11 @@ func _borrow_body() -> void:
 	var mesh: Node3D = player.get_node("CharacterMesh")
 	_anim = player.get_node("AnimationPlayer")
 
-	# the head turner follows a seated player's camera, which a passenger doesn't have
-	mesh.get_node("Armature/Skeleton3D/HeadLook").free()
+	# the head turner follows this passenger's head_look (see look_point), seated or not
+	var head: HeadLook = mesh.get_node("Armature/Skeleton3D/HeadLook")
+	head.only_when_seated = false
+	_skeleton = mesh.get_node("Armature/Skeleton3D")
+	_head_bone = _skeleton.find_bone(head.head_bone)
 
 	# moving them over keeps the animation's root path (../CharacterMesh) working
 	for part in [mesh, _anim]:

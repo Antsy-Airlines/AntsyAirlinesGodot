@@ -8,7 +8,10 @@ extends Challenge
 ## Turbulence can also throw passengers out of their seats (knock_out). They land a few rows away in the aisle and
 ## stay there dazed instead of wandering, and while nobody helps them the scared passengers lower the rating
 ## instead of the plane taking damage. Putting them back is the same: lead them to their row.
-## While leading, the player's hands are full (their Carry holds the passenger: no crates, food or toolkit).
+## While leading, the player's hands are full (their Carry holds the passenger: no crates, food or toolkit), and a
+## red marker over the passenger's seat, seen through everything, shows the leader where to take them (only on the
+## leader's own computer).
+## What passengers say when they get up, are thrown out or sit back down fits their mood (DialogueBank).
 ## The server decides who gets up, where they walk, who leads them and when they are back; every computer moves
 ## the passenger itself from what the server said (passengers aren't networked, see passenger.gd), and the
 ## leaders are players, who are synced already.
@@ -28,25 +31,7 @@ const WANDER_MAX := 5.0 # longest walk
 const THROW_MIN := 1.5 # shortest distance (metres) along the aisle from their row a knocked-out passenger lands
 const THROW_MAX := 3.0 # longest
 const RATING_STEP := 0.05 # the rating is lowered in steps this big, since it only keeps two decimals
-const KNOCKED_LINES: Array[String] = [
-	"Whoa!",
-	"Aaah!",
-	"My drink!",
-	"Hold on to something!",
-]
-const UP_LINES: Array[String] = [
-	"I need to stretch my legs!",
-	"Where's the bathroom?",
-	"I can't sit still!",
-	"Just going for a little walk...",
-	"Is that my friend up there?",
-]
-const THANKS_LINES: Array[String] = [
-	"Sorry about that.",
-	"Okay, okay, I'll sit.",
-	"Much better.",
-	"Thanks for the help!",
-]
+const SEAT_MARKER_HEIGHT := 1.3 # metres over a seat's floor marker that the seat marker's arrow points (over the backrest)
 
 @export var passengers: Boarding # the boarding manager: who is on the plane, and where the aisle is
 @export var integrity: Integrity # the integrity it drains while someone wanders
@@ -60,12 +45,21 @@ var out: Dictionary = {} # seat name -> {"leader": peer id (0 = nobody), "target
 var _walk_in: Dictionary = {} # server: seat name -> seconds until they walk somewhere new (knocked-out passengers walk once, to where they land)
 var _rating_owed: float = 0.0 # server: rating lost so far that is still under one RATING_STEP
 var _ends: Vector2 = Vector2.ZERO # the back and front rows' z along the aisle (worked out once)
+var seat_marker: WorldMarker = null # over the seat of the passenger we lead (our own computer only; null on a dedicated server)
 
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	interact_range = GRAB_RANGE
 	hold_to_use = true # held E leads them, letting go lets go
+
+	# the marker over the seat to take a led passenger to (nobody watches a dedicated server)
+	if not HighLevelNetworkHandler.is_server_launch():
+		seat_marker = WorldMarker.new()
+		seat_marker.name = "SeatMarker"
+		seat_marker.kind = WorldLabel.Kind.DANGER # red, apart from the yellow E marker and the amber task marker
+		seat_marker.see_through = true # seats hide behind each other
+		add_child(seat_marker)
 
 	# everyone but the server asks who is already out of their seat
 	if not multiplayer.is_server():
@@ -78,6 +72,7 @@ func _process(delta: float) -> void:
 	for seat_name in out:
 		out[seat_name].time += delta
 		_lead(seat_name)
+	_place_seat_marker()
 
 	# Guard case for clients: the server decides the rest
 	if not multiplayer.is_server():
@@ -106,7 +101,7 @@ func get_marker_position(player: Node3D) -> Vector3:
 	var p = _nearest_free(player) if _led_by(player.name.to_int()) == "" else null
 	if p == null:
 		return NO_MARKER
-	return marker_over(p)
+	return p.marker_spot()
 
 
 func get_prompt(player: Node3D) -> String:
@@ -227,7 +222,7 @@ func send_out(seat_name: String = "") -> String:
 	# Guard case for a passenger already out
 	if out.has(seat_name):
 		return ""
-	_get_up.rpc(seat_name, UP_LINES.pick_random(), false)
+	_get_up.rpc(seat_name, _line_for(seat_name, "escort_up"), false)
 	_walk_in[seat_name] = Passenger.SIT_TIME + randf_range(PAUSE_MIN, PAUSE_MAX) / 2.0
 	return seat_name
 
@@ -240,7 +235,7 @@ func knock_out(count: int) -> Array:
 	free.shuffle()
 	var knocked = free.slice(0, maxi(count, 0))
 	for seat_name in knocked:
-		_get_up.rpc(seat_name, KNOCKED_LINES.pick_random(), true)
+		_get_up.rpc(seat_name, _line_for(seat_name, "escort_knocked"), true)
 		_walk_in[seat_name] = Passenger.SIT_TIME
 	return knocked
 
@@ -367,7 +362,7 @@ func _put_back(seat_name: String) -> void:
 	var info = out[seat_name]
 	fixed.emit([info.leader] if info.leader != 0 else [], info.time)
 	_walk_in.erase(seat_name)
-	_sit_back.rpc(seat_name, THANKS_LINES.pick_random())
+	_sit_back.rpc(seat_name, _line_for(seat_name, "escort_thanks"))
 	_free_hands(info.leader)
 
 
@@ -447,7 +442,8 @@ func _sit_back(seat_name: String, line: String) -> void:
 	var p = _passenger_at(seat_name)
 	if p != null:
 		p.sit_back()
-		p.say(line)
+		if line != "":
+			p.say(line)
 		Sfx.play(&"passenger_seated", p.global_position)
 
 
@@ -480,7 +476,35 @@ func _apply_state(list: Array) -> void:
 			_walk_to(seat_name, entry[2], entry[3])
 
 
+# ---------------- showing the leader the way ----------------
+
+static func seat_label(seat_name: String) -> String:
+	## This function gives the text over a seat's marker, like "SEAT 3L" for the seat "Row3L"
+	# seat_name: the seat's node name
+	return "SEAT %s" % seat_name.trim_prefix("Row")
+
+
+func _place_seat_marker() -> void:
+	## This function floats the red marker over the seat of the passenger our player leads, or hides it
+	# Guard case for no marker on this computer
+	if seat_marker == null:
+		return
+	var p = _passenger_at(_led_by(multiplayer.get_unique_id()))
+	if p == null:
+		seat_marker.hide_marker()
+		return
+	seat_marker.point_at(p.seat.global_position + p.seat.global_basis.y * SEAT_MARKER_HEIGHT, seat_label(p.seat.name))
+
+
 # ---------------- helpers ----------------
+
+func _line_for(seat_name: String, situation: String) -> String:
+	## This function picks what a passenger says in a situation, in their mood (server only)
+	# seat_name: whose seat
+	# situation: a DialogueBank situation, like "escort_up"
+	var p = _passenger_at(seat_name)
+	return DialogueBank.pick(situation, p.mood if p != null else DialogueBank.ANY)
+
 
 func _led_by(id: int) -> String:
 	## This function gives the seat of the passenger a player leads ("" if none)

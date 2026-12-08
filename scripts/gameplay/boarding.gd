@@ -1,44 +1,17 @@
 class_name Boarding
 extends Node3D
 ## Boarding: NPC passengers come in through the front door one after another, back rows first, walk down the
-## aisle and sit in their seats. Seated passengers chat now and then in speech bubbles.
-## The server picks which cabin seats get a passenger (pilot seats never do) and keeps the boarding clock;
-## every computer builds the same passengers and poses them from that clock itself, so only the seat names,
-## the clock and the lines they say go over the network (like the takeoff).
+## aisle and sit in their seats. Seated passengers chat now and then in speech bubbles, in their own mood
+## (lines from DialogueBank), and look at players who come close (PassengerGaze, made here as our child "Gaze").
+## The server picks which cabin seats get a passenger (pilot seats never do), each passenger's mood, and keeps the
+## boarding clock; every computer builds the same passengers and poses them from that clock itself, so only the
+## seat names, moods, the clock and the lines they say go over the network (like the takeoff).
 ## A passenger's seat is theirs from the start, so players can't take it. When the takeoff starts, anyone
 ## still walking is sat down at once.
 ## This node sits under the plane with no offset, so routes are in the plane's own space and ride along with it.
 
 # Declaring Default/Const variables
 const PASSENGER_SCENE := preload("res://scenes/npc/passenger.tscn")
-const BOARDING_LINES: Array[String] = [
-	"Excuse me, coming through!",
-	"Is this my row?",
-	"Sorry, sorry...",
-	"Where do I put my bag?",
-	"Window seat, please be a window seat...",
-	"Did I leave the oven on?",
-]
-const SEATED_LINES: Array[String] = [
-	"I'm hungry.",
-	"When do we leave?",
-	"Is there wifi on this plane?",
-	"This seat doesn't recline...",
-	"Can I get some water?",
-	"Why are the pilots carrying boxes?",
-	"I hope the pilot knows what they're doing.",
-	"Are those crates going to fit?",
-]
-const FLIGHT_LINES: Array[String] = [
-	"I'm hungry.",
-	"Are we there yet?",
-	"Ooh, clouds!",
-	"Is it supposed to shake like that?",
-	"Can I get some peanuts?",
-	"My ears just popped.",
-	"I need the bathroom.",
-	"I can see my house from here!",
-]
 const TINTS: Array[Color] = [
 	Color(1, 1, 1), Color(0.75, 0.85, 1), Color(1, 0.8, 0.75), Color(0.8, 1, 0.8),
 	Color(1, 0.95, 0.7), Color(0.85, 0.75, 1), Color(0.7, 0.95, 0.95), Color(1, 0.8, 0.95),
@@ -60,6 +33,7 @@ var time: float = 0.0 # the boarding clock: seconds since boarding started (the 
 var passengers: Array[Passenger] = [] # everyone boarding, in boarding order
 var flying: bool = false # true once the plane is in the air (passengers talk about the flight)
 var _talk_in: float = 0.0 # server only: seconds until someone says something
+var gaze: PassengerGaze # who the passengers look at (our child, made in _ready)
 
 
 # Called when the node enters the scene tree for the first time.
@@ -67,9 +41,15 @@ func _ready() -> void:
 	if takeoff != null:
 		takeoff.phase_changed.connect(_on_phase_changed)
 
-	# the server picks the seats; everyone else asks which ones it picked and how far along boarding is
+	gaze = PassengerGaze.new()
+	gaze.name = "Gaze"
+	gaze.boarding = self
+	add_child(gaze)
+
+	# the server picks the seats and moods; everyone else asks which ones it picked and how far along boarding is
 	if multiplayer.is_server():
-		build(pick_seats())
+		var seat_names = pick_seats()
+		build(seat_names, pick_moods(seat_names.size()))
 		_talk_in = randf_range(talk_gap_min, talk_gap_max)
 	else:
 		_request_state.rpc_id(1)
@@ -113,9 +93,19 @@ func pick_seats() -> PackedStringArray:
 	return names
 
 
-func build(seat_names: PackedStringArray) -> void:
+func pick_moods(count: int) -> PackedStringArray:
+	## This function picks a mood for each of a number of passengers (server only, see DialogueBank)
+	# count: how many passengers
+	var moods = PackedStringArray()
+	for i in count:
+		moods.append(DialogueBank.pick_mood())
+	return moods
+
+
+func build(seat_names: PackedStringArray, moods: PackedStringArray = PackedStringArray()) -> void:
 	## This function makes the passengers for these seats, in boarding order (throws away any made before)
 	# seat_names: seat node names, the first one boards first
+	# moods: each passenger's mood, in the same order (missing ones get the shared lines only)
 	for p in passengers:
 		p.seat.passenger = null
 		p.queue_free()
@@ -129,7 +119,9 @@ func build(seat_names: PackedStringArray) -> void:
 
 		var p: Passenger = PASSENGER_SCENE.instantiate()
 		p.name = "Passenger_%s" % seat.name
-		p.setup(seat, route_to(seat), to_local_transform(seat.sit_transform()), first_delay + i * board_gap, TINTS[i % TINTS.size()])
+		var mood = moods[i] if i < moods.size() else DialogueBank.ANY
+		p.setup(seat, route_to(seat), to_local_transform(seat.sit_transform()), first_delay + i * board_gap,
+				TINTS[i % TINTS.size()], mood)
 		add_child(p)
 		seat.passenger = p
 		passengers.append(p)
@@ -170,14 +162,30 @@ func seat_everyone() -> void:
 		p.update(time)
 
 
-func line_for(p: Passenger) -> String:
-	## This function picks something for a passenger to say, fitting what they are doing
+func situation_for(p: Passenger) -> String:
+	## This function says which lines fit what a passenger is doing (a DialogueBank situation)
 	# p: the passenger talking
 	if p.state == Passenger.State.WALKING:
-		return BOARDING_LINES.pick_random()
+		return "boarding"
 	if flying:
-		return FLIGHT_LINES.pick_random()
-	return SEATED_LINES.pick_random()
+		return "flight"
+	return "seated"
+
+
+func line_for(p: Passenger) -> String:
+	## This function picks something for a passenger to say, fitting what they are doing and their mood
+	# p: the passenger talking
+	return DialogueBank.pick(situation_for(p), p.mood)
+
+
+func say(p: Passenger, text: String) -> void:
+	## This function has a passenger say something on every computer (server only)
+	# p: the passenger
+	# text: what they say
+	# Guard case for nothing to say (no lines for that situation)
+	if text == "":
+		return
+	_say.rpc(passengers.find(p), text)
 
 
 func _someone_talks() -> void:
@@ -188,7 +196,7 @@ func _someone_talks() -> void:
 	if ready_to_talk.is_empty():
 		return
 	var p: Passenger = ready_to_talk.pick_random()
-	_say.rpc(passengers.find(p), line_for(p))
+	say(p, line_for(p))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -214,18 +222,21 @@ func _on_phase_changed(phase: int) -> void:
 func _request_state() -> void:
 	## This function runs on the server when a computer loads the airport and asks who is boarding and how far along
 	var names = PackedStringArray()
+	var moods = PackedStringArray()
 	for p in passengers:
 		names.append(p.seat.name)
-	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), names, time)
+		moods.append(p.mood)
+	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), names, time, moods)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _apply_state(seat_names: PackedStringArray, server_time: float) -> void:
-	## This function runs on a client with the server's passengers and boarding clock
+func _apply_state(seat_names: PackedStringArray, server_time: float, moods: PackedStringArray = PackedStringArray()) -> void:
+	## This function runs on a client with the server's passengers, their moods and the boarding clock
 	# seat_names: seats with passengers, in boarding order
 	# server_time: the server's boarding clock
+	# moods: each passenger's mood, in the same order
 	time = server_time
-	build(seat_names)
+	build(seat_names, moods)
 
 	# a takeoff that already started here (its catch-up can arrive first) keeps everyone seated
 	if takeoff != null and takeoff.phase != Takeoff.Phase.PARKED:

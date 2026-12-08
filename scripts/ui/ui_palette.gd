@@ -37,6 +37,9 @@ const GOOD := Color(0.42, 0.86, 0.36) # healthy bars, LANDED, bonuses
 const WARN := Color(1.0, 0.8, 0.2) # half-way bars, warnings that can wait a moment
 const BAD := Color(0.95, 0.3, 0.25) # empty bars, CRASHED, errors, the open door
 const STRUCK := Color(0.42, 0.43, 0.48) # values struck through after a crash
+const ITEM_FOOD := Color(1.0, 0.86, 0.25) # food, named in a passenger's request (yellow)
+const ITEM_DRINK := Color(0.35, 0.7, 1.0) # drinks, named in a passenger's request (blue)
+const ITEM_COLORS := {"food": ITEM_FOOD, "water": ITEM_DRINK} # item -> its colour (new food and drinks join here)
 
 const METER_GOOD := 0.6 # fraction full at or above which a meter is green
 const METER_WARN := 0.3 # fraction full at or above which a meter is yellow (red below)
@@ -50,6 +53,12 @@ static func meter_color(amount: float) -> Color:
 	if amount >= METER_WARN:
 		return WARN
 	return BAD
+
+
+static func item_color(item: String) -> Color:
+	## This function gives the colour an item is named in (plain text colour for an item not listed)
+	# item: like "food" or "water"
+	return ITEM_COLORS.get(item, TEXT)
 
 
 static func snap_size(size: int) -> int:
