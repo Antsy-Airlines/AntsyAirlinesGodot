@@ -4,6 +4,7 @@
 [ext_resource type="Theme" path="res://assets/ui/theme/antsy_theme.tres" id="2_theme"]
 [ext_resource type="FontFile" path="res://assets/ui/fonts/Silkscreen-Regular.ttf" id="3_font"]
 [ext_resource type="Material" path="res://assets/ui/shaders/dither_fade_material.tres" id="4_fade"]
+[ext_resource type="Material" path="res://assets/ui/shaders/pixel_view_material.tres" id="5_view"]
 
 [resource]
 script = ExtResource("1_style")
@@ -12,3 +13,5 @@ theme = ExtResource("2_theme")
 world_font = ExtResource("3_font")
 pixel_snap = true
 fade_material = ExtResource("4_fade")
+view_material = ExtResource("5_view")
+view_lines = 360

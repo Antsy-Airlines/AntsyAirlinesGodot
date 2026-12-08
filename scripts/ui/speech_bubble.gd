@@ -31,6 +31,7 @@ func _init() -> void:
 	billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	pixel_size = WORLD_PIXEL
 	region_enabled = true # only the rows the text fills (see fit)
+	layers = PixelView.SHARP_LAYER # drawn crisp over the pixelated view, so the letters stay whole
 
 	_viewport = SubViewport.new()
 	_viewport.name = "Viewport"

@@ -1461,6 +1461,7 @@ stream = ExtResource("9_y4r1p")
 
 [node name="NameTag" type="Label3D" parent="." unique_id=1721963731]
 script = ExtResource("15_world_label")
+sharp = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
 billboard = 1
 font_size = 48
