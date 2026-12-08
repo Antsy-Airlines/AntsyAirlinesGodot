@@ -76,3 +76,28 @@ func test_f1_collapses_the_controls_list() -> void:
 
 func test_the_airport_is_drawn_double_sided() -> void:
 	assert_int(AIRPORT_MATERIAL.cull_mode).is_equal(BaseMaterial3D.CULL_DISABLED)
+
+
+func test_rows_added_later_to_a_kept_menu_stay_too() -> void:
+	var menu := Control.new()
+	auto_free(menu)
+	_world.root.add_child(menu)
+	UiHider.keep(menu)
+	var row := Label.new()
+	menu.add_child(row) # like the results screen's crew rows, built when the flight ends
+	assert_int(row.visibility_layer).is_equal(1 << (UiHider.KEEP_LAYER - 1))
+
+
+func test_the_esc_menu_stays_and_notes_the_hidden_ui() -> void:
+	var hud = auto_free(load("res://scenes/ui/lobby_hud.tscn").instantiate())
+	_world.root.add_child(hud)
+	await await_idle_frame()
+	var menu: Control = hud.find_child("Menu", true, false)
+	var note: Label = hud.find_child("HiddenNote", true, false)
+	assert_int(menu.visibility_layer).is_equal(1 << (UiHider.KEEP_LAYER - 1))
+	assert_bool(note.visible).is_false()
+	HideUi.set_ui_hidden(true)
+	assert_bool(note.visible).is_true()
+	assert_str(note.text).contains("Press H")
+	HideUi.set_ui_hidden(false)
+	assert_bool(note.visible).is_false()

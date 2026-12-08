@@ -92,46 +92,58 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Card" type="PanelContainer" parent="Menu/Center"]
+[node name="Stack" type="VBoxContainer" parent="Menu/Center"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Card" type="PanelContainer" parent="Menu/Center/Stack"]
 custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
 theme_type_variation = &"Card"
 
-[node name="Box" type="VBoxContainer" parent="Menu/Center/Card"]
+[node name="Box" type="VBoxContainer" parent="Menu/Center/Stack/Card"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="MenuTitle" type="Label" parent="Menu/Center/Card/Box"]
+[node name="MenuTitle" type="Label" parent="Menu/Center/Stack/Card/Box"]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 text = "Lobby"
 horizontal_alignment = 1
 
-[node name="MenuCode" type="Label" parent="Menu/Center/Card/Box"]
+[node name="MenuCode" type="Label" parent="Menu/Center/Stack/Card/Box"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"LargeAccentLabel"
 horizontal_alignment = 1
 
-[node name="StartButton" type="Button" parent="Menu/Center/Card/Box"]
+[node name="StartButton" type="Button" parent="Menu/Center/Stack/Card/Box"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 text = "Start game"
 
-[node name="CopyButton" type="Button" parent="Menu/Center/Card/Box"]
+[node name="CopyButton" type="Button" parent="Menu/Center/Stack/Card/Box"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Copy code"
 
-[node name="BackButton" type="Button" parent="Menu/Center/Card/Box"]
+[node name="BackButton" type="Button" parent="Menu/Center/Stack/Card/Box"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Back to game"
 
-[node name="LeaveButton" type="Button" parent="Menu/Center/Card/Box"]
+[node name="LeaveButton" type="Button" parent="Menu/Center/Stack/Card/Box"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"DangerButton"
 text = "Leave lobby"
+
+[node name="HiddenNote" type="Label" parent="Menu/Center/Stack"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "UI hidden. Press H to show it"
+horizontal_alignment = 1

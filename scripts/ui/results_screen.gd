@@ -43,6 +43,7 @@ func _ready() -> void:
 
 	visible = false
 	UiStyles.fade(_dim)
+	UiHider.keep(self) # the flight's stats stay readable while the UI is hidden (H)
 	_results.results_shown.connect(_show)
 	_results.ready_changed.connect(_show_ready)
 	_back_button.pressed.connect(_on_back)
