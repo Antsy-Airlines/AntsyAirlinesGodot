@@ -12,7 +12,7 @@ const RESYNC_EVERY := 5.0 # seconds between the server sending its count, so cli
 @export var plane: Airplane # its shift handle starts the takeoff
 @export var takeoff: Node # the countdown only runs while the plane is parked
 @export var loading_time: float = 240.0 # seconds to load the cargo (the plan says 3 to 5 minutes)
-@export var start_delay: float = 13.0 # seconds the countdown waits at the start, while the loading intro cinematic plays
+@export var start_delay: float = 16.0 # seconds the countdown waits at the start, while the loading intro cinematic plays
 
 # Declaring tracking variables
 var time_left: float = 0.0 # seconds until the plane leaves, on every computer
