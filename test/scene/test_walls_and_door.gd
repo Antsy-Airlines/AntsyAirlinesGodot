@@ -5,7 +5,8 @@ extends GdUnitTestSuite
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
 
 # Declaring Default/Const variables
-const GLASS_X := -78.5 # x of the airside glass of terminal 1
+const GLASS_X := -75.5 # x of the terminal's glass front
+const GLASS_Z := -46.0 # a stretch of the glass front with no door or furniture next to it
 const DOOR_Z := -28.86 # z of the middle of the sliding door
 const FACE_OUT := 90.0 # yaw that faces +x (out towards the planes)
 const FACE_IN := -90.0 # yaw that faces -x (back into the terminal)
@@ -50,14 +51,14 @@ func _is_closed() -> bool:
 
 
 func test_glass_blocks_walking_out() -> void:
-	var me = _world.add_player(1, Vector3(-81, 0.45, -14), FACE_OUT)
+	var me = _world.add_player(1, Vector3(GLASS_X - 3.0, 0.45, GLASS_Z), FACE_OUT)
 	await _walk(1.5)
 	assert_float(me.global_position.x).is_less(GLASS_X)
 
 
 func test_glass_blocks_walking_in() -> void:
 	# standing on the platform outside the glass, walking at it
-	var me = _world.add_player(1, Vector3(-76.5, 0.45, -14), FACE_IN)
+	var me = _world.add_player(1, Vector3(GLASS_X + 2.0, 0.45, GLASS_Z), FACE_IN)
 	await _walk(1.5)
 	assert_float(me.global_position.x).is_greater(GLASS_X)
 

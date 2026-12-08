@@ -64,9 +64,6 @@ corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
-[sub_resource type="FontVariation" id="FontVariation_bold"]
-variation_embolden = 0.8
-
 [node name="ResultsScreen" type="CanvasLayer"]
 layer = 10
 script = ExtResource("1_results_screen")
@@ -104,7 +101,7 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.35, 0.85, 0.4, 1)
-theme_override_fonts/font = SubResource("FontVariation_bold")
+theme_type_variation = &"DisplayLabel"
 theme_override_font_sizes/font_size = 48
 text = "LANDED"
 
@@ -255,7 +252,7 @@ theme_override_constants/separation = 12
 [node name="PayoutName" type="Label" parent="Center/Card/Box/Footer"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.95, 0.86, 1)
-theme_override_fonts/font = SubResource("FontVariation_bold")
+theme_type_variation = &"DisplayLabel"
 theme_override_font_sizes/font_size = 32
 text = "Crew payout"
 
@@ -264,7 +261,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.98, 0.66, 0.22, 1)
-theme_override_fonts/font = SubResource("FontVariation_bold")
+theme_type_variation = &"DisplayLabel"
 theme_override_font_sizes/font_size = 32
 text = "$0"
 
