@@ -27,6 +27,7 @@ func _ready() -> void:
 	if cloud_textures.is_empty():
 		cloud_textures = _load_cloud_folder()
 	_build_clouds()
+	UiHider.keep($FadeLayer) # part of the picture: it stays while the UI is hidden (H)
 	_set_fade(0.0)
 	_show(false)
 

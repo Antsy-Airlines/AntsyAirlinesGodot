@@ -40,33 +40,33 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/cargo_hud.tscn" id="39_cargo_hud"]
 [ext_resource type="PackedScene" uid="uid://br5bfnmxhpnco" path="res://scenes/Plane.tscn" id="40_h800k"]
 [ext_resource type="PackedScene" path="res://scenes/props/heavy_crate.tscn" id="40_heavy"]
-[ext_resource type="Script" path="res://scripts/flight/takeoff.gd" id="41_takeoff"]
+[ext_resource type="Script" uid="uid://cy8uey0l3j4pj" path="res://scripts/flight/takeoff.gd" id="41_takeoff"]
 [ext_resource type="PackedScene" path="res://scenes/levels/flight_loop.tscn" id="42_flight_loop"]
 [ext_resource type="PackedScene" path="res://scenes/flight/flight_sky.tscn" id="43_flight_sky"]
 [ext_resource type="PackedScene" path="res://scenes/flight/flight_cabin.tscn" id="44_flight_cabin"]
-[ext_resource type="Material" path="res://assets/terrain/ocean_water.tres" id="45_ocean_water"]
+[ext_resource type="Material" uid="uid://bsioxqm46apf" path="res://assets/terrain/ocean_water.tres" id="45_ocean_water"]
 [ext_resource type="PackedScene" path="res://scenes/flight/flight_transition.tscn" id="46_flight_transition"]
-[ext_resource type="Script" path="res://scripts/gameplay/boarding.gd" id="47_boarding"]
-[ext_resource type="Script" path="res://scripts/gameplay/challenges/food_service.gd" id="48_food_service"]
+[ext_resource type="Script" uid="uid://bvdukkwmbey8k" path="res://scripts/gameplay/boarding.gd" id="47_boarding"]
+[ext_resource type="Script" uid="uid://cyojc52ir0ng2" path="res://scripts/gameplay/challenges/food_service.gd" id="48_food_service"]
 [ext_resource type="PackedScene" path="res://scenes/props/galley_counter.tscn" id="49_galley_counter"]
-[ext_resource type="Script" path="res://scripts/gameplay/passenger_rating.gd" id="50_rating"]
+[ext_resource type="Script" uid="uid://bc8jhj8m11k50" path="res://scripts/gameplay/passenger_rating.gd" id="50_rating"]
 [ext_resource type="PackedScene" path="res://scenes/ui/rating_hud.tscn" id="51_rating_hud"]
-[ext_resource type="Script" path="res://scripts/gameplay/integrity.gd" id="52_integrity"]
+[ext_resource type="Script" uid="uid://cuvkkkk8iu4p5" path="res://scripts/gameplay/integrity.gd" id="52_integrity"]
 [ext_resource type="PackedScene" path="res://scenes/ui/integrity_hud.tscn" id="53_integrity_hud"]
-[ext_resource type="Script" path="res://scripts/gameplay/challenges/emergency_door.gd" id="54_emergency_door"]
-[ext_resource type="Script" path="res://scripts/gameplay/challenges/electrical_box.gd" id="55_electrical_box"]
-[ext_resource type="Script" path="res://scripts/props/toolkit.gd" id="56_toolkit"]
-[ext_resource type="Script" path="res://scripts/gameplay/challenges/turbulence.gd" id="57_turbulence"]
-[ext_resource type="Script" path="res://scripts/gameplay/challenges/challenge_director.gd" id="58_director"]
-[ext_resource type="Script" path="res://scripts/gameplay/loading_timer.gd" id="59_loading_timer"]
-[ext_resource type="Script" path="res://scripts/gameplay/challenges/passenger_escort.gd" id="60_escort"]
-[ext_resource type="Script" path="res://scripts/gameplay/flight_results.gd" id="60_flight_results"]
+[ext_resource type="Script" uid="uid://cohpqkc358fdh" path="res://scripts/gameplay/challenges/emergency_door.gd" id="54_emergency_door"]
+[ext_resource type="Script" uid="uid://chsjciij114ne" path="res://scripts/gameplay/challenges/electrical_box.gd" id="55_electrical_box"]
+[ext_resource type="Script" uid="uid://dneu4u0nds1dh" path="res://scripts/props/toolkit.gd" id="56_toolkit"]
+[ext_resource type="Script" uid="uid://b6bjtu5ph33st" path="res://scripts/gameplay/challenges/turbulence.gd" id="57_turbulence"]
+[ext_resource type="Script" uid="uid://dlsn3srq4td3e" path="res://scripts/gameplay/challenges/challenge_director.gd" id="58_director"]
+[ext_resource type="Script" uid="uid://ipmbl34uy3bv" path="res://scripts/gameplay/loading_timer.gd" id="59_loading_timer"]
+[ext_resource type="Script" uid="uid://c0bn6gj8aymu3" path="res://scripts/gameplay/challenges/passenger_escort.gd" id="60_escort"]
+[ext_resource type="Script" uid="uid://prj20k88wrfo" path="res://scripts/gameplay/flight_results.gd" id="60_flight_results"]
 [ext_resource type="PackedScene" path="res://scenes/ui/results_screen.tscn" id="61_results_screen"]
 [ext_resource type="Script" uid="uid://cfi6u6xjn0fbv" path="res://scripts/ui/alert_hud.gd" id="62_alert_hud"]
-[ext_resource type="PackedScene" path="res://scenes/ui/item_picker.tscn" id="90_item_picker"]
-[ext_resource type="Script" path="res://scripts/ui/hint_hud.gd" id="63_hint_hud"]
-[ext_resource type="Script" path="res://scripts/ui/objective_hud.gd" id="64_objective_hud"]
+[ext_resource type="Script" uid="uid://ten85hla7bmd" path="res://scripts/ui/hint_hud.gd" id="63_hint_hud"]
+[ext_resource type="Script" uid="uid://b6iaba6pq54ix" path="res://scripts/ui/objective_hud.gd" id="64_objective_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/flight_time_hud.tscn" id="65_flight_time_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/item_picker.tscn" id="90_item_picker"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.52, 0.82, 1)
@@ -210,19 +210,19 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 57.41, 0, 68.74)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48.81, 0, 68.74)
 
 [node name="BaggageContainer1" parent="Vehicles" unique_id=933079324 instance=ExtResource("10_baggage_container")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 55.65, 0, 34.55)
+transform = Transform3D(0.8745044, 0, -0.48501766, 0, 1, 0, 0.48501766, 0, 0.8745044, 55.65, 0, 34.55)
 
 [node name="BaggageContainer2" parent="Vehicles" unique_id=965517443 instance=ExtResource("10_baggage_container")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 55.65, 0, 25.55)
+transform = Transform3D(0.93736726, 0, 0.34834272, 0, 1, 0, -0.34834272, 0, 0.93736726, 55.65, 0, 25.55)
 
 [node name="BaggageContainer3" parent="Vehicles" unique_id=428688452 instance=ExtResource("10_baggage_container")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 55.65, 0, 16.55)
+transform = Transform3D(0.88809747, 0, -0.4596552, 0, 1, 0, 0.4596552, 0, 0.88809747, 55.65, 0, 16.55)
 
 [node name="BaggageContainer4" parent="Vehicles" unique_id=726896285 instance=ExtResource("10_baggage_container")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 55.65, 0, 7.55)
+transform = Transform3D(0.24558315, 0, 0.96937555, 0, 1, 0, -0.96937555, 0, 0.24558315, 55.65, 0, 7.55)
 
 [node name="BaggageContainer5" parent="Vehicles" unique_id=1671687576 instance=ExtResource("10_baggage_container")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 55.65, 0, -1.45)
+transform = Transform3D(0.70520574, 0, -0.70900273, 0, 1, 0, 0.70900273, 0, 0.70520574, 55.65, 0, -1.45)
 
 [node name="Terminal1Inside" type="Node3D" parent="." unique_id=737498366]
 
@@ -362,7 +362,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103.5, 0.42, -37)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -110, 0.42, -26)
 
 [node name="SecurityCamera" parent="Terminal1Inside" unique_id=179394562 instance=ExtResource("29_security_camera")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -71.5, 4.42, -29)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -74.27948, 5.1033134, -29)
 
 [node name="Terminal1Entrance" type="Node3D" parent="." unique_id=75522094]
 
@@ -520,7 +520,6 @@ picker = NodePath("../../ItemPicker")
 
 [node name="FoodCounter" parent="Plane/FoodService" unique_id=1166477771 instance=ExtResource("49_galley_counter")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.42, -0.594, 9.1)
-item = "food"
 
 [node name="WaterCounter" parent="Plane/FoodService" unique_id=1166477772 instance=ExtResource("49_galley_counter")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -3.03, -0.594, 9.1)
@@ -602,7 +601,7 @@ script = ExtResource("59_loading_timer")
 plane = NodePath("../Plane")
 takeoff = NodePath("../Takeoff")
 
-[node name="FlightResults" type="Node" parent="." unique_id=1166477788 node_paths=PackedStringArray("cargo", "food", "rating", "integrity", "fixables", "takeoff")]
+[node name="FlightResults" type="Node" parent="." unique_id=41894444 node_paths=PackedStringArray("cargo", "food", "rating", "integrity", "fixables", "takeoff")]
 script = ExtResource("60_flight_results")
 cargo = NodePath("../Cargo")
 food = NodePath("../Plane/FoodService")

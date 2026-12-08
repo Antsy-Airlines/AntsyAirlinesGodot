@@ -6,6 +6,7 @@ extends CanvasLayer
 
 # Declaring Default/Const variables
 const COPIED_TIME := 1.5 # seconds the copy button says "Copied!"
+const HIDDEN_NOTE := "UI hidden. Press %s to show it" # under the menu while the UI is hidden, %s is the key
 
 # Getting References for everyone in the scene
 @onready var _code_panel: PanelContainer = %CodePanel # corner box with the code
@@ -24,6 +25,7 @@ const COPIED_TIME := 1.5 # seconds the copy button says "Copied!"
 @onready var _earned_label: Label = %EarnedLabel # "Last flight +$120" (hidden before the first flight)
 @onready var _upgrades_panel: PanelContainer = %UpgradesPanel # bottom left: the upgrades we own (hidden if none)
 @onready var _upgrades_list: VBoxContainer = %UpgradesList # one label per owned upgrade
+@onready var _hidden_note: Label = %HiddenNote # under the menu: the UI is hidden and how to show it
 
 # Declaring tracking variables
 var _shown_upgrades: Array[String] = [] # the upgrade ids the list shows now, so it is only rebuilt when they change
@@ -38,6 +40,12 @@ func _ready() -> void:
 
 	# hiding everything until the server lets us in
 	_menu.visible = false
+
+	# the menu stays usable while the UI is hidden (H), with a note saying so
+	UiHider.keep(_menu)
+	_hidden_note.text = HIDDEN_NOTE % KeyNames.of(UiHider.ACTION, "H")
+	_show_hidden_note(HideUi.ui_hidden)
+	HideUi.ui_hidden_changed.connect(_show_hidden_note)
 	_show_code(HighLevelNetworkHandler.room_code)
 
 	# connecting the buttons and the join signal
@@ -118,6 +126,12 @@ func _close_menu() -> void:
 	## This function hides the menu and locks the mouse again for looking around
 	_menu.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _show_hidden_note(ui_hidden: bool) -> void:
+	## This function shows the note under the menu while the UI is hidden
+	# ui_hidden: true while the HUDs are hidden
+	_hidden_note.visible = ui_hidden
 
 
 func _show_code(code: String) -> void:

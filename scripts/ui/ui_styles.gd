@@ -1,8 +1,9 @@
 extends Node
-## Autoload (UiStyles): the UI look in use. It sets the root window's theme and pixel settings from a UiStyle and
-## tells in-world labels (WorldLabel) when the look changes. Developer-only: in debug builds the debug panel's
-## "Next UI style" button (F9) cycles the looks and the choice is remembered on this computer; release builds
-## always use the first one (the pixel look).
+## Autoload (UiStyles): the UI look in use. It sets the root window's theme and pixel settings from a UiStyle,
+## pixelates the 3D view through its PixelView (not on a dedicated server: no screen) and tells in-world labels
+## (WorldLabel) when the look changes. Developer-only: in debug builds the debug panel's
+## "Next UI style" button (F9) cycles the looks for the rest of the run; every run starts in the first one (the
+## pixel look), the default.
 
 signal style_changed(style: UiStyle) # the look just changed (WorldLabel restyles itself)
 
@@ -11,24 +12,26 @@ const STYLES: Array[UiStyle] = [
 	preload("res://assets/ui/styles/pixel.tres"),
 	preload("res://assets/ui/styles/classic.tres"),
 ] # every look, the default first
-const SAVE_PATH := "user://dev_ui_style.cfg" # the developer's last choice
 
 # Declaring tracking variables
 var current: UiStyle = STYLES[0] # the look in use
+var view: PixelView = null # the 3D view's pixel layer (null on a dedicated server)
 
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	var saved: StringName = _load_choice() if OS.is_debug_build() else &""
-	apply(_find(saved) if _find(saved) != null else STYLES[0])
+	if not HighLevelNetworkHandler.is_server_launch():
+		view = PixelView.new()
+		view.name = "PixelView"
+		add_child(view)
+	apply(STYLES[0])
 	DebugPanel.add_action(self, "Next UI style", cycle)
 
 
 func cycle() -> void:
-	## This function switches to the next look and remembers it on this computer (the debug panel's button)
+	## This function switches to the next look until the game closes (the debug panel's button)
 	var next: UiStyle = STYLES[(STYLES.find(current) + 1) % STYLES.size()]
 	apply(next)
-	_save_choice(next.style_name)
 	print("UI style: ", next.style_name)
 
 
@@ -42,6 +45,8 @@ func apply(style: UiStyle) -> void:
 	root.snap_2d_vertices_to_pixel = style.pixel_snap
 	root.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST if style.pixel_snap \
 		else Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+	if view != null:
+		view.apply(style)
 	style_changed.emit(style)
 
 
@@ -70,19 +75,3 @@ func _find(style_name: StringName) -> UiStyle:
 			return style
 	return null
 
-
-func _load_choice() -> StringName:
-	## This function reads the developer's last choice on this computer (empty if none)
-	var config := ConfigFile.new()
-	# Guard case for no saved choice yet
-	if config.load(SAVE_PATH) != OK:
-		return &""
-	return StringName(config.get_value("ui", "style", ""))
-
-
-func _save_choice(style_name: StringName) -> void:
-	## This function remembers the developer's choice on this computer
-	# style_name: the look now in use
-	var config := ConfigFile.new()
-	config.set_value("ui", "style", String(style_name))
-	config.save(SAVE_PATH)
