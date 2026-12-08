@@ -10,7 +10,7 @@ signal game_ended
 const PORT: int = 42069
 ## Fallback used when no --host arg and no ANTSY_HOST env var is present.
 ## Point this at your EC2 Elastic IP (or a domain pointing at it) before shipping builds.
-const DEFAULT_HOST: String = "localhost" # change to "localhost for local testing w/ multiple run instances
+const DEFAULT_HOST: String = "3.19.141.20" # change to "localhost" for local testing w/ multiple run instances
 # !EC2 instance changes public api when you stop/start it
 
 # Declaring title screen variables
