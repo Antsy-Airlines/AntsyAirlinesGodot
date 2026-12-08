@@ -10,8 +10,8 @@ extends Node
 ## The boarding manager makes this node as its child, so it has the same path on every computer.
 
 # Declaring Default/Const variables
-const LOOK_RANGE := 2.5 # metres (across the floor) a player must come within to be looked at
-const KEEP_RANGE := 3.2 # metres a player looked at can back off to before the passenger looks away (no flicker at the edge)
+const LOOK_RANGE := 3.0 # metres (across the floor) a player must come within to be looked at (covers a window seat from the aisle)
+const KEEP_RANGE := 3.7 # metres a player looked at can back off to before the passenger looks away (no flicker at the edge)
 const CHECK_GAP := 0.25 # seconds between the server's checks of who looks at whom
 const STARE_TIME := 5.0 # seconds of looking at the same player before the passenger says something about it
 const STARE_COOLDOWN := 20.0 # seconds after a stare line before that passenger says another
