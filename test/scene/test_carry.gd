@@ -139,7 +139,7 @@ func test_the_server_refuses_a_crate_with_full_hands() -> void:
 
 func test_drop_sends_food_back_to_the_galley() -> void:
 	var me = _world.add_player(1, _food_counter().global_transform * Vector3(0, 0.05, 0.6))
-	_food_counter().interact(1)
+	assert_bool(_service.take(1, "red_chips")).is_true() # what choosing in the picker asks the server
 	assert_str(me.carry.item).is_equal("food")
 	me.carry.drop()
 	assert_bool(_service.held.has(1)).is_false()

@@ -82,7 +82,7 @@ func test_only_one_player_holds_the_toolkit() -> void:
 
 func test_cannot_take_the_toolkit_with_food_in_hand() -> void:
 	var me = _world.add_player(1, _plane.to_global(AT_KIT))
-	_plane.get_node("FoodService").use_counter(1, "food")
+	_plane.get_node("FoodService")._hand(1, "red_chips") # snacks in hand (handed over directly, no counter here)
 	await await_idle_frame()
 	assert_str(_kit.get_prompt(me)).is_equal("")
 

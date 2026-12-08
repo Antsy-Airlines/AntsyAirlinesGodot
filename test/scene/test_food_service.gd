@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Food and water requests in the real airport without a network: the galley counters, carrying an item,
-## opening requests, giving the right item, the wrong item, running out of time,
+## Food and water requests in the real airport without a network: the galley counters and their picker (choosing a
+## variety), carrying an item, opening requests, giving the right kind, the wrong kind, running out of time,
 ## and the thought cloud over the passenger.
 ## Offline we are the server, so service.interact(id) is what the server runs when player <id> presses E.
 
@@ -50,6 +50,27 @@ func _at_counter(item: String) -> CharacterBody3D:
 	return _world.add_player(1, _counter(item).global_transform * Vector3(0, 0.05, 0.6))
 
 
+func _take(item: String, id: String = "") -> String:
+	## This function takes a variety from a galley counter like a player does: E opens the picker, then a click on
+	## a cell (the first one unless told)
+	# item: "food" or "water", the counter
+	# id: the variety to click, or "" for the first
+	# returns: the variety clicked
+	_counter(item).interact(1)
+	var cell = _cell(id)
+	cell.pressed.emit()
+	return cell.item_id
+
+
+func _cell(id: String = ""):
+	## This function finds a cell of the open picker (the first unless told)
+	# id: the variety, or "" for the first
+	for cell in _service.picker.cells():
+		if id == "" or cell.item_id == id:
+			return cell
+	return null
+
+
 func _beside(seat_name: String) -> Vector3:
 	## This function gives the aisle spot beside a seat, where a player hands things over
 	# seat_name: the seat
@@ -82,25 +103,55 @@ func test_galley_counters_are_by_the_cockpit_facing_the_cabin() -> void:
 		assert_float(spot.z).is_greater(_boarding.seats.get_node("Row1L").position.z + 2.0)
 		assert_float(face.z).is_less(-0.9)
 		assert_float(absf(spot.x - AISLE_X)).is_greater(1.6)
-		assert_str(c.get_node("Sign").text).is_equal(item.to_upper())
-		assert_int(c.get_node("Display").get_child_count()).is_equal(3)
+		assert_str(c.get_node("Sign").text).is_equal("SNACKS" if item == "food" else "DRINKS")
+
+
+func test_every_variety_stands_on_its_counter() -> void:
+	for item in ["food", "water"]:
+		var shown = _counter(item).get_node("Display").get_children()
+		var varieties = ServiceMenu.main().of_kind(item)
+		assert_int(shown.size()).is_equal(varieties.size())
+		for i in varieties.size():
+			assert_str(shown[i].prop_name).is_equal(varieties[i].id)
+
+
+func test_the_menu_has_five_chips_and_four_drinks_with_models() -> void:
+	var menu = ServiceMenu.main()
+	assert_array(menu.of_kind("food").map(func(i): return i.id)).is_equal(
+		["red_chips", "blue_chips", "green_chips", "orange_chips", "purple_chips"])
+	assert_array(menu.of_kind("water").map(func(i): return i.id)).is_equal(["water", "milk", "orange_juice", "apple_juice"])
+	for item in menu.items:
+		var made = GalleyCounter.make_item(item.id)
+		add_child(made)
+		assert_bool(made.has_model()).override_failure_message("no model for %s" % item.id).is_true()
+		made.free()
 
 
 func test_take_and_put_back_food() -> void:
 	var me = _at_counter("food")
 	var counter = _counter("food")
-	assert_str(counter.get_prompt(me)).is_equal("Press E to take food")
+	assert_str(counter.get_prompt(me)).is_equal("Press E to choose a snack")
 
+	# E opens the picker with every snack and stops us; the hands stay empty until we choose
 	counter.interact(1)
-	assert_str(_service.held.get(1, "")).is_equal("food")
+	assert_bool(_service.picker.is_open()).is_true()
+	assert_int(_service.picker.cells().size()).is_equal(5)
+	assert_bool(PlayerLock.is_player_locked(me)).is_true()
+	assert_bool(_service.held.has(1)).is_false()
+
+	_cell("blue_chips").pressed.emit()
+	assert_bool(_service.picker.is_open()).is_false()
+	assert_bool(PlayerLock.is_player_locked(me)).is_false()
+	assert_str(_service.held.get(1, "")).is_equal("blue_chips")
 	assert_str(me.carry.item).is_equal("food")
-	assert_str(counter.get_prompt(me)).is_equal("Press E to put the food back")
+	assert_str(counter.get_prompt(me)).is_equal("Press E to put the Blue Chips back")
 
 	# the item shows in front of the player
 	await await_millis(50)
 	var shown = _service._shown[1]
 	assert_bool(shown.visible).is_true()
-	assert_float(shown.global_position.distance_to(me.global_transform * _service.HAND_OFF)).is_less(0.05)
+	var centre = shown.global_transform * shown.shown_bounds().get_center() # the item's middle, held below the eyes to the right
+	assert_float(centre.distance_to(me.global_transform * _service.HOLD_POINT)).is_less(0.05)
 
 	counter.interact(1)
 	assert_bool(_service.held.has(1)).is_false()
@@ -117,7 +168,7 @@ func test_by_the_front_door_e_uses_what_we_look_at() -> void:
 		_face(me, _counter(item).global_position)
 		await await_millis(100)
 		assert_object(hands.target).is_same(_counter(item))
-		assert_str(hands.prompt).is_equal("Press E to take %s" % item)
+		assert_str(hands.prompt).is_equal("Press E to choose a %s" % ("snack" if item == "food" else "drink"))
 
 		_face(me, door.door.to_global(door._reach_point))
 		await await_millis(100)
@@ -131,9 +182,14 @@ func test_pressing_e_at_the_counter_takes_food_and_at_the_door_opens_it() -> voi
 	_face(me, _counter("food").global_position)
 	await await_millis(100)
 
+	# E opens the picker, a second E takes the cell with the focus (the first)
 	_press("interact")
 	await await_millis(50)
-	assert_str(_service.held.get(1, "")).is_equal("food")
+	assert_bool(_service.picker.is_open()).is_true()
+	_press("interact")
+	await await_millis(50)
+	assert_bool(_service.picker.is_open()).is_false()
+	assert_str(_service.held.get(1, "")).is_equal("red_chips")
 	assert_bool(door.is_open).is_false()
 
 	_face(me, door.door.to_global(door._reach_point))
@@ -141,7 +197,7 @@ func test_pressing_e_at_the_counter_takes_food_and_at_the_door_opens_it() -> voi
 	_press("interact")
 	await await_millis(50)
 	assert_bool(door.is_open).is_true()
-	assert_str(_service.held.get(1, "")).is_equal("food")
+	assert_str(_service.held.get(1, "")).is_equal("red_chips")
 
 
 func _face(me: Node3D, spot: Vector3) -> void:
@@ -162,9 +218,73 @@ func _press(action: String) -> void:
 		Input.parse_input_event(ev)
 
 
-func test_one_item_at_a_time() -> void:
+func test_wasd_moves_the_focus_and_e_takes_that_one() -> void:
+	var me = _at_counter("water")
+	_face(me, _counter("water").global_position)
+	await await_millis(100)
+	_press("interact")
+	await await_millis(50)
+	assert_str(get_viewport().gui_get_focus_owner().item_id).is_equal("water")
+	_press("move_right")
+	_press("move_right")
+	await await_millis(50)
+	assert_str(get_viewport().gui_get_focus_owner().item_id).is_equal("orange_juice")
+	_press("interact")
+	await await_millis(50)
+	assert_str(_service.held.get(1, "")).is_equal("orange_juice")
+	assert_str(me.carry.item).is_equal("water")
+
+
+func test_esc_closes_the_picker_without_taking_anything() -> void:
+	var me = _at_counter("water")
+	_counter("water").interact(1)
+	await await_millis(50)
+	_press("ui_cancel")
+	await await_millis(50)
+	assert_bool(_service.picker.is_open()).is_false()
+	assert_bool(_service.held.has(1)).is_false()
+	assert_bool(PlayerLock.is_player_locked(me)).is_false()
+
+
+func test_a_cutscene_closes_the_picker_and_keeps_its_own_lock() -> void:
 	var me = _at_counter("food")
 	_counter("food").interact(1)
+	var cutscene_lock = PlayerLock.new()
+	cutscene_lock.lock(me) # what the cutscene director does when a cutscene starts
+	_service.picker.close() # what the picker does on its next frame
+	assert_bool(PlayerLock.is_player_locked(me)).is_true()
+	assert_bool(me.is_physics_processing()).is_false()
+	cutscene_lock.unlock()
+	assert_bool(me.is_physics_processing()).is_true()
+
+
+func test_the_grid_scrolls_past_two_rows() -> void:
+	_at_counter("food")
+	var many: Array[ServiceItem] = []
+	for i in 3:
+		many.append_array(ServiceMenu.main().of_kind("food")) # 15 cells: 4 rows of 4
+	_service.picker.open("Choose a snack", many)
+	await await_millis(50)
+	var grid: GridContainer = _service.picker.get_node("%Grid")
+	var scroll: ScrollContainer = _service.picker.get_node("%Scroll")
+	assert_int(grid.columns).is_equal(4)
+	assert_float(scroll.size.y).is_less(grid.size.y / 1.5) # two rows of four shown
+	assert_bool(scroll.get_v_scroll_bar().visible).is_true()
+	_service.picker.close()
+
+
+func test_the_server_refuses_a_variety_from_afar_or_unknown() -> void:
+	var me = _at_counter("food")
+	assert_bool(_service.take(1, "no_such_snack")).is_false()
+	assert_bool(_service.take(1, "milk")).is_false() # the drinks counter is not in reach from here
+	_world.place(me, _beside(_first_seat()))
+	assert_bool(_service.take(1, "red_chips")).is_false()
+	assert_bool(_service.held.has(1)).is_false()
+
+
+func test_one_item_at_a_time() -> void:
+	var me = _at_counter("food")
+	_take("food")
 	# with food in hand the water counter offers nothing
 	_world.place(me, _counter("water").global_transform * Vector3(0, 0.05, 0.6))
 	assert_str(_counter("water").get_prompt(me)).is_equal("")
@@ -172,7 +292,7 @@ func test_one_item_at_a_time() -> void:
 
 func test_no_crates_with_food_in_hand() -> void:
 	var me = _at_counter("food")
-	_counter("food").interact(1)
+	_take("food")
 	var crate = _world.crate("Crate1")
 	_world.place(me, crate.global_position + Vector3(-1.0, 0.03, 0), 90.0)
 	assert_str(_world.cargo().get_prompt(me)).is_equal("")
@@ -190,7 +310,7 @@ func test_no_food_with_a_crate_in_hand() -> void:
 
 func test_leaving_empties_the_hands() -> void:
 	_at_counter("water")
-	_counter("water").interact(1)
+	_take("water")
 	_service._on_player_left(1)
 	assert_bool(_service.held.has(1)).is_false()
 
@@ -234,10 +354,10 @@ func test_everyone_already_waiting_means_no_new_request() -> void:
 func test_giving_the_right_item_serves_them() -> void:
 	var seat_name = _service.open_request(_first_seat(), "water")
 	var me = _at_counter("water")
-	_counter("water").interact(1)
+	_take("water", "milk") # any drink answers a drink request
 	_world.place(me, _beside(seat_name))
 	await await_millis(50)
-	assert_str(_service.get_prompt(me)).is_equal("Press E to give the water")
+	assert_str(_service.get_prompt(me)).is_equal("Press E to give the Milk")
 
 	_service.interact(1)
 	assert_bool(_service.requests.has(seat_name)).is_false()
@@ -255,14 +375,14 @@ func test_giving_the_right_item_serves_them() -> void:
 func test_the_wrong_item_does_nothing() -> void:
 	var seat_name = _service.open_request(_first_seat(), "water")
 	var me = _at_counter("food")
-	_counter("food").interact(1)
+	_take("food")
 	_world.place(me, _beside(seat_name))
 	await await_millis(50)
-	assert_str(_service.get_prompt(me)).is_equal("They want water, not food")
+	assert_str(_service.get_prompt(me)).is_equal("They want a drink, not Red Chips")
 
 	_service.interact(1)
 	assert_bool(_service.requests.has(seat_name)).is_true()
-	assert_str(_service.held.get(1, "")).is_equal("food")
+	assert_str(_service.held.get(1, "")).is_equal("red_chips")
 	assert_array(_closed).is_empty()
 
 
@@ -270,7 +390,7 @@ func test_empty_hands_say_what_they_want() -> void:
 	var seat_name = _service.open_request(_first_seat(), "food")
 	var me = _world.add_player(1, _beside(seat_name))
 	await await_millis(50)
-	assert_str(_service.get_prompt(me)).is_equal("They want food")
+	assert_str(_service.get_prompt(me)).is_equal("They want a snack")
 
 
 func test_running_out_of_time_closes_it_with_a_complaint() -> void:

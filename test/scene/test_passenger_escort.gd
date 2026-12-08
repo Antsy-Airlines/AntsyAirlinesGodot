@@ -353,7 +353,7 @@ func test_reaching_their_row_sits_them_back_down() -> void:
 	assert_float(p.position.distance_to(sit.origin)).is_less(0.01)
 
 	# the hands are free again for the next thing
-	assert_str(_service.counter_prompt(me, "food")).is_equal("Press E to take food")
+	assert_str(_service.counter_prompt(me, "food")).is_equal("Press E to choose a snack")
 
 
 func test_a_seated_passenger_can_get_up_again_later() -> void:

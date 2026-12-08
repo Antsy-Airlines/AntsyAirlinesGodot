@@ -174,10 +174,32 @@ func test_crates_keep_their_placeholder_today() -> void:
 
 
 func test_food_water_and_toolkit_are_prop_visuals() -> void:
-	var made: Array[PropVisual] = [GalleyCounter.make_item("food"), GalleyCounter.make_item("water"), Toolkit.make_case()]
-	assert_str(made[0].prop_name).is_equal("food")
+	var made: Array[PropVisual] = [GalleyCounter.make_item("red_chips"), GalleyCounter.make_item("water"), Toolkit.make_case()]
+	assert_str(made[0].prop_name).is_equal("red_chips")
 	assert_str(made[1].prop_name).is_equal("water")
 	assert_str(made[2].prop_name).is_equal("toolkit")
 	for visual in made:
 		_root.add_child(visual) # freed with the test root
-		assert_bool(visual.has_model()).is_false()
+		assert_bool(visual.has_model()).is_true() # assets/props has all three
+
+
+func test_a_model_is_fitted_inside_its_placeholder() -> void:
+	var visual = _visual("mountain3D", MODEL_DIR)
+	var room = AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE) # the 1 m box placeholder, centred
+	var shown = visual.shown_bounds()
+	# inside the box (with a hair of rounding), touching it on at least one axis, standing on its bottom, centred
+	assert_bool(room.grow(0.001).encloses(shown)).is_true()
+	assert_float(maxf(shown.size.x, maxf(shown.size.y, shown.size.z))).is_equal_approx(1.0, 0.001)
+	assert_float(shown.position.y).is_equal_approx(-0.5, 0.001)
+	assert_float(shown.get_center().x).is_equal_approx(0.0, 0.001)
+	assert_float(shown.get_center().z).is_equal_approx(0.0, 0.001)
+
+
+func test_fit_off_shows_the_model_as_exported() -> void:
+	var placeholder = MeshInstance3D.new()
+	placeholder.mesh = BoxMesh.new()
+	var visual = PropVisual.wrap("mountain3D", placeholder)
+	visual.base_dir = MODEL_DIR
+	visual.fit = false
+	_root.add_child(visual)
+	assert_that(visual.model.transform).is_equal(Transform3D.IDENTITY)

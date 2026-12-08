@@ -47,7 +47,7 @@ func _serve(seat_name: String, item: String) -> void:
 	# seat_name: who asked
 	# item: what they asked for
 	var me = _world.add_player(1, _service.get_node("%sCounter" % item.capitalize()).global_transform * Vector3(0, 0.05, 0.6))
-	_service.use_counter(1, item)
+	_service.take(1, ServiceMenu.main().of_kind(item)[0].id) # what choosing in the picker asks the server
 	var seat = _plane.get_node("Passengers").seats.get_node(seat_name)
 	_world.place(me, _plane.to_global(Vector3(AISLE_X, FLOOR_Y, seat.position.z)))
 	await await_millis(50)

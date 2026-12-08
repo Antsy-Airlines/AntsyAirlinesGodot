@@ -71,7 +71,7 @@ func alerts() -> Array:
 
 
 func _requests_line() -> String:
-	## This function sums up the food and water requests: how many of each, and the shortest time left
+	## This function sums up the snack and drink requests: how many of each, and the shortest time left
 	var meals = 0
 	var drinks = 0
 	var soonest = INF
@@ -84,9 +84,9 @@ func _requests_line() -> String:
 		soonest = minf(soonest, req.time_left)
 	var wants = []
 	if meals > 0:
-		wants.append("%d food" % meals)
+		wants.append("%d %s%s" % [meals, ServiceMenu.main().kind_name("food"), "s" if meals > 1 else ""])
 	if drinks > 0:
-		wants.append("%d water" % drinks)
+		wants.append("%d %s%s" % [drinks, ServiceMenu.main().kind_name("water"), "s" if drinks > 1 else ""])
 	return _line(PASSENGER_COLOR, "REQUESTS  %ds" % ceili(maxf(soonest, 0.0)), "%s: take it at the galley, E to serve" % ", ".join(wants))
 
 

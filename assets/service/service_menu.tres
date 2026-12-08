@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="ServiceMenu" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/service/service_menu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://scripts/gameplay/service/service_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="red_chips"]
+script = ExtResource("2_item")
+id = "red_chips"
+kind = "food"
+display_name = "Red Chips"
+color = Color(0.85, 0.2, 0.18, 1)
+
+[sub_resource type="Resource" id="blue_chips"]
+script = ExtResource("2_item")
+id = "blue_chips"
+kind = "food"
+display_name = "Blue Chips"
+color = Color(0.2, 0.4, 0.85, 1)
+
+[sub_resource type="Resource" id="green_chips"]
+script = ExtResource("2_item")
+id = "green_chips"
+kind = "food"
+display_name = "Green Chips"
+color = Color(0.25, 0.7, 0.25, 1)
+
+[sub_resource type="Resource" id="orange_chips"]
+script = ExtResource("2_item")
+id = "orange_chips"
+kind = "food"
+display_name = "Orange Chips"
+color = Color(0.95, 0.5, 0.15, 1)
+
+[sub_resource type="Resource" id="purple_chips"]
+script = ExtResource("2_item")
+id = "purple_chips"
+kind = "food"
+display_name = "Purple Chips"
+color = Color(0.5, 0.25, 0.7, 1)
+
+[sub_resource type="Resource" id="water"]
+script = ExtResource("2_item")
+id = "water"
+kind = "water"
+display_name = "Water"
+color = Color(0.35, 0.65, 1, 1)
+
+[sub_resource type="Resource" id="milk"]
+script = ExtResource("2_item")
+id = "milk"
+kind = "water"
+display_name = "Milk"
+color = Color(0.95, 0.95, 0.95, 1)
+
+[sub_resource type="Resource" id="orange_juice"]
+script = ExtResource("2_item")
+id = "orange_juice"
+kind = "water"
+display_name = "Orange Juice"
+color = Color(1, 0.6, 0.15, 1)
+
+[sub_resource type="Resource" id="apple_juice"]
+script = ExtResource("2_item")
+id = "apple_juice"
+kind = "water"
+display_name = "Apple Juice"
+color = Color(0.85, 0.8, 0.25, 1)
+
+[resource]
+script = ExtResource("1_menu")
+items = Array[ExtResource("2_item")]([SubResource("red_chips"), SubResource("blue_chips"), SubResource("green_chips"), SubResource("orange_chips"), SubResource("purple_chips"), SubResource("water"), SubResource("milk"), SubResource("orange_juice"), SubResource("apple_juice")])
+kind_names = {
+"food": "snack",
+"water": "drink"
+}

@@ -8,8 +8,8 @@ extends Interactable
 
 # Declaring Default/Const variables
 const KIT_RANGE := 1.6 # metres a player can reach the toolkit's spot from
-const HAND_OFF := Vector3(0, 1.0, 0.45) # where the held case's bottom sits from the player's feet (up, in front)
-const CASE_SIZE := Vector3(0.42, 0.16, 0.26) # case width, height, depth (metres)
+const HAND_OFF := Vector3(0, 0.75, 0.55) # where the held case's bottom sits from the player's feet (up, in front)
+const CASE_SIZE := Vector3(1.26, 0.48, 0.78) # case width, height, depth (metres)
 const CASE_COLOR := Color(0.8, 0.15, 0.12) # red case
 const ITEM := "toolkit" # what the holder's hands hold (see Carry)
 

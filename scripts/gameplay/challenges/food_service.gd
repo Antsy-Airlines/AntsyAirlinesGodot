@@ -1,10 +1,12 @@
 class_name FoodService
 extends Challenge
 ## Food and water requests: once the plane is flying, the challenge director now and then has a seated passenger
-## want food or water.
-## A thought cloud with a countdown shows over their head. A player takes the item from the galley counters at
-## the front of the cabin, against the cockpit wall (this node's children), carries it over (one item at a time, never with a crate) and
-## gives it to them with E before the time runs out. If it runs out, they give up and complain.
+## want food or water (a snack or a drink: requests go by kind).
+## A thought cloud with a countdown shows over their head. A player takes an item from the galley counters at
+## the front of the cabin, against the cockpit wall (this node's children): E opens the picker (ItemPicker) with every
+## variety of that counter's kind on the menu (ServiceMenu), and the server hands over the one they choose. They carry
+## it over (one item at a time, never with a crate) and give it to them with E before the time runs out. If it runs
+## out, they give up and complain.
 ## The server picks who asks and when, keeps the timers and decides who holds what. Every computer shows the result.
 ## What a player holds goes through their Carry, so full hands (a crate, the toolkit, a passenger) can't take an item.
 ## This node sits under the plane with no offset, like the passengers.
@@ -15,7 +17,8 @@ signal request_served(id: int)
 # Declaring Default/Const variables
 const ITEMS: Array[String] = ["food", "water"]
 const GIVE_RANGE := 2.2 # metres a player can hand an item to a seated passenger from (they sit beside the aisle)
-const HAND_OFF := Vector3(0, 1.05, 0.45) # where a held item's bottom sits from the player's feet (up, in front)
+const HOLD_POINT := Vector3(-0.3, 1.45, 0.75) # where a held item's centre sits from the player's feet: just below the
+	# eyes (1.75 m), in front, and to their right (the rig faces +Z, so right is -X), in view when looking straight ahead
 const TICK_FROM := 5.0 # seconds left on a request from which its countdown ticks every second
 const THANKS_LINES: Array[String] = [
 	"Thank you so much!",
@@ -36,16 +39,20 @@ const MISSED_LINES: Array[String] = [
 @export var takeoff: Takeoff # requests only come while the plane is flying
 @export var time_limit: float = 35.0 # seconds a passenger waits before giving up
 @export var max_open: int = 3 # most requests waiting at once
+@export var picker: ItemPicker # our computer's grid for choosing a variety at a counter (null: no screen, or a test)
 
 # Declaring tracking variables
 var requests: Dictionary = {} # seat name -> {"item": "food" or "water", "time_left": seconds}, on every computer
-var held: Dictionary = {} # peer id -> "food" or "water", on every computer
+var held: Dictionary = {} # peer id -> the variety in their hands ("milk", "red_chips", ...), on every computer
 var _shown: Dictionary = {} # peer id -> the item shown in that player's hands
+var _centres: Dictionary = {} # peer id -> the centre of that shown item, from its origin (metres)
 
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	interact_range = GIVE_RANGE
+	if picker != null:
+		picker.chosen.connect(_on_picked)
 
 	# the server empties the hands of players who leave; everyone else asks what is going on
 	if multiplayer.is_server():
@@ -99,14 +106,15 @@ func get_prompt(player: Node3D) -> String:
 	if p == null or player.get("seat") != null:
 		return ""
 
-	# the right item gives it; otherwise saying what they want
-	var want = requests[p.seat.name].item
-	var have = held.get(player.name.to_int(), "")
-	if have == want:
-		return "Press E to give the %s" % want
+	# any variety of the right kind gives it; otherwise saying what they want
+	var menu = ServiceMenu.main()
+	var want: String = menu.kind_name(requests[p.seat.name].item) # "snack" or "drink"
+	var have: String = held.get(player.name.to_int(), "") # the variety in hand
 	if have == "":
-		return "They want %s" % want
-	return "They want %s, not %s" % [want, have]
+		return "They want a %s" % want
+	if menu.kind_of(have) == requests[p.seat.name].item:
+		return "Press E to give the %s" % menu.name_of(have)
+	return "They want a %s, not %s" % [want, menu.name_of(have)]
 
 
 func interact(id: int) -> void:
@@ -115,8 +123,8 @@ func interact(id: int) -> void:
 	var player = _player(id)
 	var p = _nearest_request(player) if player != null else null
 
-	# Guard case for nobody to give to, or the wrong item (or nothing) in hand
-	if p == null or held.get(id, "") != requests[p.seat.name].item:
+	# Guard case for nobody to give to, or the wrong kind (or nothing) in hand
+	if p == null or held_kind(id) != requests[p.seat.name].item:
 		return
 
 	_hand(id, "", true)
@@ -126,29 +134,37 @@ func interact(id: int) -> void:
 
 # ---------------- the galley counters ----------------
 
-func counter_prompt(player: Node3D, item: String) -> String:
+func held_kind(id: int) -> String:
+	## This function says which kind a player holds: "food", "water" or "" for neither
+	# id: the player
+	return ServiceMenu.main().kind_of(held.get(id, ""))
+
+
+func counter_prompt(player: Node3D, kind: String) -> String:
 	## This function says what pressing E at a galley counter would do for a player ("" if nothing)
 	# player: the player asking
-	# item: what that counter gives
+	# kind: what that counter gives: "food" or "water"
 	var hands = Carry.of(player)
 
 	# Guard case for a seated player, or a node without hands
 	if hands == null or player.get("seat") != null:
 		return ""
 
-	# empty hands take one; the same item goes back; anything else (the other item, a crate...) can't be swapped here
+	# empty hands choose one; one of this counter's items goes back; anything else (a crate...) can't be swapped here
+	var id = player.name.to_int() # the player's peer id
 	if hands.can_pick_up():
-		return "Press E to take %s" % item
-	if held.get(player.name.to_int(), "") == item:
-		return "Press E to put the %s back" % item
+		return "Press E to choose a %s" % ServiceMenu.main().kind_name(kind)
+	if held_kind(id) == kind:
+		return "Press E to put the %s back" % ServiceMenu.main().name_of(held[id])
 	return ""
 
 
-func use_counter(id: int, item: String) -> void:
-	## This function takes an item from a counter or puts it back (server only; the Interactor checked the prompt)
+func use_counter(id: int, kind: String) -> void:
+	## This function puts an item back on its counter, or opens the picker on the player's computer (server only;
+	## the Interactor checked the prompt and the range)
 	# id: the player who pressed E
-	# item: what that counter gives
-	if held.get(id, "") == item:
+	# kind: what that counter gives: "food" or "water"
+	if held_kind(id) == kind:
 		_hand(id, "")
 		return
 
@@ -156,11 +172,66 @@ func use_counter(id: int, item: String) -> void:
 	var hands = Carry.of(_player(id))
 	if hands == null or not hands.can_pick_up():
 		return
-	_hand(id, item)
+	_open_picker.rpc_id(id, kind)
+
+
+func take(id: int, item_id: String) -> bool:
+	## This function hands a player the variety they chose, if they may still take it (server only)
+	# id: the player
+	# item_id: the variety, like "milk"
+	# returns: true if it is in their hands now
+	var player = _player(id)
+	var hands = Carry.of(player)
+	var kind = ServiceMenu.main().kind_of(item_id) # "" for an id not on the menu
+
+	# Guard case for an unknown variety, a player who is gone, dead or seated, or hands that can't take it
+	if kind == "" or hands == null or Life.is_dead(player) or player.get("seat") != null or not hands.can_pick_up():
+		return false
+
+	# Guard case for being too far from every counter of that kind, as the server sees it
+	if not _near_counter(player, kind):
+		return false
+	_hand(id, item_id)
+	return true
+
+
+func _near_counter(player: Node3D, kind: String) -> bool:
+	## This function says if a player stands in reach of a counter that gives a kind
+	# player: the player
+	# kind: "food" or "water"
+	for child in get_children():
+		var counter = child as GalleyCounter
+		if counter != null and counter.item == kind and counter.get_distance(player) <= counter.interact_range + Interactor.SERVER_SLACK:
+			return true
+	return false
+
+
+@rpc("authority", "call_local", "reliable")
+func _open_picker(kind: String) -> void:
+	## This function runs on the computer of a player who pressed E at a counter with empty hands: it opens the grid
+	# kind: what that counter gives: "food" or "water"
+	# Guard case for a computer without a picker (no screen: it freed itself)
+	if not is_instance_valid(picker):
+		return
+	var menu = ServiceMenu.main()
+	picker.open("Choose a %s" % menu.kind_name(kind), menu.of_kind(kind))
+
+
+func _on_picked(item_id: String) -> void:
+	## This function asks the server for the variety we chose in the picker
+	# item_id: the variety
+	_request_take.rpc_id(1, item_id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _request_take(item_id: String) -> void:
+	## This function runs on the server when a player chose a variety in the picker
+	# item_id: the variety
+	take(multiplayer.get_remote_sender_id(), item_id)
 
 
 func drop_held(id: int) -> void:
-	## This function sends a player's food or water back to the galley (server only, for Carry.drop)
+	## This function sends a player's snack or drink back to the galley (server only, for Carry.drop)
 	# id: the player
 	_hand(id, "")
 
@@ -168,7 +239,7 @@ func drop_held(id: int) -> void:
 func _hand(id: int, item: String, served: bool = false) -> void:
 	## This function puts an item in a player's hands or empties them, for everyone (server only)
 	# id: the player
-	# item: "food", "water" or "" for empty hands
+	# item: the variety, like "milk", or "" for empty hands
 	# served: true when the hands empty because the item went to a passenger
 	_set_held.rpc(id, item, served)
 
@@ -179,7 +250,7 @@ func _hand(id: int, item: String, served: bool = false) -> void:
 	if item == "":
 		hands.release(self)
 	else:
-		hands.pick_up(item, self)
+		hands.pick_up(ServiceMenu.main().kind_of(item), self) # the hands go by kind: "food" or "water"
 
 
 # ---------------- opening and closing requests (server) ----------------
@@ -298,20 +369,22 @@ func _place_items() -> void:
 			shown.visible = false
 			continue
 		shown.visible = true
-		shown.global_transform = Transform3D(player.global_basis, player.global_transform * HAND_OFF)
+		var basis: Basis = player.global_basis.rotated(player.global_basis.y.normalized(), PI) # its front to the holder
+		shown.global_transform = Transform3D(basis, player.global_transform * HOLD_POINT - basis * _centres[id])
 
 
 @rpc("authority", "call_local", "reliable")
 func _set_held(id: int, item: String, served: bool = false) -> void:
 	## This function runs on everyone when a player takes an item, puts it back or gives it away ("" = empty hands)
 	# id: the player
-	# item: "food", "water" or ""
+	# item: the variety, like "milk", or ""
 	# served: true when it went to a passenger (a serve sound, not a put-back one)
-	var old: String = held.get(id, "") # what they held before
+	var menu = ServiceMenu.main()
+	var old: String = menu.kind_of(held.get(id, "")) # the kind they held before (sounds go by kind)
 	var player = _player(id)
 	var at: Vector3 = player.global_position if player != null else global_position # where the sound comes from
 	if item != "":
-		Sfx.play(StringName(item + "_pickup"), at)
+		Sfx.play(StringName(menu.kind_of(item) + "_pickup"), at)
 	elif served and old != "":
 		Sfx.play(StringName(old + "_serve"), at)
 	elif old != "":
@@ -322,11 +395,12 @@ func _set_held(id: int, item: String, served: bool = false) -> void:
 func _show_held(id: int, item: String) -> void:
 	## This function shows an item in a player's hands, or empty hands, without a sound (late joiners snap to it)
 	# id: the player
-	# item: "food", "water" or ""
+	# item: the variety, like "milk", or ""
 	# throwing away the old item in their hands
 	if _shown.has(id):
 		_shown[id].queue_free()
 		_shown.erase(id)
+		_centres.erase(id)
 
 	# empty hands: nothing more to show
 	if item == "":
@@ -335,7 +409,8 @@ func _show_held(id: int, item: String) -> void:
 
 	held[id] = item
 	_shown[id] = GalleyCounter.make_item(item)
-	add_child(_shown[id])
+	add_child(_shown[id]) # in the tree now, so its model is in and fitted
+	_centres[id] = _shown[id].shown_bounds().get_center()
 	_place_items()
 
 

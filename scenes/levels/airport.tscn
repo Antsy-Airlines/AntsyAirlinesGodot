@@ -63,6 +63,7 @@
 [ext_resource type="Script" path="res://scripts/gameplay/flight_results.gd" id="60_flight_results"]
 [ext_resource type="PackedScene" path="res://scenes/ui/results_screen.tscn" id="61_results_screen"]
 [ext_resource type="Script" uid="uid://cfi6u6xjn0fbv" path="res://scripts/ui/alert_hud.gd" id="62_alert_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/item_picker.tscn" id="90_item_picker"]
 [ext_resource type="Script" path="res://scripts/ui/hint_hud.gd" id="63_hint_hud"]
 [ext_resource type="Script" path="res://scripts/ui/objective_hud.gd" id="64_objective_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/flight_time_hud.tscn" id="65_flight_time_hud"]
@@ -511,10 +512,11 @@ script = ExtResource("47_boarding")
 seats = NodePath("../Seats")
 takeoff = NodePath("../../Takeoff")
 
-[node name="FoodService" type="Node3D" parent="Plane" unique_id=1166477770 node_paths=PackedStringArray("passengers", "takeoff")]
+[node name="FoodService" type="Node3D" parent="Plane" unique_id=1166477770 node_paths=PackedStringArray("passengers", "takeoff", "picker")]
 script = ExtResource("48_food_service")
 passengers = NodePath("../Passengers")
 takeoff = NodePath("../../Takeoff")
+picker = NodePath("../../ItemPicker")
 
 [node name="FoodCounter" parent="Plane/FoodService" unique_id=1166477771 instance=ExtResource("49_galley_counter")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.42, -0.594, 9.1)
@@ -618,6 +620,8 @@ box = NodePath("../Plane/ElectricalBox")
 turbulence = NodePath("../Plane/Turbulence")
 food = NodePath("../Plane/FoodService")
 escort = NodePath("../Plane/PassengerEscort")
+
+[node name="ItemPicker" parent="." unique_id=1166477799 instance=ExtResource("90_item_picker")]
 
 [node name="HintHud" type="CanvasLayer" parent="." unique_id=1166477791 node_paths=PackedStringArray("takeoff")]
 script = ExtResource("63_hint_hud")
