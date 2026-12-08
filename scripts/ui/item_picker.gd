@@ -1,18 +1,22 @@
 class_name ItemPicker
 extends CanvasLayer
-## The item picker: a pop-up grid of every variety a galley counter has (ItemCell: a live 3D view of each, with its
-## name). Choosing one asks the server for it (FoodService listens to `chosen`); Esc closes it without taking anything.
-## It opens on our computer only, when the server says we pressed E at a counter with empty hands.
+## The item picker: a reusable pop-up grid of choices, each a live 3D view with a name (ItemCell). Whoever opens it
+## passes PickerEntry objects (id, name, how to build the model, an optional detail line like a price, enabled or not)
+## and listens to `chosen` for the id picked. The picker knows nothing about food, shops or the network.
+## Used by the galley (FoodService opens it on our computer when the server says we pressed E at a counter). Another
+## feature (a shop) instances scenes/ui/item_picker.tscn in its own level or HUD and does the same.
+## Esc closes it without choosing anything.
 ## While open it stops our player (PlayerLock) and frees the mouse. Pick with the mouse, or move the focus with the
 ## arrow keys or WASD and take with E or Enter. The grid scrolls once there are more rows than fit (MAX_ROWS_SHOWN),
 ## following the focus.
 ## It closes itself when a cutscene starts or our player dies. Freed on dedicated servers (no screen).
 
-signal chosen(item_id: String) # our computer: the player picked this variety
+signal chosen(item_id: String) # our computer: the player picked the entry with this id
 signal closed # our computer: the picker went away (picked or not)
 
 # Declaring Default/Const variables
 const CELL_SCENE := preload("res://scenes/ui/item_cell.tscn") # one grid cell
+const DEFAULT_HINT := "E or click to take   Esc to close" # the line under the grid unless open() says otherwise
 const MAX_COLUMNS := 4 # cells per row at most
 const MAX_ROWS_SHOWN := 2 # rows shown before the grid scrolls
 const MOVES := { # our movement keys -> which way they move the focus in the grid
@@ -27,6 +31,7 @@ const MOVES := { # our movement keys -> which way they move the focus in the gri
 @onready var _title: Label = %Title # "Choose a drink"
 @onready var _scroll: ScrollContainer = %Scroll # scrolls the grid when it is taller than MAX_ROWS_SHOWN
 @onready var _grid: GridContainer = %Grid # the cells
+@onready var _hint: Label = %Hint # how to use it
 
 # Declaring tracking variables
 var _lock := PlayerLock.new() # keeps our player still while the picker is open
@@ -70,11 +75,11 @@ func _input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
 
-	# E takes the item with the focus (Enter does too: the focused button handles ui_accept itself)
+	# E chooses the cell with the focus (Enter does too: the focused button handles ui_accept itself)
 	if event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
 		var cell = get_viewport().gui_get_focus_owner() as ItemCell
-		if cell != null:
+		if cell != null and not cell.disabled:
 			_choose(cell.item_id)
 		return
 
@@ -91,25 +96,27 @@ func is_open() -> bool:
 	return visible
 
 
-func open(title: String, items: Array[ServiceItem]) -> void:
-	## This function shows the grid with these items and stops our player until it closes
+func open(title: String, entries: Array[PickerEntry], hint: String = DEFAULT_HINT) -> void:
+	## This function shows the grid with these choices and stops our player until it closes
 	# title: the heading, like "Choose a drink"
-	# items: the varieties to show, in order
+	# entries: the choices, in order
+	# hint: the line under the grid saying how to use it
 	# Guard case for nothing to choose from
-	if items.is_empty():
+	if entries.is_empty():
 		return
 
 	_clear()
 	_title.text = title
+	_hint.text = hint
 	var first: ItemCell = null # the cell that gets the focus
-	for item in items:
+	for entry in entries:
 		var cell: ItemCell = CELL_SCENE.instantiate()
 		_grid.add_child(cell)
-		cell.setup(item.id, item.display_name, GalleyCounter.make_item(item.id))
-		cell.pressed.connect(_choose.bind(item.id))
+		cell.setup(entry)
+		cell.pressed.connect(_choose.bind(entry.id))
 		if first == null:
 			first = cell
-	_size_grid(first, items.size())
+	_size_grid(first, entries.size())
 
 	# Guard case for opening again while open (another counter): only the cells change
 	if is_open():
@@ -153,7 +160,7 @@ func cells() -> Array[ItemCell]:
 
 func _choose(item_id: String) -> void:
 	## This function closes the picker and says what was picked
-	# item_id: the variety
+	# item_id: the chosen entry's id
 	close()
 	chosen.emit(item_id)
 

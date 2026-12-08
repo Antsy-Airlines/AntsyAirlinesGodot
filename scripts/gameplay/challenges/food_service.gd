@@ -214,7 +214,10 @@ func _open_picker(kind: String) -> void:
 	if not is_instance_valid(picker):
 		return
 	var menu = ServiceMenu.main()
-	picker.open("Choose a %s" % menu.kind_name(kind), menu.of_kind(kind))
+	var entries: Array[PickerEntry] = [] # one per variety of that kind
+	for item in menu.of_kind(kind):
+		entries.append(PickerEntry.make(item.id, item.display_name, GalleyCounter.make_item.bind(item.id)))
+	picker.open("Choose a %s" % menu.kind_name(kind), entries)
 
 
 func _on_picked(item_id: String) -> void:

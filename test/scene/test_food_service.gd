@@ -260,9 +260,9 @@ func test_a_cutscene_closes_the_picker_and_keeps_its_own_lock() -> void:
 
 func test_the_grid_scrolls_past_two_rows() -> void:
 	_at_counter("food")
-	var many: Array[ServiceItem] = []
-	for i in 3:
-		many.append_array(ServiceMenu.main().of_kind("food")) # 15 cells: 4 rows of 4
+	var many: Array[PickerEntry] = []
+	for i in 15: # 4 rows of 4
+		many.append(PickerEntry.make("bag_%d" % i, "Bag %d" % i, GalleyCounter.make_item.bind("red_chips")))
 	_service.picker.open("Choose a snack", many)
 	await await_millis(50)
 	var grid: GridContainer = _service.picker.get_node("%Grid")
