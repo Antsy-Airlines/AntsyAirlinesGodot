@@ -111,8 +111,12 @@ func holds(id: int) -> bool:
 
 @rpc("authority", "call_local", "reliable")
 func _set_holder(id: int) -> void:
-	## This function runs on everyone when the toolkit is taken or put back
+	## This function runs on everyone when the toolkit is taken or put back, with a rustle where it happens
 	# id: who holds it now (0 = back on its spot)
+	# Guard case for no change (nothing was taken or put back)
+	if id == holder_id:
+		return
+	Sfx.play(&"toolkit_pickup" if id != 0 else &"toolkit_dropoff", _case.global_position)
 	holder_id = id
 
 

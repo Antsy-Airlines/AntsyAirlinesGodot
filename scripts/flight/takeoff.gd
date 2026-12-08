@@ -20,6 +20,7 @@ enum Phase { PARKED, TAKEOFF, FLYING }
 # Declaring Default/Const variables
 const FADE_TIME := 0.6 # seconds for the screen to go black and come back
 const SKIP_COVER_SECONDS := 0.5 # seconds from a skip to the jump: the clouds cover the view (and the cinematic fades out) first
+const ROAR_SLOT := &"takeoff" # the takeoff roar's sound slot (flat: the chase camera sits far from the plane)
 const PATH_SPEED := 1.5 # how much faster the plane runs its takeoff path than its first tuning (14 s roll, 14 s climb, 45 m/s): same path, less time
 
 @export var plane: Airplane # the plane that takes off
@@ -42,6 +43,7 @@ var time_in: float = 0.0 # seconds since the takeoff started
 var is_skipped := false # every computer: true once the crew skipped this takeoff (the jump to FLYING is on its way)
 var _rest: Dictionary = {} # airport part (or crate left behind) -> where it was before the takeoff
 var _fade: ColorRect # black screen cover for the jumps (null on the server)
+var _roar: AudioStreamPlayer # the flat player the takeoff roar plays on, kept to fade it on a skip (null when none)
 
 
 # Called when the node enters the scene tree for the first time.
@@ -59,6 +61,13 @@ func _ready() -> void:
 	# the fade only matters where there is a screen
 	if DisplayServer.get_name() != "headless":
 		_make_fade()
+
+
+# Called when the node leaves the scene tree.
+func _exit_tree() -> void:
+	# the roar plays on a shared player, so it would go on after the airport goes away mid-takeoff
+	Sfx.stop_if_playing(_roar, ROAR_SLOT)
+	_roar = null
 
 
 # Called every physics frame. 'delta' is the elapsed time since the previous frame.
@@ -153,9 +162,10 @@ func _start(at_time: float) -> void:
 	_play_fade()
 	phase_changed.emit(phase)
 
-	# the roar of the takeoff, only for a takeoff starting now (not a late joiner catching up)
+	# the roar of the takeoff, only for a takeoff starting now (not a late joiner catching up); flat, not at the
+	# plane, since the chase camera watches from tens of metres away
 	if at_time == 0.0:
-		Sfx.play(&"takeoff", plane.global_position)
+		_roar = Sfx.play_ui(ROAR_SLOT)
 
 
 func _move_my_player() -> void:
@@ -206,6 +216,9 @@ func _set_skip_takeoff() -> void:
 		return
 	is_skipped = true
 	skip_started.emit()
+	# the roar fades out under the clouds, with the cinematic
+	Sfx.fade_out(_roar, ROAR_SLOT, SKIP_COVER_SECONDS)
+	_roar = null
 
 	# the jump waits for the clouds to cover the view
 	await get_tree().create_timer(SKIP_COVER_SECONDS).timeout
@@ -238,7 +251,6 @@ func _fly() -> void:
 
 	# the scenery goes under the plane, facing the way it flies
 	flight_loop.speed = flight_speed
-	flight_loop.quiet_sounds = plane.propellers.audio_players # the engines fade as the clouds come
 	flight_loop.start(plane.global_transform)
 	# a late joiner catches up: the clouds and the islands are where everyone else sees them
 	flight_loop.skip_ahead(maxf(time_in - roll_time - climb_time, 0.0))

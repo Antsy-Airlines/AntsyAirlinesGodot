@@ -145,6 +145,33 @@ func test_repairing_with_the_toolkit_fixes_it() -> void:
 	assert_bool(_box._light_mat.albedo_color.is_equal_approx(_box.OK_LIGHT)).is_true()
 
 
+func test_the_repair_sound_loops_only_while_repairing() -> void:
+	var me = _player_with_kit(1)
+	_world.place(me, _plane.to_global(AT_BOX))
+	_box.fail()
+	await await_idle_frame()
+	assert_object(_box.get_node_or_null("Loop_electrical_repair")).is_null()
+
+	_box.interact(1) # starts repairing
+	await await_idle_frame()
+	var noise = _box.get_node_or_null("Loop_electrical_repair")
+	assert_object(noise).is_not_null()
+
+	_box.interact(1) # stops: the loop goes
+	await await_idle_frame()
+	await await_idle_frame()
+	assert_bool(is_instance_valid(noise)).is_false()
+
+	# starting again, then the box being fixed, stops it too
+	_box.interact(1)
+	await await_idle_frame()
+	noise = _box.get_node_or_null("Loop_electrical_repair")
+	assert_object(noise).is_not_null()
+	_box._set_broken(false)
+	await await_idle_frame()
+	await await_idle_frame()
+	assert_bool(is_instance_valid(noise)).is_false()
+
 func test_e_repairs_the_box_not_a_crate_loaded_beside_it() -> void:
 	var crate_spot = _plane.to_global(AT_BOX + Vector3(-0.9, 0.0, 0.0))
 	_world.cargo()._set_placed("HeavyCrate1", Transform3D(Basis(), crate_spot), true)

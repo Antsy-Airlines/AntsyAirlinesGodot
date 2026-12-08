@@ -186,6 +186,8 @@ func _set_pilot(id: int, done: float) -> void:
 	## This function runs on everyone when someone starts or stops climbing
 	# id: who is at the control now (0 = nobody)
 	# done: seconds of climbing done so far, so every computer agrees
+	if id != pilot_id:
+		Sfx.play(&"altitude_switch", global_position)
 	pilot_id = id
 	progress = done
 

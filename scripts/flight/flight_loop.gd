@@ -27,13 +27,10 @@ const TERRAIN_SCENE := preload("res://assets/terrain/mountain3D.glb") # Kushagra
 @export var cloud_fade_time: float = 20.0 # seconds the clouds take to cover everything
 @export var cloud_end: float = 300.0 # metres from the plane where only cloud shows once covered (hides the terrain, the cabin stays clear)
 @export var cloud_color: Color = Color(0.92, 0.94, 0.97) # cloud white
-@export var quiet_db: float = -30.0 # how much quieter the engines get once the clouds cover everything (barely heard)
 
 # Declaring tracking variables
 var running: bool = false # true while the scenery slides
 var time_flying: float = 0.0 # seconds since the flight started (the takeoff sets it for late joiners)
-var quiet_sounds: Array = [] # sound players that fade with the clouds (the takeoff gives it the engines)
-var _loud_db: Array = [] # each quiet sound's volume before the clouds
 var _islands: Array[Node3D] = [] # the terrain copies still ahead of or beside the plane
 var _env: Environment # our own copy of the sky settings, so the clouds never leak into the next game
 
@@ -65,10 +62,6 @@ func _process(delta: float) -> void:
 		_env.fog_depth_begin = lerpf(haze_begin, 0.0, cloud_cover())
 		_env.fog_depth_end = lerpf(haze_end, cloud_end, cloud_cover())
 
-	# the engines fade as the clouds close in
-	for i in quiet_sounds.size():
-		quiet_sounds[i].volume_db = _loud_db[i] + quiet_db * cloud_cover()
-
 	for island in _islands.duplicate():
 		# sliding back past the plane
 		island.position.z -= speed * delta
@@ -91,9 +84,6 @@ func start(at: Transform3D) -> void:
 	var water = $Water
 	water.material_override = water.material_override.duplicate()
 	water.material_override.set_shader_parameter("scroll_velocity", Vector2(flow.x, flow.z))
-
-	# remembering how loud the fading sounds are before the clouds
-	_loud_db = quiet_sounds.map(func(s): return s.volume_db)
 
 	# Guard case for no sky to put clouds in
 	if world_env == null:

@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## Asset slots: Sfx sound slots stay silent until their file exists and play once it does, and PropVisual keeps
-## its placeholder until a model exists and shows the model once it does.
+## its placeholder until a model exists and shows the model once it does. Every UI button clicks once when pressed.
 
 # Getting References for the scenes under test
 const FIXTURE_DIR := "res://test/fixtures/sfx" # holds test_beep.wav, a tiny tone
@@ -63,6 +63,76 @@ func test_a_loop_plays_on_its_node_until_stopped() -> void:
 	await await_idle_frame()
 	assert_bool(is_instance_valid(player)).is_false()
 
+
+func test_a_kept_sound_stops_only_while_it_still_plays_its_slot() -> void:
+	Sfx.base_dir = FIXTURE_DIR
+	var player = Sfx.play_ui(&"test_beep")
+	assert_bool(Sfx.is_playing(player, &"test_beep")).is_true()
+	assert_bool(Sfx.is_playing(null, &"test_beep")).is_false()
+
+	# another slot's name means the player moved on: it is left alone
+	Sfx.stop_if_playing(player, &"no_such_sound")
+	assert_bool(player.playing).is_true()
+
+	Sfx.stop_if_playing(player, &"test_beep")
+	assert_bool(player.playing).is_false()
+	Sfx.stop_if_playing(null, &"test_beep") # a sound that never started is fine
+
+
+func test_a_fade_out_quiets_stops_and_puts_the_volume_back() -> void:
+	# the takeoff roar is long enough to still be playing through the fade
+	var player = Sfx.play_ui(&"takeoff", -3.0)
+	assert_bool(Sfx.is_playing(player, &"takeoff")).is_true()
+
+	Sfx.fade_out(player, &"takeoff", 0.3)
+	await await_millis(150)
+	assert_bool(player.playing).is_true()
+	assert_float(player.volume_db).is_less(-3.0)
+
+	await await_millis(300)
+	assert_bool(player.playing).is_false()
+	assert_float(player.volume_db).is_equal(-3.0) # ready for the next sound on this shared player
+
+
+func test_a_fade_out_leaves_a_player_that_moved_on_alone() -> void:
+	var player = Sfx.play_ui(&"takeoff")
+	Sfx.fade_out(player, &"takeoff", 0.2)
+
+	# the pool hands the player to another sound mid-fade
+	var other: AudioStream = Sfx.stream_for(&"cabin_noise")
+	player.stream = other
+	player.volume_db = 2.0
+	player.play()
+	await await_millis(350)
+	assert_object(player.stream).is_same(other)
+	assert_bool(player.playing).is_true()
+	assert_float(player.volume_db).is_equal(2.0)
+	player.stop()
+
+
+func test_every_button_clicks_once_even_after_moving() -> void:
+	var button = Button.new()
+	_root.add_child(button)
+	var click = Sfx._on_button_pressed.bind(button) # what Sfx hooks to the button
+	assert_bool(button.pressed.is_connected(click)).is_true()
+
+	# moving it re-adds it to the tree; it must not be hooked up twice
+	var other = Control.new()
+	_root.add_child(other)
+	button.reparent(other)
+	var hooks = button.pressed.get_connections().filter(func(c): return c.callable == click)
+	assert_int(hooks.size()).is_equal(1)
+
+
+func test_the_new_slots_have_files() -> void:
+	for slot in [&"request_failed", &"electrical_repair", &"flight_success", &"flight_fail", &"plane_impact", &"crash_impact"]:
+		assert_bool(Sfx.has_slot(slot)).override_failure_message("no file for %s" % slot).is_true()
+
+
+func test_the_cabin_noise_is_an_ogg_imported_as_a_loop() -> void:
+	var stream = Sfx.stream_for(&"cabin_noise")
+	assert_object(stream).is_instanceof(AudioStreamOggVorbis)
+	assert_bool(stream.loop).is_true()
 
 # ---------------- PropVisual ----------------
 

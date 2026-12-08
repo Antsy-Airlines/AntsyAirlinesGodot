@@ -247,7 +247,7 @@ func _finish(seat_name: String, served: bool) -> void:
 	var req = requests[seat_name]
 	request_closed.emit(served, maxf(req.time_left, 0.0), time_limit)
 	var line = THANKS_LINES.pick_random() if served else MISSED_LINES.pick_random()
-	_close.rpc(seat_name, line)
+	_close.rpc(seat_name, line, served)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -260,15 +260,18 @@ func _open(seat_name: String, item: String, time_left: float) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _close(seat_name: String, line: String) -> void:
+func _close(seat_name: String, line: String, served: bool = true) -> void:
 	## This function runs on everyone when a request is served or runs out
 	# seat_name: whose request
 	# line: what the passenger says about it
+	# served: false when the time ran out (the passenger sounds let down)
 	requests.erase(seat_name)
 	var p = _passenger_at(seat_name)
 	if p != null:
 		p.clear_request()
 		p.say(line)
+		if not served:
+			Sfx.play(&"request_failed", p.global_position)
 
 
 # ---------------- showing it ----------------
