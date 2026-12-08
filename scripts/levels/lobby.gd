@@ -30,6 +30,8 @@ func _ready() -> void:
 
 	if HighLevelNetworkHandler.is_server_launch(): # checks if --server or --room was an argument when the program launched
 		HighLevelNetworkHandler.start_server()
+	elif HighLevelNetworkHandler.is_singleplayer: # the title screen's Singleplayer: no connection, we are the server
+		HighLevelNetworkHandler.start_singleplayer()
 	else:
 		print("Client mode")
 		HighLevelNetworkHandler.start_client()
