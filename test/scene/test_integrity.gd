@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
-const HudScript := preload("res://scripts/ui/integrity_hud.gd") # the bar colours
+const HudScript := preload("res://scripts/ui/top_bar.gd") # the bar colours
 
 
 class FakeGameLoop extends Node:
@@ -19,14 +19,14 @@ class FakeGameLoop extends Node:
 # Declaring tracking variables
 var _world # fresh airport for each test
 var _integrity # the integrity
-var _hud # its bar
+var _hud # the top bar, which shows it
 var _takeoff # the takeoff
 
 
 func before_test() -> void:
 	_world = TestWorld.new()
 	_integrity = _world.airport.get_node("Integrity")
-	_hud = _integrity.get_node("IntegrityHud")
+	_hud = _world.airport.get_node("TopBar")
 	_takeoff = _world.airport.get_node("Takeoff")
 	await await_idle_frame()
 
@@ -41,7 +41,7 @@ func after_test() -> void:
 func test_starts_at_a_hundred() -> void:
 	assert_float(_integrity.integrity).is_equal(100.0)
 	assert_bool(_integrity.has_crashed).is_false()
-	assert_str(_hud.get_node("%IntegrityLabel").text).is_equal("Plane Integrity 100%")
+	assert_str(_hud.health_label.text).is_equal("100%")
 
 
 func test_damage_shows_in_whole_points_rounded_up() -> void:
@@ -51,7 +51,7 @@ func test_damage_shows_in_whole_points_rounded_up() -> void:
 	assert_float(_integrity.integrity).is_equal(99.0)
 	_integrity.damage(10.5)
 	assert_float(_integrity.integrity).is_equal(89.0)
-	assert_str(_hud.get_node("%IntegrityLabel").text).is_equal("Plane Integrity 89%")
+	assert_str(_hud.health_label.text).is_equal("89%")
 
 
 func test_nothing_or_negative_damage_does_nothing() -> void:
@@ -75,7 +75,7 @@ func test_crashes_at_zero_and_tells_the_game_loop() -> void:
 	assert_bool(_integrity.has_crashed).is_true()
 	assert_int(signals.size()).is_equal(1)
 	assert_bool(loop.finished).is_false()
-	assert_str(_hud.get_node("%IntegrityLabel").text).is_equal("The plane crashed!")
+	assert_str(_hud.health_label.text).is_equal("CRASHED")
 
 
 func test_no_more_damage_or_crashes_after_crashing() -> void:
@@ -90,31 +90,31 @@ func test_no_more_damage_or_crashes_after_crashing() -> void:
 func test_a_late_joiner_gets_the_integrity_without_a_flash() -> void:
 	_integrity._apply_state(42.0, false)
 	assert_float(_integrity.integrity).is_equal(42.0)
-	assert_str(_hud.get_node("%IntegrityLabel").text).is_equal("Plane Integrity 42%")
-	assert_bool(_hud.get_node("%IntegrityPanel").modulate.is_equal_approx(Color(1, 1, 1))).is_true()
+	assert_str(_hud.health_label.text).is_equal("42%")
+	assert_bool(_hud.health_segment.modulate.is_equal_approx(Color(1, 1, 1))).is_true()
 
 
 # ---------------- the bar ----------------
 
 func test_bar_shows_from_the_takeoff_on() -> void:
-	var panel = _hud.get_node("%IntegrityPanel")
+	var panel = _hud.health_segment
 	assert_bool(panel.visible).is_false()
 	_takeoff.phase = _takeoff.Phase.TAKEOFF
-	_takeoff.phase_changed.emit(_takeoff.Phase.TAKEOFF)
+	await await_millis(50)
 	assert_bool(panel.visible).is_true()
 
 
 func test_bar_goes_green_to_yellow_to_red() -> void:
-	assert_bool(HudScript.bar_color(100.0).is_equal_approx(HudScript.GOOD_COLOR)).is_true()
-	assert_bool(HudScript.bar_color(50.0).is_equal_approx(HudScript.OK_COLOR)).is_true()
+	assert_bool(HudScript.bar_color(1.0).is_equal_approx(HudScript.GOOD_COLOR)).is_true()
+	assert_bool(HudScript.bar_color(0.5).is_equal_approx(HudScript.OK_COLOR)).is_true()
 	assert_bool(HudScript.bar_color(0.0).is_equal_approx(HudScript.BAD_COLOR)).is_true()
 	_integrity.damage(80.0)
-	assert_float(_hud.get_node("%IntegrityBar").value).is_equal(20.0)
-	assert_bool(_hud._fill.bg_color.is_equal_approx(HudScript.bar_color(20.0))).is_true()
+	assert_float(_hud.health_bar.value).is_equal(20.0)
+	assert_bool(_hud._health_fill.bg_color.is_equal_approx(HudScript.bar_color(0.2))).is_true()
 
 
 func test_bar_flashes_red_on_damage() -> void:
-	var panel = _hud.get_node("%IntegrityPanel")
+	var panel = _hud.health_segment
 	_integrity.damage(5.0)
 	assert_bool(panel.modulate.is_equal_approx(HudScript.FLASH_COLOR)).is_true()
 	await await_millis(1000)

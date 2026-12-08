@@ -2,7 +2,7 @@ extends Node
 ## Passenger Rating: how happy the passengers are, out of 5 (the payout is cargo value x rating / 5).
 ## It starts at 5. A food or water request that runs out costs MISS_COST; one that is served gives a little
 ## back, more if it was served in the first half of the wait. Other challenges can call change() later.
-## The server owns the number; every computer gets it and shows it in the bar (the RatingHud under this node).
+## The server owns the number; every computer gets it and shows it in the top bar (scripts/ui/top_bar.gd).
 
 signal rating_changed(value: float, dif: float) # everyone: the new rating and how much it just moved
 

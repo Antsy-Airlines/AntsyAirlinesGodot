@@ -90,15 +90,70 @@ func test_hints_show_once_per_phase() -> void:
 	assert_array(hints._shown).has_size(2)
 
 
-func test_the_cargo_panel_only_keeps_the_value_once_flying() -> void:
-	var hud = _world.cargo().get_node("CargoHud")
+func test_the_top_bar_swaps_cargo_for_the_flight_once_flying() -> void:
+	var bar = _world.airport.get_node("TopBar")
 	await await_idle_frame()
-	assert_bool(hud.get_node("%Counter").visible).is_true()
+	assert_bool(bar.cargo_segment.visible).is_true()
+	assert_bool(bar.health_segment.visible).is_false()
+	assert_str(bar.payout_caption.text).is_equal("CARGO VALUE")
 	_fly()
 	await await_idle_frame()
-	assert_bool(hud.get_node("%Counter").visible).is_false()
-	assert_bool(hud.get_node("%Clock").visible).is_false()
-	assert_bool(hud.get_node("%Value").visible).is_true()
+	assert_bool(bar.cargo_segment.visible).is_false()
+	assert_bool(bar.health_segment.visible).is_true()
+	assert_bool(bar.rating_segment.visible).is_true()
+	assert_str(bar.payout_caption.text).is_equal("PAYOUT")
+	assert_str(bar.clock_caption.text).is_equal("LANDS IN")
+	assert_str(bar.clock_label.text).is_equal("10:00")
+
+
+func test_the_payout_follows_the_damage_and_rating() -> void:
+	var bar = _world.airport.get_node("TopBar")
+	var inside = _plane.get_node("InsideZone").global_position
+	_world.cargo()._set_placed("Crate1", Transform3D(Basis(), inside), true)
+	_world.cargo()._set_placed("HeavyCrate1", Transform3D(Basis(), inside), true)
+	_fly()
+	await await_idle_frame()
+	assert_int(bar.payout()).is_equal(350) # 350 x 5/5, nothing lost yet
+	_world.airport.get_node("PassengerRating").change(-1.0)
+	assert_int(bar.payout()).is_equal(280) # 350 x 4/5
+	await await_idle_frame()
+	assert_str(bar.payout_label.text).is_equal("$280")
+
+
+# ---------------- the plane diagram ----------------
+
+func test_problems_know_where_they_are() -> void:
+	_fly()
+	_plane.get_node("EmergencyDoor").start()
+	_plane.get_node("FoodService").open_request("", "water")
+	await await_idle_frame()
+	var problems = _alerts.problems()
+	assert_str(problems[0].kind).is_equal("door")
+	assert_bool(problems[0].danger).is_true()
+	assert_float(problems[0].time_limit).is_greater(0.0)
+	assert_int(problems[0].spots.size()).is_equal(1)
+	var requests = problems.filter(func(p): return p.kind == "requests")[0]
+	assert_str(requests.icon).is_equal("water")
+	assert_int(requests.spots.size()).is_equal(1)
+
+
+func test_the_diagram_shows_while_flying_with_the_nose_up() -> void:
+	var map = _alerts.diagram
+	await await_idle_frame()
+	assert_bool(map.is_visible_in_tree()).is_false()
+	_fly()
+	await await_idle_frame()
+	assert_bool(map.is_visible_in_tree()).is_true()
+
+	# cockpit at the top, the electrical box (back of the cabin) at the bottom, the left wing door on the left
+	var cockpit = map.to_map(_plane.get_node("RouteChange").global_position)
+	var back = map.to_map(_plane.get_node("ElectricalBox").global_position)
+	var door = map.to_map(_plane.to_global(_plane.get_node("EmergencyDoor").doorway))
+	assert_float(cockpit.y).is_less(map.SIZE.y * 0.25)
+	assert_float(back.y).is_greater(map.SIZE.y * 0.6)
+	assert_float(door.x).is_less(map.SIZE.x / 2.0)
+	assert_bool(Rect2(Vector2.ZERO, map.SIZE).has_point(cockpit)).is_true()
+	assert_bool(Rect2(Vector2.ZERO, map.SIZE).has_point(back)).is_true()
 
 
 # ---------------- loading tasks ----------------

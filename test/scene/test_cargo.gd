@@ -415,9 +415,9 @@ func test_inside_edges() -> void:
 
 
 func test_hud_shows_the_count_and_the_hint() -> void:
-	var hud = _cargo.get_node("CargoHud")
+	var hud = _world.airport.get_node("TopBar")
 	await await_millis(50)
-	assert_str(hud.get_node("%Counter").text).is_equal("Cargo 0/8 loaded")
+	assert_str(hud.cargo_label.text).is_equal("0/8")
 
 	# the hint is the shared prompt on our own player, hidden until something is in reach
 	var me = _world.add_player(1, _world.airport.get_spawn(0).origin)
