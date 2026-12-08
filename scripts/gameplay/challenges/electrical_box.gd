@@ -213,6 +213,7 @@ func _make_box() -> void:
 	_warning.kind = WorldLabel.Kind.WARNING # yellow
 	_warning.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_warning.no_depth_test = true # seen through the seats
+	_warning.sharp = true # drawn crisp over the pixelated view
 	_warning.font_size = 40
 	_warning.fixed_size = true # the same size on screen near or far, so it reads from across the cabin
 	_warning.pixel_size = 0.0008

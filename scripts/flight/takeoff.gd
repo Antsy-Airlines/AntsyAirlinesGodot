@@ -270,6 +270,7 @@ func _make_fade() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_fade)
+	UiHider.keep(layer) # part of the picture: it stays while the UI is hidden (H)
 
 
 func _play_fade() -> void:

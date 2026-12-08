@@ -31,6 +31,7 @@ func _ready() -> void:
 	_sign.kind = WorldLabel.Kind.SIGN # amber, like the other signs
 	_sign.text = "TOOLKIT"
 	_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_sign.sharp = true # drawn crisp over the pixelated view
 	_sign.font_size = 32
 	_sign.pixel_size = 0.004
 	_sign.position = Vector3(0, 0.55, 0)

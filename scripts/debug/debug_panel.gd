@@ -62,6 +62,7 @@ func set_open(open: bool) -> void:
 
 	if open:
 		_build()
+		UiHider.keep(self) # a developer tool, not game UI: it stays while the UI is hidden (H)
 		_previous_mouse_mode = Input.mouse_mode
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:

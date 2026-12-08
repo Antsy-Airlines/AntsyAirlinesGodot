@@ -27,6 +27,7 @@ func _init() -> void:
 	font_size = SIZE
 	vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM # the arrow's tip is the node's position
 	visible = false
+	sharp = true # read at a glance: drawn crisp over the pixelated view
 
 
 # Called when the node enters the scene tree.

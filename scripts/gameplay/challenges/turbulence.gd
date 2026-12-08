@@ -248,12 +248,14 @@ func _make_control() -> void:
 	label.pixel_size = 0.003
 	label.position = Vector3(0, BASE_SIZE.y + LEVER_SIZE.y + 0.06, 0)
 	label.rotation_degrees.y = 180.0
+	label.sharp = true # drawn crisp over the pixelated view
 	add_child(label)
 
 	_warning = WorldLabel.new()
 	_warning.kind = WorldLabel.Kind.WARNING # yellow
 	_warning.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_warning.no_depth_test = true # seen from the cabin too
+	_warning.sharp = true # drawn crisp over the pixelated view
 	_warning.font_size = 40
 	_warning.fixed_size = true # the same size on screen near or far, so it reads from across the cabin
 	_warning.pixel_size = 0.0008

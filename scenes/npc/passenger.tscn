@@ -14,6 +14,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 0)
 [node name="Warning" type="Label3D" parent="."]
 script = ExtResource("3_world_label")
 kind = 3
+sharp = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.15, 0)
 visible = false
 pixel_size = 0.006
@@ -30,6 +31,7 @@ visible = false
 
 [node name="Time" type="Label3D" parent="Request"]
 script = ExtResource("3_world_label")
+sharp = true
 pixel_size = 0.004
 billboard = 1
 no_depth_test = true
