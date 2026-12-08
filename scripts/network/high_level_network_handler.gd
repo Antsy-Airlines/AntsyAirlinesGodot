@@ -38,6 +38,7 @@ var host_id: int = 0 # peer who can start the game (the room's creator, or the n
 var player_count: int = 0 # client: how many players are in the lobby
 var is_started: bool = false # true once the host started the game
 var my_slot: int = 0 # client: which airport spawn point is ours
+var is_singleplayer: bool = false # true while playing alone: this computer is the server and the only player, with no connection
 var _names: Dictionary = {} # server only: peer id -> username
 var _slots: Dictionary = {} # server only: peer id -> spawn slot
 var _is_room: bool = false # server only: started with --room, so it closes when empty
@@ -124,6 +125,18 @@ func _send_status(kind: String) -> void:
 	# kind: "READY" when the room starts, "ALIVE" every few seconds after
 	var msg = "%s %s %d" % [kind, room_code, _names.size()]
 	_status_udp.put_packet(msg.to_utf8_buffer())
+
+
+func start_singleplayer() -> void:
+	## This function starts a game on this computer alone: we are peer 1, the server and the only player, with no connection
+	## (an OfflineMultiplayerPeer), so every server-authoritative path runs locally through the same code as multiplayer
+	is_singleplayer = true
+	room_code = "" # nobody to share a code with
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	print("Singleplayer: playing offline as %s" % username)
+
+	# joining ourselves the way a client joins a room (name check, spawn slot, host), once the lobby's spawner is ready
+	(func() -> void: _request_join.rpc_id(1, username)).call_deferred()
 
 
 func start_client() -> void:
@@ -245,7 +258,7 @@ func _on_connected_to_server() -> void:
 	_request_join.rpc_id(1, username) # asking the server to let us in with our name
 
 
-@rpc("any_peer", "call_remote", "reliable")
+@rpc("any_peer", "call_local", "reliable") # call_local: in singleplayer the server asks itself
 func _request_join(user_name: String) -> void:
 	## This function runs on the server when a client sends its username
 	# user_name: the name the client typed on the title screen
@@ -281,7 +294,7 @@ func _request_join(user_name: String) -> void:
 	_send_room_state()
 
 
-@rpc("authority", "call_remote", "reliable")
+@rpc("authority", "call_local", "reliable") # call_local: in singleplayer the server accepts itself
 func _join_accepted(code: String, slot: int, started: bool) -> void:
 	## This function runs on the client when the server lets it in
 	# code: the lobby code to show on screen ("" for a server without one)
@@ -310,9 +323,9 @@ func _send_room_state() -> void:
 	_room_state.rpc(host_id, _names.size(), is_started)
 
 
-@rpc("authority", "call_remote", "reliable")
+@rpc("authority", "call_local", "reliable") # call_local: in singleplayer the server is also the player watching the lobby
 func _room_state(host: int, count: int, started: bool) -> void:
-	## This function runs on the client when the lobby changes
+	## This function runs on every player (and the server) when the lobby changes
 	# host: peer id of the host
 	# count: players in the lobby
 	# started: true once the game started
@@ -331,7 +344,7 @@ func request_start() -> void:
 	_request_start.rpc_id(1)
 
 
-@rpc("any_peer", "call_remote", "reliable")
+@rpc("any_peer", "call_local", "reliable") # call_local: in singleplayer the host is the server
 func _request_start() -> void:
 	## This function runs on the server when the host presses Start
 	var id = multiplayer.get_remote_sender_id()
@@ -438,15 +451,16 @@ func _back_to_title(msg: String) -> void:
 	## This function closes the connection and sends the player back to the title screen
 	# msg: what to tell the player on the title screen
 
-	# Guard case for when we already went back
-	if peer == null:
+	# Guard case for when we already went back (singleplayer never had a connection)
+	if peer == null and not is_singleplayer:
 		return
 
-	# closing the connection
+	# closing the connection, if there is one
 	var old_peer = peer
 	peer = null
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	old_peer.close()
+	if old_peer != null:
+		old_peer.close()
 
 	# going back with the message
 	last_error = msg
@@ -456,4 +470,7 @@ func _back_to_title(msg: String) -> void:
 	player_count = 0
 	is_started = false
 	my_slot = 0
+	is_singleplayer = false
+	_names.clear() # singleplayer ran the server here, so forgetting its players too
+	_slots.clear()
 	SceneTransition.change_scene(TITLE_SCENE)

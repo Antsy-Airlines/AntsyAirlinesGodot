@@ -57,7 +57,8 @@ func _update_animation() -> void:
 		animation_player.play("Idle")
 
 func _on_footstep() -> void:
-	if multiplayer.is_server():
+	# Guard case for a dedicated server (no speakers); a singleplayer game is the server but still hears its steps
+	if HighLevelNetworkHandler.is_server_launch():
 		return
 	# play footstep sound here
 	footstep_sound.play()

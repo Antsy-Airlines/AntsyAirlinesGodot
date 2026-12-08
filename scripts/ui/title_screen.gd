@@ -1,6 +1,8 @@
 class_name TitleScreen
 extends Control
-## First screen of the game: the player types a username, then creates a lobby or joins one with a code.
+## First screen of the game: Multiplayer, Singleplayer or Quit.
+## Multiplayer asks for a username, then creates a lobby or joins one with a code (through the front desk).
+## Singleplayer goes straight to the lobby scene with no connection at all (HighLevelNetworkHandler.start_singleplayer).
 
 # Declaring Default/Const variables
 const LOBBY_SCENE := "res://scenes/levels/lobby.tscn" # scene we go to once we have a lobby
@@ -9,8 +11,17 @@ const SAVE_PATH := "user://player.cfg" # file that remembers the username for ne
 const MAX_NAME_LEN := 16 # longest username allowed
 const ERROR_LOOK := &"DangerLabel" # red text for problems
 const STATUS_LOOK := &"MutedLabel" # dim text for "Creating lobby..."
+const SOLO_NAME := "Pilot" # singleplayer name when no good username was saved yet
+const MODE_SUBTITLE := "Fly alone or with friends" # subtitle on the first page
+const MULTI_SUBTITLE := "Pick a name, then start a lobby or join one" # subtitle on the multiplayer page
 
 # Getting References for everyone in the scene
+@onready var _subtitle: Label = %Subtitle # line under the title, says what to do on this page
+@onready var _mode_menu: Control = %ModeMenu # first page: Multiplayer, Singleplayer, Quit
+@onready var _multi_menu: Control = %MultiplayerMenu # multiplayer page: username, create or join
+@onready var _multi_button: Button = %MultiplayerButton # opens the multiplayer page
+@onready var _solo_button: Button = %SingleplayerButton # starts a game alone, offline
+@onready var _back_button: Button = %BackButton # multiplayer page back to the first page
 @onready var _name_input: LineEdit = %NameInput # box where the username is typed
 @onready var _code_input: LineEdit = %CodeInput # box where a friend's lobby code is typed
 @onready var _message: Label = %Message # text for problems and progress
@@ -32,6 +43,9 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE # the lobby locks the mouse, so freeing it here
 
 	# connecting the buttons
+	_multi_button.pressed.connect(_show_multiplayer)
+	_solo_button.pressed.connect(_on_singleplayer)
+	_back_button.pressed.connect(_show_modes)
 	_create_button.pressed.connect(_on_create)
 	_join_button.pressed.connect(_on_join)
 	_quit_button.pressed.connect(get_tree().quit)
@@ -49,11 +63,41 @@ func _ready() -> void:
 	# filling in the name from last time
 	_name_input.text = _load_name()
 	_name_input.caret_column = _name_input.text.length()
+
+	# showing why we came back here, if the network sent us back (on the multiplayer page, where it happened)
+	var error = HighLevelNetworkHandler.last_error
+	HighLevelNetworkHandler.last_error = ""
+	if error != "":
+		_show_multiplayer()
+		_show_message(error)
+	else:
+		_show_modes()
+
+
+func _show_modes() -> void:
+	## This function shows the first page: Multiplayer, Singleplayer, Quit
+	_multi_menu.visible = false
+	_mode_menu.visible = true
+	_subtitle.text = MODE_SUBTITLE
+	_multi_button.grab_focus()
+
+
+func _show_multiplayer() -> void:
+	## This function shows the multiplayer page: username, then create or join a lobby
+	_mode_menu.visible = false
+	_multi_menu.visible = true
+	_subtitle.text = MULTI_SUBTITLE
+	_show_message("")
 	_name_input.grab_focus()
 
-	# showing why we came back here, if the network sent us back
-	_show_message(HighLevelNetworkHandler.last_error)
-	HighLevelNetworkHandler.last_error = ""
+
+func _on_singleplayer() -> void:
+	## This function starts a game alone: no front desk, no server, everything runs on this computer
+	HighLevelNetworkHandler.username = _solo_name()
+	HighLevelNetworkHandler.is_singleplayer = true # the lobby scene starts offline instead of connecting
+
+	_solo_button.disabled = true # no double starts while the scene changes
+	SceneTransition.change_scene(LOBBY_SCENE)
 
 
 func _on_create() -> void:
@@ -83,6 +127,12 @@ func _on_join() -> void:
 	_set_busy(true)
 	_show_message("Joining %s..." % code, false)
 	LobbyDirectory.join_lobby(code)
+
+
+func _solo_name() -> String:
+	## This function gives the singleplayer name: the saved username if it is still a good one, else SOLO_NAME
+	var saved_name = _load_name()
+	return saved_name if check_name(saved_name) == "" else SOLO_NAME
 
 
 func _on_code_changed(new_text: String) -> void:
@@ -132,6 +182,7 @@ func _set_busy(busy: bool) -> void:
 	# busy: true while waiting
 	_create_button.disabled = busy
 	_join_button.disabled = busy
+	_back_button.disabled = busy
 	_name_input.editable = not busy
 	_code_input.editable = not busy
 

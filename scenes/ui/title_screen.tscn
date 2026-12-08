@@ -55,9 +55,10 @@ text = "Antsy Airlines"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="Center/Card/Box"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-text = "Pick a name, then start a lobby or join one"
+text = "Fly alone or with friends"
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -65,38 +66,67 @@ autowrap_mode = 3
 custom_minimum_size = Vector2(0, 8)
 layout_mode = 2
 
-[node name="NameLabel" type="Label" parent="Center/Card/Box"]
+[node name="ModeMenu" type="VBoxContainer" parent="Center/Card/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MultiplayerButton" type="Button" parent="Center/Card/Box/ModeMenu"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "Multiplayer"
+
+[node name="SingleplayerButton" type="Button" parent="Center/Card/Box/ModeMenu"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "Singleplayer"
+
+[node name="QuitButton" type="Button" parent="Center/Card/Box/ModeMenu"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GhostButton"
+text = "Quit"
+
+[node name="MultiplayerMenu" type="VBoxContainer" parent="Center/Card/Box"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NameLabel" type="Label" parent="Center/Card/Box/MultiplayerMenu"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "USERNAME"
 
-[node name="NameInput" type="LineEdit" parent="Center/Card/Box"]
+[node name="NameInput" type="LineEdit" parent="Center/Card/Box/MultiplayerMenu"]
 unique_name_in_owner = true
 layout_mode = 2
 placeholder_text = "Your name"
 max_length = 16
 
-[node name="Gap2" type="Control" parent="Center/Card/Box"]
+[node name="Gap2" type="Control" parent="Center/Card/Box/MultiplayerMenu"]
 custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
 
-[node name="CreateButton" type="Button" parent="Center/Card/Box"]
+[node name="CreateButton" type="Button" parent="Center/Card/Box/MultiplayerMenu"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 text = "Create lobby"
 
-[node name="OrLabel" type="Label" parent="Center/Card/Box"]
+[node name="OrLabel" type="Label" parent="Center/Card/Box/MultiplayerMenu"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "or join a friend"
 horizontal_alignment = 1
 
-[node name="JoinRow" type="HBoxContainer" parent="Center/Card/Box"]
+[node name="JoinRow" type="HBoxContainer" parent="Center/Card/Box/MultiplayerMenu"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="CodeInput" type="LineEdit" parent="Center/Card/Box/JoinRow"]
+[node name="CodeInput" type="LineEdit" parent="Center/Card/Box/MultiplayerMenu/JoinRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -105,20 +135,20 @@ placeholder_text = "Lobby code"
 alignment = 1
 max_length = 5
 
-[node name="JoinButton" type="Button" parent="Center/Card/Box/JoinRow"]
+[node name="JoinButton" type="Button" parent="Center/Card/Box/MultiplayerMenu/JoinRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Join"
 
-[node name="Message" type="Label" parent="Center/Card/Box"]
+[node name="Message" type="Label" parent="Center/Card/Box/MultiplayerMenu"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="QuitButton" type="Button" parent="Center/Card/Box"]
+[node name="BackButton" type="Button" parent="Center/Card/Box/MultiplayerMenu"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"GhostButton"
-text = "Quit"
+text = "Back"

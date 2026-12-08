@@ -415,7 +415,7 @@ func _apply_state(server_phase: int, server_round: int, server_end_reason: int) 
 			_show_transition("GAME OVER", end_reason_text(end_reason))
 
 
-@rpc("any_peer", "call_remote", "reliable")
+@rpc("any_peer", "call_local", "reliable") # call_local: in singleplayer the host is the server
 func _request_debug_finish(reason: int) -> void:
 	## This function runs on the server when the host presses Land now or Crash now on the debug panel
 	# reason: the EndReason to end the flight with
