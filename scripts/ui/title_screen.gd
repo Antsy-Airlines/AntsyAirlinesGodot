@@ -17,6 +17,7 @@ const STATUS_COLOR := Color(0.62, 0.68, 0.8) # dim text for "Creating lobby..."
 @onready var _create_button: Button = %CreateButton # makes a new lobby
 @onready var _join_button: Button = %JoinButton # joins the lobby in the code box
 @onready var _quit_button: Button = %QuitButton # closes the game
+@onready var _settings_button: Button = %SettingsButton # opens the settings window
 
 
 # Called when the node enters the scene tree for the first time.
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_create_button.pressed.connect(_on_create)
 	_join_button.pressed.connect(_on_join)
 	_quit_button.pressed.connect(get_tree().quit)
+	_settings_button.pressed.connect(func(): add_child(GameSettings.make_panel()))
 
 	# connecting the text boxes
 	_name_input.text_submitted.connect(func(_text): _code_input.grab_focus()) # enter moves on to the code box

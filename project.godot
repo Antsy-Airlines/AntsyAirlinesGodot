@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 HighLevelNetworkHandler="*uid://0x5k7hcmcu2"
 LobbyDirectory="*res://scripts/network/lobby_directory.gd"
+GameSettings="*res://scripts/ui/game_settings.gd"
 SceneTransition="*res://scenes/transitions/scene_transition.tscn"
 
 [display]

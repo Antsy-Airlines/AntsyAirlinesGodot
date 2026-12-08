@@ -69,11 +69,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var max_pitch := deg_to_rad(max_pitch_degrees)
-		rotation.x = clampf(rotation.x - event.relative.y * mouse_sensitivity, -max_pitch, max_pitch)
+		rotation.x = clampf(rotation.x - event.relative.y * _sensitivity(), -max_pitch, max_pitch)
 		if player.seat == null:
-			player.rotate_y(-event.relative.x * mouse_sensitivity) # yaw turns the body (synced via rotation)
+			player.rotate_y(-event.relative.x * _sensitivity()) # yaw turns the body (synced via rotation)
 		else:
-			look_seated(-event.relative.x * mouse_sensitivity)
+			look_seated(-event.relative.x * _sensitivity())
 
 
 func look_seated(yaw_change: float) -> void:
@@ -94,3 +94,11 @@ func _on_seat_changed(seated: bool) -> void:
 		position = _standing_position
 	rotation.y = PI
 	player.head_look = Vector2(0.0, rotation.x) if seated else Vector2.ZERO
+
+
+func _sensitivity() -> float:
+	## This function gives the mouse sensitivity with the player's setting applied (see GameSettings)
+	# looked up by path, so the script still compiles where autoloads aren't known (the test bots)
+	var tree = Engine.get_main_loop() as SceneTree
+	var settings = tree.root.get_node_or_null("GameSettings") if tree != null else null
+	return mouse_sensitivity * (float(settings.sensitivity) if settings != null else 1.0)
