@@ -36,6 +36,7 @@ void fragment() {
 """
 
 # Declaring tracking variables
+var allow_headless_preview := false
 var active: bool = false
 var camera: Camera3D # the free camera (only while active)
 var filter: int = 0 # index into FILTERS
@@ -57,8 +58,8 @@ var _flash: ColorRect
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	# a room server or a test runner without a screen has nothing to photograph
-	if DisplayServer.get_name() == "headless":
+	# A headless preview can exercise camera and UI logic, but cannot capture images.
+	if DisplayServer.get_name() == "headless" and not allow_headless_preview:
 		set_process(false)
 		set_process_unhandled_input(false)
 		return

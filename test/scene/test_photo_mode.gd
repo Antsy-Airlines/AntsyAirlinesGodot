@@ -15,10 +15,14 @@ var _player # our ant
 
 func before_test() -> void:
 	_world = TestWorld.new()
-	_photo = Engine.get_main_loop().root.get_node("PhotoMode")
+	_photo = PhotoScript.new()
+	_photo.allow_headless_preview = true
+	_world.root.add_child(_photo)
 	_player = _world.add_player(1, Vector3(0, 1, 0))
 	await await_idle_frame()
-	await await_idle_frame()
+	var view := Camera3D.new()
+	_world.root.add_child(view)
+	view.make_current()
 
 
 func after_test() -> void:
@@ -40,14 +44,14 @@ func test_p_opens_a_free_camera_where_the_view_was() -> void:
 
 
 func test_our_ant_stands_still_and_the_hud_hides() -> void:
-	var hud: CanvasLayer = _world.airport.get_node("Cargo/CargoHud")
-	var hud_was: bool = hud.visible
+	var hud := CanvasLayer.new()
+	_world.root.add_child(hud)
 	_photo.enter()
 	assert_bool(_player.is_physics_processing()).is_false()
 	assert_bool(hud.visible).is_false()
 	_photo.leave()
 	assert_bool(_player.is_physics_processing()).is_true()
-	assert_bool(hud.visible).is_equal(hud_was)
+	assert_bool(hud.visible).is_true()
 	assert_bool(get_viewport().get_camera_3d() != null and get_viewport().get_camera_3d().name != "PhotoCamera").is_true()
 
 
@@ -87,6 +91,7 @@ func test_filters_and_depth_of_field() -> void:
 
 func test_saves_a_picture() -> void:
 	_photo.enter()
+	assert_bool(_photo.active).is_true()
 	var path: String = await _photo.take_photo()
 	if DisplayServer.get_name() == "headless":
 		assert_str(path).is_empty()
