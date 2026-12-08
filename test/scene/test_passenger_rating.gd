@@ -42,12 +42,20 @@ func _first_seat() -> String:
 	return _plane.get_node("Passengers").passengers[0].seat.name
 
 
-func _serve(seat_name: String, item: String) -> void:
-	## This function has player 1 take an item from the counter and hand it to the passenger in a seat
+func _serve(seat_name: String, variety: String = "") -> void:
+	## This function has player 1 take a variety from its counter and hand it to the passenger in a seat
 	# seat_name: who asked
-	# item: what they asked for
-	var me = _world.add_player(1, _service.get_node("%sCounter" % item.capitalize()).global_transform * Vector3(0, 0.05, 0.6))
-	_service.take(1, ServiceMenu.main().of_kind(item)[0].id) # what choosing in the picker asks the server
+	# variety: what to hand them, or "" for what they asked for
+	if variety == "":
+		variety = _service.requests[seat_name].variety
+	var item = ServiceMenu.main().kind_of(variety) # which counter
+	var at_counter = _service.get_node("%sCounter" % item.capitalize()).global_transform * Vector3(0, 0.05, 0.6)
+	var me = get_tree().current_scene.get_node_or_null("1") # already here from an earlier serve
+	if me == null:
+		me = _world.add_player(1, at_counter)
+	else:
+		_world.place(me, at_counter)
+	_service.take(1, variety) # what choosing in the picker asks the server
 	var seat = _plane.get_node("Passengers").seats.get_node(seat_name)
 	_world.place(me, _plane.to_global(Vector3(AISLE_X, FLOOR_Y, seat.position.z)))
 	await await_millis(50)
@@ -91,7 +99,7 @@ func test_a_missed_request_costs_half_a_star() -> void:
 func test_serving_fast_wins_more_back() -> void:
 	_rating.change(-2.0)
 	var seat_name = _service.open_request(_first_seat(), "water")
-	await _serve(seat_name, "water")
+	await _serve(seat_name)
 	assert_float(_rating.rating).is_equal_approx(3.2, 0.001)
 
 
@@ -99,8 +107,17 @@ func test_serving_slowly_wins_a_little_back() -> void:
 	_rating.change(-2.0)
 	var seat_name = _service.open_request(_first_seat(), "food")
 	_service.requests[seat_name].time_left = 5.0
-	await _serve(seat_name, "food")
+	await _serve(seat_name)
 	assert_float(_rating.rating).is_equal_approx(3.1, 0.001)
+
+
+func test_the_wrong_item_costs_a_quarter_star_each_time() -> void:
+	var seat_name = _service.open_request(_first_seat(), "", "milk")
+	await _serve(seat_name, "orange_juice")
+	assert_float(_rating.rating).is_equal_approx(4.75, 0.001)
+	assert_bool(_service.requests.has(seat_name)).is_true()
+	await _serve(seat_name, "red_chips")
+	assert_float(_rating.rating).is_equal_approx(4.5, 0.001)
 
 
 func test_a_late_joiner_gets_the_rating_without_a_flash() -> void:

@@ -1,5 +1,5 @@
 {
-	"_about": "Everything NPC passengers say (read by scripts/npc/dialogue_bank.gd). Each passenger gets one mood for the whole game (picked by 'mood_weights'); a line comes from lines[situation][their mood], or lines[situation]['any'] when that mood has none. In 'request' lines, {item} becomes the coloured item name.",
+	"_about": "Everything NPC passengers say (read by scripts/npc/dialogue_bank.gd). Each passenger gets one mood for the whole game (picked by 'mood_weights'); a line comes from lines[situation][their mood], or lines[situation]['any'] when that mood has none. In 'request' lines, {item} becomes the coloured item name; 'request_wrong' lines also name the wrong item handed over with {given}.",
 	"mood_weights": {
 		"friendly": 3.0,
 		"awkward": 2.0,
@@ -235,6 +235,38 @@
 				"You remembered me! My hero.",
 				"I'll treasure this forever.",
 				"Our hands touched. Did you feel that?"
+			]
+		},
+		"request_wrong": {
+			"any": [
+				"I asked for {item}, not {given}!",
+				"That's {given}. I wanted {item}.",
+				"Um, {given}? I said {item}."
+			],
+			"aggressive": [
+				"{given}?! I said {item}! Are you deaf?",
+				"Does this look like a {given} face? {item}!",
+				"Wrong! {item}! Not {given}!"
+			],
+			"nervous": [
+				"Oh... sorry, I think I asked for {item}? Not {given}?",
+				"I-I'm allergic to {given}! I need {item}!",
+				"Did I say {given}? I meant {item}. I think."
+			],
+			"friendly": [
+				"Ha, close! {given}, but I wanted {item}.",
+				"Aw, {given} is nice, but I'd love {item}!",
+				"Oops, I think that's {given}. Could I get {item}?"
+			],
+			"awkward": [
+				"Oh. {given}. That's... I said {item}. Didn't I?",
+				"I'll just... give this {given} back. {item}?",
+				"This is {given}. I was hoping for {item}. Sorry."
+			],
+			"romantic": [
+				"{given}? Darling, my heart beats only for {item}.",
+				"You brought {given}... but I dreamed of {item}.",
+				"Sweet {given}, but it was {item} I longed for."
 			]
 		},
 		"request_missed": {

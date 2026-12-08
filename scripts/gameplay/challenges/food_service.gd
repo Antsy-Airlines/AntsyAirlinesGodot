@@ -1,9 +1,11 @@
 class_name FoodService
 extends Challenge
 ## Food and water requests: once the plane is flying, the challenge director now and then has a seated passenger
-## want food or water (a snack or a drink: requests go by kind).
-## They ask for it out loud, in their mood, with the item named in its colour, and the line stays up over their head
-## with a countdown under it until they are served or give up. A player takes an item from the galley counters at
+## want one variety of snack or drink off the menu (ServiceMenu), like Milk or Red Chips.
+## They ask for it out loud, in their mood, with the variety named in its kind's colour, and the line stays up over
+## their head with a countdown under it until they are served or give up. Only that exact variety serves them: handing
+## them anything else costs rating (wrong_item_given), they push it back ("I asked for Milk, not Water!") and keep
+## waiting. A player takes an item from the galley counters at
 ## the front of the cabin, against the cockpit wall (this node's children): E opens the picker (ItemPicker) with every
 ## variety of that counter's kind on the menu (ServiceMenu), and the server hands over the one they choose. They carry
 ## it over (one item at a time, never with a crate) and give it to them with E before the time runs out. If it runs
@@ -15,6 +17,7 @@ extends Challenge
 
 signal request_closed(served: bool, time_left: float, time_limit: float) # server: a request was served or ran out
 signal request_served(id: int)
+signal wrong_item_given(id: int) # server: a player handed a waiting passenger something they didn't ask for
 
 # Declaring Default/Const variables
 const ITEMS: Array[String] = ["food", "water"]
@@ -30,7 +33,8 @@ const TICK_FROM := 5.0 # seconds left on a request from which its countdown tick
 @export var picker: ItemPicker # our computer's grid for choosing a variety at a counter (null: no screen, or a test)
 
 # Declaring tracking variables
-var requests: Dictionary = {} # seat name -> {"item": "food" or "water", "time_left": seconds, "line": what they asked}, on every computer
+var requests: Dictionary = {} # seat name -> {"item": "food" or "water", "variety": like "milk", "time_left": seconds,
+	# "line": what they said last about it}, on every computer
 var held: Dictionary = {} # peer id -> the variety in their hands ("milk", "red_chips", ...), on every computer
 var _shown: Dictionary = {} # peer id -> the item shown in that player's hands
 var _centres: Dictionary = {} # peer id -> the centre of that shown item, from its origin (metres)
@@ -94,30 +98,45 @@ func get_prompt(player: Node3D) -> String:
 	if p == null or player.get("seat") != null:
 		return ""
 
-	# any variety of the right kind gives it; otherwise saying what they want
+	# empty hands hear what they want; anything in hand can be given (the passenger says if it is the wrong one)
 	var menu = ServiceMenu.main()
-	var want: String = menu.kind_name(requests[p.seat.name].item) # "snack" or "drink"
 	var have: String = held.get(player.name.to_int(), "") # the variety in hand
 	if have == "":
-		return "They want a %s" % want
-	if menu.kind_of(have) == requests[p.seat.name].item:
-		return "Press E to give the %s" % menu.name_of(have)
-	return "They want a %s, not %s" % [want, menu.name_of(have)]
+		return "They want %s" % menu.name_of(requests[p.seat.name].variety)
+	return "Press E to give the %s" % menu.name_of(have)
 
 
 func interact(id: int) -> void:
-	## This function hands the held item to the nearest passenger who asked, if it is what they want (server only)
+	## This function hands the held item to the nearest passenger who asked (server only): the variety they want
+	## serves them; anything else is pushed back and costs rating
 	# id: the player who pressed E
 	var player = _player(id)
 	var p = _nearest_request(player) if player != null else null
 
-	# Guard case for nobody to give to, or the wrong kind (or nothing) in hand
-	if p == null or held_kind(id) != requests[p.seat.name].item:
+	# Guard case for nobody to give to, or nothing in hand
+	if p == null or not held.has(id):
+		return
+
+	# Guard case for the wrong item: they push it back and keep waiting
+	if held[id] != requests[p.seat.name].variety:
+		_refuse(id, p)
 		return
 
 	_hand(id, "", true)
 	request_served.emit(id)
 	_finish(p.seat.name, true)
+
+
+func _refuse(id: int, p: Passenger) -> void:
+	## This function has a waiting passenger push back an item they didn't ask for, for everyone (server only)
+	# id: the player who gave it
+	# p: the passenger
+	var given: String = held[id] # the variety handed over
+	_hand(id, "")
+	wrong_item_given.emit(id)
+	var want: String = requests[p.seat.name].variety # what they still want
+	var line = DialogueBank.item_line(DialogueBank.pick("request_wrong", p.mood), want, given)
+	_set_complaint.rpc(p.seat.name, line)
 
 
 # ---------------- the galley counters ----------------
@@ -262,10 +281,11 @@ func active_count() -> int:
 	return requests.size()
 
 
-func open_request(seat_name: String = "", item: String = "") -> String:
-	## This function has a seated passenger ask for food or water, at random unless told (server only)
+func open_request(seat_name: String = "", item: String = "", variety: String = "") -> String:
+	## This function has a seated passenger ask for a snack or drink, at random unless told (server only)
 	# seat_name: whose seat, or "" for a random passenger who isn't already waiting
-	# item: "food", "water", or "" for either
+	# item: "food", "water", or "" for either (ignored when variety is given)
+	# variety: the exact variety, like "milk", or "" for a random one of the kind
 	# returns: the seat name of who asked, or "" if nobody could
 	if seat_name == "":
 		var free = _free_seats()
@@ -273,12 +293,18 @@ func open_request(seat_name: String = "", item: String = "") -> String:
 		if free.is_empty():
 			return ""
 		seat_name = free.pick_random()
-	if item == "":
-		item = ITEMS.pick_random()
+	if variety == "":
+		if item == "":
+			item = ITEMS.pick_random()
+		var choices = ServiceMenu.main().of_kind(item)
+		# Guard case for a kind with nothing on the menu
+		if choices.is_empty():
+			return ""
+		variety = choices.pick_random().id
 
 	var p = _passenger_at(seat_name)
 	var mood = p.mood if p != null else DialogueBank.ANY
-	_open.rpc(seat_name, item, time_limit, DialogueBank.item_line(DialogueBank.pick("request", mood), item))
+	_open.rpc(seat_name, variety, time_limit, DialogueBank.item_line(DialogueBank.pick("request", mood), variety))
 	return seat_name
 
 
@@ -316,19 +342,35 @@ func _finish(seat_name: String, served: bool) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _open(seat_name: String, item: String, time_left: float, line: String = "") -> void:
+func _open(seat_name: String, variety: String, time_left: float, line: String = "") -> void:
 	## This function runs on everyone when a passenger asks for something
 	# seat_name: whose seat
-	# item: "food" or "water"
+	# variety: what they want, like "milk"
 	# time_left: seconds before they give up
-	# line: what they say to ask, BBCode naming the item ("" for the plain item name)
+	# line: what they say to ask, BBCode naming the variety ("" for just its name)
 	if line == "":
-		line = DialogueBank.item_tag(item) + "?"
-	requests[seat_name] = {"item": item, "time_left": time_left, "line": line}
+		line = DialogueBank.item_tag(variety) + "?"
+	var kind = ServiceMenu.main().kind_of(variety) # "food" or "water"
+	requests[seat_name] = {"item": kind, "variety": variety, "time_left": time_left, "line": line}
 	var p = _passenger_at(seat_name)
 	if p != null:
 		p.ask(line)
 		p.show_request(time_left, time_limit)
+
+
+@rpc("authority", "call_local", "reliable")
+func _set_complaint(seat_name: String, line: String) -> void:
+	## This function runs on everyone when a waiting passenger pushes back the wrong item: the complaint (naming what
+	## they still want) becomes their request line, so it stays up with the countdown
+	# seat_name: whose request
+	# line: what they say, BBCode
+	# Guard case for a request that already closed
+	if not requests.has(seat_name):
+		return
+	requests[seat_name].line = line
+	var p = _passenger_at(seat_name)
+	if p != null:
+		p.ask(line)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -446,7 +488,7 @@ func _request_state() -> void:
 	var asks = []
 	for seat_name in requests:
 		var req = requests[seat_name]
-		asks.append([seat_name, req.item, req.time_left, req.line])
+		asks.append([seat_name, req.variety, req.time_left, req.line])
 	var hands = []
 	for id in held:
 		hands.append([id, held[id]])
@@ -456,7 +498,7 @@ func _request_state() -> void:
 @rpc("authority", "call_remote", "reliable")
 func _apply_state(asks: Array, hands: Array) -> void:
 	## This function runs on a client with the server's open requests and what everyone holds
-	# asks: [seat name, item, seconds left, what they asked] for each open request
+	# asks: [seat name, variety, seconds left, what they said] for each open request
 	# hands: [peer id, item] pairs
 	for ask in asks:
 		_open(ask[0], ask[1], ask[2], ask[3])

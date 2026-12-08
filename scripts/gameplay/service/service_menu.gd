@@ -3,8 +3,8 @@ extends Resource
 ## The menu: every snack and drink the crew can serve (ServiceItem), and what each kind is called.
 ## The game's menu is assets/service/service_menu.tres (ServiceMenu.main()); add a variety there and drop its model
 ## in assets/props/ (see the README there).
-## Kinds are the coarse groups the rest of the game uses: "food" (snacks) and "water" (drinks). Passenger requests,
-## the hands (Carry), sounds and the thought-cloud icons go by kind; the counters and the picker show varieties.
+## Kinds are the coarse groups the rest of the game uses: "food" (snacks) and "water" (drinks). The hands (Carry),
+## sounds and colours go by kind; the counters, the picker and passenger requests go by variety.
 
 # Declaring Default/Const variables
 const MAIN_PATH := "res://assets/service/service_menu.tres" # the game's menu

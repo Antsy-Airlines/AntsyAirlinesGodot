@@ -5,13 +5,15 @@ extends RefCounted
 ## Lines are grouped by situation (boarding, seated, stare, request...) and then by mood. Every passenger has one
 ## mood for the whole game (pick_mood, weighted by the file's "mood_weights"), so they keep a personality; a mood
 ## without lines for a situation falls back to that situation's "any" lines.
-## Request lines carry {item}, which item_line() swaps for the item's name in its colour (BBCode for the bubble).
+## Request lines carry {item} (what they want) and complaints about the wrong item also {given} (what they got);
+## item_line() swaps them for the variety's name in its kind's colour (BBCode for the bubble).
 ## Everything here is static: the file is read the first time it is needed and kept.
 
 # Declaring Default/Const variables
 const PATH := "res://data/dialogue/passenger_lines.json" # the lines
 const ANY := "any" # the lines every mood may say
-const ITEM_TAG := "{item}" # where a request line names the item
+const ITEM_TAG := "{item}" # where a request line names the item they want
+const GIVEN_TAG := "{given}" # where a complaint names the wrong item they were handed
 const ITEM_BOLD := true # the item name in bold too (the pixel font's bold is harder to read; false keeps it colour only)
 
 # Declaring tracking variables
@@ -59,17 +61,24 @@ static func pick(situation: String, mood: String) -> String:
 	return choices.pick_random() if not choices.is_empty() else ""
 
 
-static func item_line(line: String, item: String) -> String:
-	## This function names the item in a request line, in its colour (and bold), as BBCode for the speech bubble
-	# line: a request line with {item} in it
-	# item: like "food" or "water"
-	return line.replace(ITEM_TAG, item_tag(item))
+static func item_line(line: String, item: String, given: String = "") -> String:
+	## This function names the items in a request line, in their colours (and bold), as BBCode for the speech bubble
+	# line: a request line with {item} (and maybe {given}) in it
+	# item: what they want: a variety like "milk", or a kind like "food"
+	# given: the wrong item they were handed, for {given} ("" leaves it alone)
+	line = line.replace(ITEM_TAG, item_tag(item))
+	if given != "":
+		line = line.replace(GIVEN_TAG, item_tag(given))
+	return line
 
 
 static func item_tag(item: String) -> String:
-	## This function gives an item's name in its colour (and bold), as BBCode
-	# item: like "food" or "water"
-	var tag = "[color=#%s]%s[/color]" % [UiPalette.item_color(item).to_html(false), item]
+	## This function gives an item's name in its kind's colour (and bold), as BBCode
+	# item: a variety on the menu like "milk" (shown as "Milk"), or a kind like "food" (shown as is)
+	var menu = ServiceMenu.main()
+	var kind = menu.kind_of(item) # "" for a kind, or anything not on the menu
+	var shown = menu.name_of(item) # the menu name, or the item itself
+	var tag = "[color=#%s]%s[/color]" % [UiPalette.item_color(kind if kind != "" else item).to_html(false), shown]
 	return "[b]%s[/b]" % tag if ITEM_BOLD else tag
 
 

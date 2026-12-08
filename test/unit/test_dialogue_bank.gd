@@ -1,11 +1,11 @@
 extends GdUnitTestSuite
 ## The passengers' lines file and how lines are picked from it: every situation the game asks for has lines,
 ## a mood without its own lines falls back to the shared ones, moods are picked by weight, and request lines name
-## their item in its colour.
+## their item in its colour (and complaints about the wrong item name both).
 
 # Declaring Default/Const variables
-const SITUATIONS := ["boarding", "seated", "flight", "stare", "request", "request_thanks", "request_missed",
-		"escort_up", "escort_knocked", "escort_thanks"] # every situation the game asks for lines in
+const SITUATIONS := ["boarding", "seated", "flight", "stare", "request", "request_thanks", "request_wrong",
+		"request_missed", "escort_up", "escort_knocked", "escort_thanks"] # every situation the game asks for lines in
 const STARE_MOODS := ["aggressive", "nervous", "friendly", "awkward", "romantic"] # the moods a stare is told apart by
 
 
@@ -58,13 +58,23 @@ func test_every_request_line_names_the_item() -> void:
 			assert_str(line).override_failure_message("request line without {item}: %s" % line).contains(DialogueBank.ITEM_TAG)
 
 
+func test_every_complaint_names_both_items() -> void:
+	for mood in Array(DialogueBank.moods()) + [DialogueBank.ANY]:
+		for line in DialogueBank.lines("request_wrong", mood):
+			assert_str(line).override_failure_message("complaint without {item}: %s" % line).contains(DialogueBank.ITEM_TAG)
+			assert_str(line).override_failure_message("complaint without {given}: %s" % line).contains(DialogueBank.GIVEN_TAG)
+
+
 func test_the_item_is_named_in_its_colour() -> void:
-	var line = DialogueBank.item_line("Some {item}, please", "water")
-	var tag = DialogueBank.item_tag("water")
+	var line = DialogueBank.item_line("Some {item}, please", "milk")
+	var tag = DialogueBank.item_tag("milk")
 	assert_str(line).is_equal("Some %s, please" % tag)
 	assert_str(tag).contains(UiPalette.ITEM_DRINK.to_html(false))
+	assert_str(DialogueBank.item_tag("red_chips")).contains(UiPalette.ITEM_FOOD.to_html(false))
 	assert_str(DialogueBank.item_tag("food")).contains(UiPalette.ITEM_FOOD.to_html(false))
-	assert_str(SpeechBubble.plain_text(line)).is_equal("Some water, please")
+	assert_str(SpeechBubble.plain_text(line)).is_equal("Some Milk, please")
+	var wrong = DialogueBank.item_line("{item}, not {given}!", "milk", "red_chips")
+	assert_str(SpeechBubble.plain_text(wrong)).is_equal("Milk, not Red Chips!")
 	if DialogueBank.ITEM_BOLD:
 		assert_str(tag).starts_with("[b]")
 

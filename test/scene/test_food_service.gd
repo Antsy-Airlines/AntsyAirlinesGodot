@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## Food and water requests in the real airport without a network: the galley counters and their picker (choosing a
-## variety), carrying an item, opening requests, giving the right kind, the wrong kind, running out of time,
-## and the request line (item named in its colour) with its countdown over the passenger.
+## variety), carrying an item, opening requests for one variety, giving the right variety, the wrong one (pushed back,
+## a complaint naming both), running out of time, and the request line (variety named in its kind's colour) with its
+## countdown over the passenger.
 ## Offline we are the server, so service.interact(id) is what the server runs when player <id> presses E.
 
 # Getting References for the helpers
@@ -19,6 +20,7 @@ var _service # the food service
 var _boarding # the passengers
 var _takeoff # the takeoff
 var _closed: Array # every request_closed the service sent, as [served, time_left]
+var _wrong: Array # every player wrong_item_given named
 
 
 func before_test() -> void:
@@ -29,6 +31,8 @@ func before_test() -> void:
 	_takeoff = _world.airport.get_node("Takeoff")
 	_closed = []
 	_service.request_closed.connect(func(served, left, _limit): _closed.append([served, left]))
+	_wrong = []
+	_service.wrong_item_given.connect(func(id): _wrong.append(id))
 	await await_millis(50)
 	_boarding.seat_everyone()
 
@@ -326,19 +330,20 @@ func test_start_opens_a_request_with_a_line_and_countdown() -> void:
 	# the passenger who asked says so, naming the item in its colour, with the time left under it
 	await await_millis(100)
 	var seat_name = _service.requests.keys()[0]
-	var item = _service.requests[seat_name].item
+	var req = _service.requests[seat_name]
+	assert_str(ServiceMenu.main().kind_of(req.variety)).is_equal(req.item) # one variety on the menu, of its kind
 	var p = _passenger(seat_name)
 	assert_bool(p.has_request()).is_true()
-	assert_str(p.line).is_equal(_service.requests[seat_name].line)
-	assert_str(p.line).contains(DialogueBank.item_tag(item))
+	assert_str(p.line).is_equal(req.line)
+	assert_str(p.line).contains(DialogueBank.item_tag(req.variety))
 	assert_str(p._time_label.text).is_equal("35s")
 
 
 func test_the_request_line_fits_their_mood_and_stays_up() -> void:
 	var p: Passenger = _boarding.passengers[0]
 	p.mood = "aggressive"
-	var seat_name = _service.open_request(p.seat.name, "water")
-	var asked = DialogueBank.lines("request", "aggressive").map(func(l): return DialogueBank.item_line(l, "water"))
+	var seat_name = _service.open_request(p.seat.name, "", "milk")
+	var asked = DialogueBank.lines("request", "aggressive").map(func(l): return DialogueBank.item_line(l, "milk"))
 	assert_array(asked).contains([p.line])
 	assert_bool(p.bubble.no_depth_test).override_failure_message("a request should show through the seats").is_true()
 
@@ -370,10 +375,17 @@ func test_everyone_already_waiting_means_no_new_request() -> void:
 
 # ---------------- giving ----------------
 
+func test_a_request_of_a_kind_picks_one_of_its_varieties() -> void:
+	var seat_name = _service.open_request(_first_seat(), "food")
+	var variety = _service.requests[seat_name].variety
+	assert_array(ServiceMenu.main().of_kind("food").map(func(i): return i.id)).contains([variety])
+	assert_str(_service.requests[seat_name].item).is_equal("food")
+
+
 func test_giving_the_right_item_serves_them() -> void:
-	var seat_name = _service.open_request(_first_seat(), "water")
+	var seat_name = _service.open_request(_first_seat(), "", "milk")
 	var me = _at_counter("water")
-	_take("water", "milk") # any drink answers a drink request
+	_take("water", "milk")
 	_world.place(me, _beside(seat_name))
 	await await_millis(50)
 	assert_str(_service.get_prompt(me)).is_equal("Press E to give the Milk")
@@ -383,6 +395,7 @@ func test_giving_the_right_item_serves_them() -> void:
 	assert_bool(_service.held.has(1)).is_false()
 	assert_array(_closed).has_size(1)
 	assert_bool(_closed[0][0]).is_true()
+	assert_array(_wrong).is_empty()
 
 	# the countdown goes away and they say thanks
 	var p = _passenger(seat_name)
@@ -391,25 +404,64 @@ func test_giving_the_right_item_serves_them() -> void:
 	assert_array(DialogueBank.lines("request_thanks", p.mood)).contains([p.line])
 
 
-func test_the_wrong_item_does_nothing() -> void:
-	var seat_name = _service.open_request(_first_seat(), "water")
-	var me = _at_counter("food")
-	_take("food")
+func test_the_wrong_variety_is_pushed_back() -> void:
+	var seat_name = _service.open_request(_first_seat(), "", "milk")
+	var me = _at_counter("water")
+	_take("water", "water")
 	_world.place(me, _beside(seat_name))
 	await await_millis(50)
-	assert_str(_service.get_prompt(me)).is_equal("They want a drink, not Red Chips")
+	assert_str(_service.get_prompt(me)).is_equal("Press E to give the Water")
 
+	# they hand it back, complain naming what they want and what they got, and keep waiting
 	_service.interact(1)
 	assert_bool(_service.requests.has(seat_name)).is_true()
-	assert_str(_service.held.get(1, "")).is_equal("red_chips")
+	assert_bool(_service.held.has(1)).is_false()
+	assert_str(me.carry.item).is_equal("")
+	assert_array(_wrong).is_equal([1])
 	assert_array(_closed).is_empty()
+	var p = _passenger(seat_name)
+	var complaints = DialogueBank.lines("request_wrong", p.mood).map(
+			func(l): return DialogueBank.item_line(l, "milk", "water"))
+	assert_array(complaints).contains([p.line])
+	assert_str(_service.requests[seat_name].line).is_equal(p.line)
+	assert_bool(p.has_request()).is_true()
+
+	# the right one still serves them
+	_world.place(me, _counter("water").global_transform * Vector3(0, 0.05, 0.6))
+	_take("water", "milk")
+	_world.place(me, _beside(seat_name))
+	await await_millis(50)
+	_service.interact(1)
+	assert_bool(_service.requests.has(seat_name)).is_false()
+	assert_array(_wrong).has_size(1)
+
+
+func test_the_wrong_kind_is_pushed_back_too() -> void:
+	var seat_name = _service.open_request(_first_seat(), "", "milk")
+	var me = _at_counter("food")
+	_take("food", "red_chips")
+	_world.place(me, _beside(seat_name))
+	await await_millis(50)
+	_service.interact(1)
+	assert_bool(_service.requests.has(seat_name)).is_true()
+	assert_bool(_service.held.has(1)).is_false()
+	assert_array(_wrong).is_equal([1])
+
+
+func test_empty_hands_do_nothing() -> void:
+	var seat_name = _service.open_request(_first_seat(), "", "milk")
+	_world.add_player(1, _beside(seat_name))
+	await await_millis(50)
+	_service.interact(1)
+	assert_bool(_service.requests.has(seat_name)).is_true()
+	assert_array(_wrong).is_empty()
 
 
 func test_empty_hands_say_what_they_want() -> void:
-	var seat_name = _service.open_request(_first_seat(), "food")
+	var seat_name = _service.open_request(_first_seat(), "", "red_chips")
 	var me = _world.add_player(1, _beside(seat_name))
 	await await_millis(50)
-	assert_str(_service.get_prompt(me)).is_equal("They want a snack")
+	assert_str(_service.get_prompt(me)).is_equal("They want Red Chips")
 
 
 func test_running_out_of_time_closes_it_with_a_complaint() -> void:
@@ -432,7 +484,9 @@ func test_a_late_joiner_hears_the_same_request() -> void:
 	_passenger(seat_name).clear_request()
 
 	# what a client does with the server's answer
-	_service._apply_state([[seat_name, "food", 20.0, line]], [])
+	_service._apply_state([[seat_name, "blue_chips", 20.0, line]], [])
+	assert_str(_service.requests[seat_name].variety).is_equal("blue_chips")
+	assert_str(_service.requests[seat_name].item).is_equal("food")
 	assert_str(_passenger(seat_name).line).is_equal(line)
 	assert_bool(_passenger(seat_name).has_request()).is_true()
 
