@@ -204,6 +204,20 @@ func problems() -> Array:
 	if turbulence != null and turbulence.active:
 		var doing = "climbing %d%%" % turbulence.percent() if turbulence.pilot_id != 0 else "climb at the cockpit control"
 		list.append(_problem("turbulence", "turbulence", "TURBULENCE", "Cockpit: " + doing, true, -1.0, 0.0, turbulence.progress / turbulence.climb_time, [turbulence.global_position]))
+	var passenger_hazards: Array[Dictionary] = []
+	for hazard in hazards:
+		if not is_instance_valid(hazard):
+			continue
+		var alert: Array = hazard.alert()
+		if alert.is_empty():
+			continue
+		var danger := bool(alert[0])
+		var icon := "turbulence" if danger else "crate"
+		var entry := _problem(str(hazard.name), icon, str(alert[1]), str(alert[2]), danger, -1.0, 0.0, -1.0, [])
+		if danger:
+			list.append(entry)
+		else:
+			passenger_hazards.append(entry)
 	if food != null and not food.requests.is_empty():
 		list.append(_requests_problem())
 	if escort != null and not escort.out.is_empty():
@@ -215,6 +229,7 @@ func problems() -> Array:
 			if p != null:
 				spots.append(p.global_position)
 		list.append(_problem("escort", "passenger", "OUT OF SEAT", "%s: hold left click to lead them back" % who, false, -1.0, 0.0, -1.0, spots))
+	list.append_array(passenger_hazards)
 	return list
 
 

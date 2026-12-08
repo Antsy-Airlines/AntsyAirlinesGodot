@@ -40,6 +40,7 @@ Open the game and enter a username. One player selects **Create Lobby** and shar
 | Interact with crates, doors, seats, passengers, and the cockpit | E, according to the on-screen prompt |
 | Pick up or return food and water at the galley | Q |
 | Switch camera view | V |
+| Photo mode (free camera, filters, save pictures; the game keeps running) | P, then Enter or F12 to save |
 | Lobby / pause menu | Esc |
 | Escort an out-of-seat passenger | Hold left mouse button near the passenger, where the escort feature is available (see [PR #45](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/45)) |
 
