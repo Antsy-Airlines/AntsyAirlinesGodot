@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## Challenge director in the real airport without a network: only starting challenges while flying, the first one
 ## after a delay, coming more often and more at once as the flight goes on, picking by weight among those that can
-## start, trying again soon when none could, and stopping once the plane crashed.
+## start, trying again soon when none could, and stopping once the plane crashed. Also its debug panel buttons:
+## one "Start ..." per challenge, only for the host while flying.
 ## Most tests swap the real challenges for fakes, so what is picked is easy to see.
 
 # Getting References for the helpers
@@ -33,6 +34,7 @@ var _world # fresh airport for each test
 var _director # the challenge director
 var _takeoff # the takeoff
 var _integrity # the integrity
+var _host_id: int = 0 # the network handler's host before the test, put back after
 
 
 func before_test() -> void:
@@ -40,10 +42,12 @@ func before_test() -> void:
 	_director = _world.airport.get_node("ChallengeDirector")
 	_takeoff = _world.airport.get_node("Takeoff")
 	_integrity = _world.airport.get_node("Integrity")
+	_host_id = HighLevelNetworkHandler.host_id
 	await await_idle_frame()
 
 
 func after_test() -> void:
+	HighLevelNetworkHandler.host_id = _host_id
 	_world.close()
 	await await_idle_frame()
 
@@ -181,3 +185,52 @@ func test_heavier_weights_are_picked_more() -> void:
 		_director.start_one()
 	# about 320 and 80; far from even
 	assert_int(fakes[0].starts).is_greater(fakes[1].starts * 2)
+
+
+# ---------------- debug panel ----------------
+
+func test_one_debug_start_button_per_challenge() -> void:
+	var labels = Array(DebugPanel.action_labels())
+	assert_array(labels).contains(["Start Food Service", "Start Emergency Door", "Start Electrical Box",
+		"Start Turbulence", "Start Passenger Escort"])
+	assert_int(labels.filter(func(l): return l.begins_with("Start ")).size()).is_equal(_director.challenges.size())
+
+
+func test_debug_start_only_while_flying() -> void:
+	var fakes = _fakes(5)
+	HighLevelNetworkHandler.host_id = 1 # offline we are peer 1: the host
+	assert_bool(DebugPanel.run_action("Start Emergency Door")).is_false()
+	_takeoff.phase = _takeoff.Phase.FLYING
+	assert_bool(_director._can_debug_start(1)).is_true()
+	assert_bool(DebugPanel.run_action("Start Emergency Door")).is_true()
+	await await_idle_frame()
+	assert_int(fakes[1].starts).is_equal(1)
+	assert_int(fakes[0].starts).is_equal(0)
+
+
+func test_debug_start_ignores_the_busy_limit() -> void:
+	var fakes = _fakes(2)
+	fakes[0].going = 1 # the crew is already as busy as the director allows at the start
+	HighLevelNetworkHandler.host_id = 1
+	_takeoff.phase = _takeoff.Phase.FLYING
+	assert_bool(DebugPanel.run_action("Start Emergency Door")).is_true()
+	await await_idle_frame()
+	assert_int(fakes[1].starts).is_equal(1)
+
+
+func test_debug_start_not_for_a_crashed_plane() -> void:
+	_fakes(5)
+	HighLevelNetworkHandler.host_id = 1
+	_takeoff.phase = _takeoff.Phase.FLYING
+	_integrity.damage(200.0)
+	assert_bool(DebugPanel.run_action("Start Turbulence")).is_false()
+
+
+func test_debug_start_from_someone_other_than_the_host_is_ignored() -> void:
+	var fakes = _fakes(5)
+	HighLevelNetworkHandler.host_id = 2 # someone else is the host
+	_takeoff.phase = _takeoff.Phase.FLYING
+	assert_bool(DebugPanel.run_action("Start Turbulence")).is_false() # greyed out for us
+	_director._request_debug_start.rpc_id(1, 3) # asking anyway
+	await await_idle_frame()
+	assert_int(fakes[3].starts).is_equal(0)
