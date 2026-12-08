@@ -38,7 +38,9 @@ func apply_style() -> void:
 	outline_size = UiPalette.outline_for(font_size)
 	outline_modulate = UiPalette.INK
 	texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST if pixel else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	alpha_cut = Label3D.ALPHA_CUT_DISCARD if pixel else Label3D.ALPHA_CUT_DISABLED # hard pixel edges in the pixel look
+	# no alpha cut: the pixel font is already hard-edged, and a cut draws the outline and the text in the opaque pass,
+	# where a see-through label (no_depth_test, e.g. the crate marker) can get its dark outline drawn over its letters
+	alpha_cut = Label3D.ALPHA_CUT_DISABLED
 
 
 func set_sharp(on: bool) -> void:

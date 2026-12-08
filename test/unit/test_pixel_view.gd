@@ -113,3 +113,12 @@ func test_the_overlay_camera_draws_the_sharp_text_while_pixelated() -> void:
 	assert_bool(view.get_node("SharpText").visible).is_false()
 	camera.free()
 
+
+func test_see_through_labels_keep_their_colour() -> void:
+	# an alpha cut drew a see-through label's dark outline over its letters (black crate markers)
+	UiStyles.apply_named(&"pixel")
+	var marker := WorldMarker.new()
+	marker.see_through = true
+	add_child(marker)
+	assert_int(marker.alpha_cut).is_equal(Label3D.ALPHA_CUT_DISABLED)
+	marker.free()
