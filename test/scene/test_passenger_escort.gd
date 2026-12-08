@@ -105,7 +105,7 @@ func test_getting_up_says_a_line_and_shows_the_warning() -> void:
 	var p = _passenger(seat_name)
 	assert_bool(p.is_out()).is_true()
 	assert_int(p.state).is_equal(Passenger.State.OUT)
-	assert_bool(EscortScript.UP_LINES.has(p.line)).is_true()
+	assert_array(DialogueBank.lines("escort_up", p.mood)).contains([p.line])
 	assert_bool(_escort.out.has(seat_name)).is_true()
 
 	await await_millis(UP_TIME)
@@ -201,6 +201,46 @@ func test_hold_left_click_to_lead_them_back() -> void:
 	assert_str(_escort.get_prompt(me)).is_equal("Leading them back to their seat")
 	assert_bool(p.is_led()).is_true()
 	assert_bool(p.warning.visible).is_false()
+
+
+func test_the_leader_sees_a_red_marker_over_the_seat() -> void:
+	var p = await _up()
+	var me = _beside(p)
+	await await_idle_frame()
+	var marker: WorldMarker = _escort.seat_marker
+	assert_bool(marker.visible).is_false()
+
+	# leading them: a red marker, seen through the seats, over their own seat with its name
+	_escort.interact(1)
+	await await_idle_frame()
+	assert_bool(marker.visible).is_true()
+	assert_int(marker.kind).is_equal(WorldLabel.Kind.DANGER)
+	assert_bool(marker.see_through).is_true()
+	assert_str(marker.text).contains(EscortScript.seat_label(p.seat.name))
+	var gap = marker.global_position - p.seat.global_position
+	assert_float(Vector2(gap.x, gap.z).length()).is_less(0.01)
+	assert_float(gap.y).is_greater(0.5)
+
+	# letting go hides it
+	_escort.release(1)
+	await await_idle_frame()
+	assert_bool(marker.visible).is_false()
+	assert_object(me).is_not_null()
+
+
+func test_only_the_leader_sees_the_seat_marker() -> void:
+	var p = await _up()
+	_world.add_marker(2, _plane.to_global(Vector3(_boarding.aisle_x, _boarding.floor_y, p.position.z + BESIDE)))
+
+	# someone else leads them: nothing on our screen
+	_escort._set_leader(p.seat.name, 2, p.position)
+	await await_idle_frame()
+	assert_bool(_escort.seat_marker.visible).is_false()
+
+
+func test_seat_labels_read_like_seats() -> void:
+	assert_str(EscortScript.seat_label("Row3L")).is_equal("SEAT 3L")
+	assert_str(EscortScript.seat_label("Row12R")).is_equal("SEAT 12R")
 
 
 func test_nobody_to_lead_while_they_are_still_getting_up() -> void:
@@ -339,7 +379,7 @@ func test_reaching_their_row_sits_them_back_down() -> void:
 	await await_millis(1500)
 	assert_bool(_escort.out.has(p.seat.name)).is_false()
 	assert_str(me.carry.item).is_equal("")
-	assert_bool(EscortScript.THANKS_LINES.has(p.line)).is_true()
+	assert_array(DialogueBank.lines("escort_thanks", p.mood)).contains([p.line])
 	assert_int(_fixed.size()).is_equal(1)
 	assert_array(_fixed[0][0]).contains_exactly([1])
 	assert_float(_fixed[0][1]).is_greater(0.5)
@@ -436,7 +476,7 @@ func test_knock_out_throws_passengers_out_with_a_line() -> void:
 		var p = _passenger(seat_name)
 		assert_bool(p.is_out()).is_true()
 		assert_bool(_escort.out[seat_name].knocked).is_true()
-		assert_bool(EscortScript.KNOCKED_LINES.has(p.line)).is_true()
+		assert_array(DialogueBank.lines("escort_knocked", p.mood)).contains([p.line])
 	assert_int(_escort.active_count()).is_equal(2)
 
 

@@ -2,12 +2,14 @@ class_name FoodService
 extends Challenge
 ## Food and water requests: once the plane is flying, the challenge director now and then has a seated passenger
 ## want food or water (a snack or a drink: requests go by kind).
-## A thought cloud with a countdown shows over their head. A player takes an item from the galley counters at
+## They ask for it out loud, in their mood, with the item named in its colour, and the line stays up over their head
+## with a countdown under it until they are served or give up. A player takes an item from the galley counters at
 ## the front of the cabin, against the cockpit wall (this node's children): E opens the picker (ItemPicker) with every
 ## variety of that counter's kind on the menu (ServiceMenu), and the server hands over the one they choose. They carry
 ## it over (one item at a time, never with a crate) and give it to them with E before the time runs out. If it runs
 ## out, they give up and complain.
-## The server picks who asks and when, keeps the timers and decides who holds what. Every computer shows the result.
+## The server picks who asks, when, and what they say, keeps the timers and decides who holds what. Every computer
+## shows the result.
 ## What a player holds goes through their Carry, so full hands (a crate, the toolkit, a passenger) can't take an item.
 ## This node sits under the plane with no offset, like the passengers.
 
@@ -20,20 +22,6 @@ const GIVE_RANGE := 2.2 # metres a player can hand an item to a seated passenger
 const HOLD_POINT := Vector3(-0.3, 1.45, 0.75) # where a held item's centre sits from the player's feet: just below the
 	# eyes (1.75 m), in front, and to their right (the rig faces +Z, so right is -X), in view when looking straight ahead
 const TICK_FROM := 5.0 # seconds left on a request from which its countdown ticks every second
-const THANKS_LINES: Array[String] = [
-	"Thank you so much!",
-	"Finally!",
-	"You're a lifesaver.",
-	"Mmm, perfect.",
-	"Best crew ever!",
-]
-const MISSED_LINES: Array[String] = [
-	"Forget it then...",
-	"Worst flight ever.",
-	"I'm leaving a bad review.",
-	"Does anyone work here?",
-	"Never flying Antsy again.",
-]
 
 @export var passengers: Boarding # the boarding manager: who is on the plane
 @export var takeoff: Takeoff # requests only come while the plane is flying
@@ -42,7 +30,7 @@ const MISSED_LINES: Array[String] = [
 @export var picker: ItemPicker # our computer's grid for choosing a variety at a counter (null: no screen, or a test)
 
 # Declaring tracking variables
-var requests: Dictionary = {} # seat name -> {"item": "food" or "water", "time_left": seconds}, on every computer
+var requests: Dictionary = {} # seat name -> {"item": "food" or "water", "time_left": seconds, "line": what they asked}, on every computer
 var held: Dictionary = {} # peer id -> the variety in their hands ("milk", "red_chips", ...), on every computer
 var _shown: Dictionary = {} # peer id -> the item shown in that player's hands
 var _centres: Dictionary = {} # peer id -> the centre of that shown item, from its origin (metres)
@@ -94,7 +82,7 @@ func get_marker_position(player: Node3D) -> Vector3:
 	var p = _nearest_request(player)
 	if p == null:
 		return NO_MARKER
-	return marker_over(p)
+	return p.marker_spot()
 
 
 func get_prompt(player: Node3D) -> String:
@@ -288,7 +276,9 @@ func open_request(seat_name: String = "", item: String = "") -> String:
 	if item == "":
 		item = ITEMS.pick_random()
 
-	_open.rpc(seat_name, item, time_limit)
+	var p = _passenger_at(seat_name)
+	var mood = p.mood if p != null else DialogueBank.ANY
+	_open.rpc(seat_name, item, time_limit, DialogueBank.item_line(DialogueBank.pick("request", mood), item))
 	return seat_name
 
 
@@ -320,17 +310,25 @@ func _finish(seat_name: String, served: bool) -> void:
 	# served: true if they got what they wanted, false if the time ran out
 	var req = requests[seat_name]
 	request_closed.emit(served, maxf(req.time_left, 0.0), time_limit)
-	var line = THANKS_LINES.pick_random() if served else MISSED_LINES.pick_random()
-	_close.rpc(seat_name, line, served)
+	var p = _passenger_at(seat_name)
+	var mood = p.mood if p != null else DialogueBank.ANY
+	_close.rpc(seat_name, DialogueBank.pick("request_thanks" if served else "request_missed", mood), served)
 
 
 @rpc("authority", "call_local", "reliable")
-func _open(seat_name: String, item: String, time_left: float) -> void:
+func _open(seat_name: String, item: String, time_left: float, line: String = "") -> void:
 	## This function runs on everyone when a passenger asks for something
 	# seat_name: whose seat
 	# item: "food" or "water"
 	# time_left: seconds before they give up
-	requests[seat_name] = {"item": item, "time_left": time_left}
+	# line: what they say to ask, BBCode naming the item ("" for the plain item name)
+	if line == "":
+		line = DialogueBank.item_tag(item) + "?"
+	requests[seat_name] = {"item": item, "time_left": time_left, "line": line}
+	var p = _passenger_at(seat_name)
+	if p != null:
+		p.ask(line)
+		p.show_request(time_left, time_limit)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -343,7 +341,8 @@ func _close(seat_name: String, line: String, served: bool = true) -> void:
 	var p = _passenger_at(seat_name)
 	if p != null:
 		p.clear_request()
-		p.say(line)
+		if line != "":
+			p.say(line)
 		if not served:
 			Sfx.play(&"request_failed", p.global_position)
 
@@ -351,14 +350,16 @@ func _close(seat_name: String, line: String, served: bool = true) -> void:
 # ---------------- showing it ----------------
 
 func _show_requests() -> void:
-	## This function keeps every waiting passenger's thought cloud and countdown up to date
+	## This function keeps every waiting passenger's countdown up to date
 	for seat_name in requests:
 		var p = _passenger_at(seat_name)
 		# Guard case for a passenger this computer doesn't have yet
 		if p == null:
 			continue
-		var req = requests[seat_name]
-		p.show_request(req.item, maxf(req.time_left, 0.0), time_limit)
+		# a passenger who arrived after their request (a late joiner's boarding) asks now
+		if not p.has_request():
+			p.ask(requests[seat_name].line)
+		p.show_request(maxf(requests[seat_name].time_left, 0.0), time_limit)
 
 
 func _place_items() -> void:
@@ -444,7 +445,8 @@ func _request_state() -> void:
 	## This function runs on the server when a computer loads the airport and asks who wants what and who holds what
 	var asks = []
 	for seat_name in requests:
-		asks.append([seat_name, requests[seat_name].item, requests[seat_name].time_left])
+		var req = requests[seat_name]
+		asks.append([seat_name, req.item, req.time_left, req.line])
 	var hands = []
 	for id in held:
 		hands.append([id, held[id]])
@@ -454,17 +456,17 @@ func _request_state() -> void:
 @rpc("authority", "call_remote", "reliable")
 func _apply_state(asks: Array, hands: Array) -> void:
 	## This function runs on a client with the server's open requests and what everyone holds
-	# asks: [seat name, item, seconds left] for each open request
+	# asks: [seat name, item, seconds left, what they asked] for each open request
 	# hands: [peer id, item] pairs
 	for ask in asks:
-		_open(ask[0], ask[1], ask[2])
+		_open(ask[0], ask[1], ask[2], ask[3])
 	for pair in hands:
 		_show_held(pair[0], pair[1])
 
 
 # ---------------- helpers ----------------
 
-func _nearest_request(player: Node3D) -> Node3D:
+func _nearest_request(player: Node3D) -> Passenger:
 	## This function finds the closest passenger waiting for something (or null)
 	# player: who is looking
 	var best = null
@@ -480,7 +482,7 @@ func _nearest_request(player: Node3D) -> Node3D:
 	return best
 
 
-func _passenger_at(seat_name: String) -> Node3D:
+func _passenger_at(seat_name: String) -> Passenger:
 	## This function finds the passenger sitting in a seat (or null)
 	# seat_name: the seat's node name
 	# Guard case for no boarding manager (a level without passengers)

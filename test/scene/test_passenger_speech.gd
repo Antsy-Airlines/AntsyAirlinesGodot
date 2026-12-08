@@ -34,26 +34,62 @@ func _await_text(text: String, timeout: float = 3.0) -> void:
 	# text: the bubble text to wait for
 	# timeout: seconds before giving up
 	var until = Time.get_ticks_msec() + int(timeout * 1000.0)
-	while _p.bubble.text != text and Time.get_ticks_msec() < until:
+	while _p.shown_text() != text and Time.get_ticks_msec() < until:
 		await await_idle_frame()
 
 
 func test_the_line_types_out_letter_by_letter() -> void:
 	_p.say("Hello there, friend")
 	assert_str(_p.line).is_equal("Hello there, friend")
-	assert_str(_p.bubble.text).is_empty()
+	assert_str(_p.shown_text()).is_empty()
 	assert_bool(_p.is_typing()).is_true()
 
 	await await_millis(80)
-	var part = _p.bubble.text
+	var part = _p.shown_text()
+	assert_int(_p.bubble.visible_characters).is_equal(part.length())
 	assert_int(part.length()).is_greater(0)
 	assert_int(part.length()).is_less(_p.line.length())
 	assert_bool(_p.line.begins_with(part)).is_true()
 
 	await await_millis(int(Passenger.type_time(_p.line) * 1000) + 200)
-	assert_str(_p.bubble.text).is_equal(_p.line)
+	assert_str(_p.shown_text()).is_equal(_p.line)
 	assert_bool(_p.is_typing()).is_false()
 	assert_bool(_p.is_talking()).is_true()
+
+
+func test_bbcode_tags_are_not_typed_out() -> void:
+	var line = "I want %s now" % DialogueBank.item_tag("water")
+	assert_str(SpeechBubble.plain_text(line)).is_equal("I want water now")
+	_p.say(line)
+	assert_str(_p.bubble.text).is_equal(line)
+	await _await_text("I want water now")
+	assert_str(_p.shown_text()).is_equal("I want water now")
+	assert_int(_p.bubble.visible_characters).is_equal("I want water now".length())
+
+
+func test_the_bubble_is_as_tall_as_its_text() -> void:
+	_p.say("Hi")
+	var one_line = _p.bubble.text_height()
+	_p.say("This line goes on and on and on, long enough to wrap onto a few lines of the bubble at least")
+	var lines = _p.bubble.text_height()
+	assert_float(one_line).is_greater(0.0)
+	assert_float(lines).is_greater(one_line * 1.5)
+	assert_float(lines).is_less(SpeechBubble.HEIGHT * SpeechBubble.WORLD_PIXEL)
+
+	# the E marker over them floats over the bubble (a lone passenger starts hidden, before boarding)
+	_p.visible = true
+	assert_float(_p.marker_spot().y).is_greater(_p.bubble.global_position.y + lines)
+
+
+func test_a_held_line_stays_until_the_request_clears() -> void:
+	_p.ask("Water?")
+	await _await_text("Water?")
+	await await_millis(int(Passenger.BUBBLE_TIME * 1000) + 300)
+	assert_bool(_p.is_talking()).is_true()
+
+	_p.clear_request()
+	await await_millis(int(Passenger.BUBBLE_TIME * 1000) + 300)
+	assert_bool(_p.is_talking()).is_false()
 
 
 func test_punctuation_pauses_longer_than_letters() -> void:
@@ -66,11 +102,11 @@ func test_punctuation_pauses_longer_than_letters() -> void:
 	# typing really stops on the full stop for a while
 	_p.say("Hi. Yes")
 	await _await_text("Hi.")
-	assert_str(_p.bubble.text).is_equal("Hi.")
+	assert_str(_p.shown_text()).is_equal("Hi.")
 	await await_millis(int(Passenger.STOP_PAUSE * 1000 * 0.4))
-	assert_str(_p.bubble.text).is_equal("Hi.")
+	assert_str(_p.shown_text()).is_equal("Hi.")
 	await _await_text("Hi. Yes")
-	assert_str(_p.bubble.text).is_equal("Hi. Yes")
+	assert_str(_p.shown_text()).is_equal("Hi. Yes")
 
 
 func test_spaces_make_no_blip() -> void:
@@ -92,9 +128,9 @@ func test_a_new_line_replaces_the_one_typing() -> void:
 
 	_p.say("Bye!")
 	assert_str(_p.line).is_equal("Bye!")
-	assert_bool("Bye!".begins_with(_p.bubble.text)).is_true()
+	assert_bool("Bye!".begins_with(_p.shown_text())).is_true()
 	await await_millis(int(Passenger.type_time("Bye!") * 1000) + 200)
-	assert_str(_p.bubble.text).is_equal("Bye!")
+	assert_str(_p.shown_text()).is_equal("Bye!")
 	assert_bool(_p.is_typing()).is_false()
 
 

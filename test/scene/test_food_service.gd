@@ -1,12 +1,12 @@
 extends GdUnitTestSuite
 ## Food and water requests in the real airport without a network: the galley counters and their picker (choosing a
 ## variety), carrying an item, opening requests, giving the right kind, the wrong kind, running out of time,
-## and the thought cloud over the passenger.
+## and the request line (item named in its colour) with its countdown over the passenger.
 ## Offline we are the server, so service.interact(id) is what the server runs when player <id> presses E.
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
-const PassengerScript := preload("res://scripts/npc/passenger.gd") # the cloud colours
+const PassengerScript := preload("res://scripts/npc/passenger.gd") # the countdown colours
 
 # Declaring Default/Const variables
 const AISLE_X := -1.315 # plane space: the middle of the aisle
@@ -317,20 +317,39 @@ func test_leaving_empties_the_hands() -> void:
 
 # ---------------- when requests come (the director decides when; see test_challenge_director.gd) ----------------
 
-func test_start_opens_a_request_with_a_cloud() -> void:
+func test_start_opens_a_request_with_a_line_and_countdown() -> void:
 	assert_bool(_service.can_start()).is_true()
 	assert_bool(_service.start()).is_true()
 	assert_int(_service.requests.size()).is_equal(1)
 	assert_int(_service.active_count()).is_equal(1)
 
-	# the passenger who asked shows a cloud with the right picture and the time left
+	# the passenger who asked says so, naming the item in its colour, with the time left under it
 	await await_millis(100)
 	var seat_name = _service.requests.keys()[0]
 	var item = _service.requests[seat_name].item
 	var p = _passenger(seat_name)
 	assert_bool(p.has_request()).is_true()
-	assert_object(p._icon.texture).is_same(PassengerScript.CLOUD_ICONS[item])
+	assert_str(p.line).is_equal(_service.requests[seat_name].line)
+	assert_str(p.line).contains(DialogueBank.item_tag(item))
 	assert_str(p._time_label.text).is_equal("35s")
+
+
+func test_the_request_line_fits_their_mood_and_stays_up() -> void:
+	var p: Passenger = _boarding.passengers[0]
+	p.mood = "aggressive"
+	var seat_name = _service.open_request(p.seat.name, "water")
+	var asked = DialogueBank.lines("request", "aggressive").map(func(l): return DialogueBank.item_line(l, "water"))
+	assert_array(asked).contains([p.line])
+	assert_bool(p.bubble.no_depth_test).override_failure_message("a request should show through the seats").is_true()
+
+	# it stays up well past an ordinary line's time, until the request closes
+	await await_millis(int((Passenger.type_time(SpeechBubble.plain_text(p.line)) + Passenger.BUBBLE_TIME) * 1000) + 300)
+	assert_bool(p.is_talking()).is_true()
+	assert_str(p.line).is_equal(_service.requests[seat_name].line)
+
+	# nobody else's chatter talks over it
+	_boarding._someone_talks()
+	assert_str(p.line).is_equal(_service.requests[seat_name].line)
 
 
 func test_never_more_than_max_open() -> void:
@@ -365,11 +384,11 @@ func test_giving_the_right_item_serves_them() -> void:
 	assert_array(_closed).has_size(1)
 	assert_bool(_closed[0][0]).is_true()
 
-	# the cloud goes away and they say thanks
+	# the countdown goes away and they say thanks
 	var p = _passenger(seat_name)
 	assert_bool(p.has_request()).is_false()
 	assert_bool(p.is_talking()).is_true()
-	assert_bool(_service.THANKS_LINES.has(p.line)).is_true()
+	assert_array(DialogueBank.lines("request_thanks", p.mood)).contains([p.line])
 
 
 func test_the_wrong_item_does_nothing() -> void:
@@ -403,19 +422,31 @@ func test_running_out_of_time_closes_it_with_a_complaint() -> void:
 
 	var p = _passenger(seat_name)
 	assert_bool(p.has_request()).is_false()
-	assert_bool(_service.MISSED_LINES.has(p.line)).is_true()
+	assert_array(DialogueBank.lines("request_missed", p.mood)).contains([p.line])
 
 
-# ---------------- the thought cloud ----------------
+func test_a_late_joiner_hears_the_same_request() -> void:
+	var seat_name = _service.open_request(_first_seat(), "food")
+	var line = _service.requests[seat_name].line
+	_service.requests.clear()
+	_passenger(seat_name).clear_request()
 
-func test_cloud_turns_orange_then_red() -> void:
+	# what a client does with the server's answer
+	_service._apply_state([[seat_name, "food", 20.0, line]], [])
+	assert_str(_passenger(seat_name).line).is_equal(line)
+	assert_bool(_passenger(seat_name).has_request()).is_true()
+
+
+# ---------------- the countdown ----------------
+
+func test_countdown_turns_orange_then_red() -> void:
 	var p = _boarding.passengers[0]
-	p.show_request("food", 35.0, 35.0)
-	assert_that(p._cloud.modulate).is_equal(PassengerScript.CLOUD_CALM)
-	p.show_request("food", 17.5, 35.0)
-	assert_that(p._cloud.modulate).is_equal(PassengerScript.CLOUD_HURRY)
-	p.show_request("food", 0.0, 35.0)
-	assert_that(p._cloud.modulate).is_equal(PassengerScript.CLOUD_LATE)
+	p.show_request(35.0, 35.0)
+	assert_that(p._time_label.modulate).is_equal(PassengerScript.COUNTDOWN_CALM)
+	p.show_request(17.5, 35.0)
+	assert_that(p._time_label.modulate).is_equal(PassengerScript.COUNTDOWN_HURRY)
+	p.show_request(0.0, 35.0)
+	assert_that(p._time_label.modulate).is_equal(PassengerScript.COUNTDOWN_LATE)
 	assert_str(p._time_label.text).is_equal("0s")
 
 
@@ -425,4 +456,4 @@ func test_waiting_passengers_do_not_chat() -> void:
 	await await_millis(50)
 	_boarding._someone_talks()
 	for p in _boarding.passengers:
-		assert_bool(p.is_talking()).override_failure_message("%s talked over their cloud" % p.name).is_false()
+		assert_str(p.line).override_failure_message("%s talked over their request" % p.name) 				.is_equal(_service.requests[p.seat.name].line)

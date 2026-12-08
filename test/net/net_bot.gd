@@ -381,6 +381,9 @@ func _add_passengers(s: Dictionary, me: Node3D) -> void:
 			"pos": _vec(p.global_position),
 			"talking": p.is_talking(),
 			"text": p.line,
+			"mood": p.mood,
+			"look": p.look_target.name.to_int() if is_instance_valid(p.look_target) else 0,
+			"front": _vec(boarding.to_global(p.row_spot()) + p.global_basis.z * 0.8 + Vector3.UP * 0.05),
 		}
 
 	# Guard case for no player of our own to ask the seats about
