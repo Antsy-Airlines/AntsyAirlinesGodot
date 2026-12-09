@@ -40,11 +40,11 @@ security find-identity -v -p codesigning
 2. Godot signs the build and submits it for notarization, which takes about 2–15 minutes.
 3. Once Apple approves it, staple the ticket so the build verifies offline:
 
+unzip by double clicking on the .zip in finder. You should see a .app come out of it.
 ```bash
-# For a .zip: unzip, staple the .app, then re-zip
 xcrun stapler staple "YourGame.app"
-ditto -c -k --keepParent "YourGame.app" YourGame.zip
 ```
+Rezipe the .app after you've run the staple command on it. Right click --> Compress.
 
 To check the status of a submission:
 
