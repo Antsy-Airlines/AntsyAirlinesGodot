@@ -16,7 +16,7 @@ UX Programmer. I designed how players use things and read the screen. That cover
 
 ## Contributions outside of roles
 
-- The plane model was imported with working doors, ramp, gear, propellers and seats ([PR #13](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/13), [PR #16](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/16)).
+- I made the plane model and imported it with working doors, ramp, gear, propellers and seats ([PR #13](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/13), [PR #16](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/16)).
 - I modeled and textured the low-poly player character, learning from [Character modeling for beginners - Blender](https://www.youtube.com/watch?v=O6HQhs-gk50&t=543s). The mesh and animations went in with [f8f8d1c](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/commit/f8f8d1c) (`JohnDavisRig.glb`).
 - Server deployment covers the Linux server export preset ([c81c9e9](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/commit/c81c9e9)), the EC2 instance, and the [production notes](../../docs/production-notes/server_export.md) ([0fd5526](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/commit/0fd5526)).
 - I made the call to give passengers specific food and drink requests instead of one generic snack. The galley got snack and drink varieties with a picker ([dcc0d4a](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/commit/dcc0d4a)), and each passenger now asks for one exact item, so the wrong one costs rating ([db3f251](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/commit/db3f251), [PR #105](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/105)).

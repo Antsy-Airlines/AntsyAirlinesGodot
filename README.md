@@ -16,7 +16,7 @@ Antsy Airlines is a cooperative multiplayer game in which a small flight crew wo
 | Resource | Location |
 | --- | --- |
 | Source repository | [Antsy-Airlines/AntsyAirlinesGodot](https://github.com/Antsy-Airlines/AntsyAirlinesGodot) |
-| Web-playable version (itch.io) | **[TO BE FILLED BY TEAM: public URL and instructions for starting multiplayer in a browser]** |
+| Web-playable version (itch.io) | [rdor.itch.io/antsy-airlines](https://rdor.itch.io/antsy-airlines) |
 | Gameplay trailer | **[TO BE FILLED BY TEAM: trailer link and confirmation that the source video file was submitted to the course `Trailers` location]** |
 | Press kit | **[TO BE FILLED BY TEAM: public press-kit URL]** |
 | Project proposal / initial plan | [Initial plan](docs/initial-plan.pdf) |
@@ -79,7 +79,7 @@ This section identifies software, assets, outside guidance, and assisted work us
 | --- | --- | --- |
 | **Godot Engine 4.7.2** | Game engine, 3D scenes, scripting, animation, input, networking, camera and UI systems | [Godot](https://godotengine.org/) — MIT license |
 | **GdUnit4** | Automated Godot unit, scene and network test suites in `test/` | [GdUnit4](https://github.com/MikeSchulze/gdUnit4) — check the dependency's included license and version |
-| **Airport and airplane/environment assets** | External airport, environment and aircraft resources used in gameplay scenes; the repo's [airport PR #5](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/5) refers to an *Airport Pack Total* asset | **[TO BE FILLED BY TEAM: each asset's creator, exact asset name, original URL, license and affected scene/folder]** |
+| **Airport and airplane/environment assets** | External airport, environment and aircraft resources used in gameplay scenes; the repo's [airport PR #5](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/5) refers to an *Airport Pack Total* asset | Airport Pack Total by assetfactory (Sketchfab Standard license), credited in [docs/external-assets.md](docs/external-assets.md). The airplane model was made by Ralph Doria for this project, so it has no external license. |
 | **External asset credits** | Creator, source link and license for every downloaded model (and later sounds) | [docs/external-assets.md](docs/external-assets.md) |
 | **Additional models, textures, audio, fonts and effects** | External media where applicable | **[TO BE FILLED BY TEAM: per-asset author, source URL, license/permission and location in repository; list 'none' if a category was not used]** |
 | **Tutorials, reference implementations and technical guidance** | External conceptual or implementation references used by any team member | [Godot Multiplayer Tutorial: The Quick and Easy High-Level API](https://www.youtube.com/watch?v=YnfsyZJRsL8&t=2s): used to get started with ENet networking; our first `high_level_network_handler.gd` ([dd8c4e0](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/commit/dd8c4e0)) followed it. [Character modeling for beginners - Blender](https://www.youtube.com/watch?v=O6HQhs-gk50&t=543s): Ralph learned to model the low-poly player character from it. **[TO BE FILLED BY TEAM: other references]** |

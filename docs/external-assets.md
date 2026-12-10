@@ -20,6 +20,8 @@ All models are from Sketchfab.
 
 Creator names and licenses were taken from each model's Sketchfab listing on Dec 9 2026. How each prop file was made from its source is in [assets/props/README.md](../assets/props/README.md).
 
+The airplane model and the player character were made by Ralph Doria for this project, so they are not listed here.
+
 ## Sounds
 
 Sound effects were downloaded from YouTube. Every source video is collected in the [antsy sfx playlist](https://youtube.com/playlist?list=PLGaPTjxeAgOs&si=i1r65ze1qci8a6DM), and the sounds live in `assets/sfx/`.
