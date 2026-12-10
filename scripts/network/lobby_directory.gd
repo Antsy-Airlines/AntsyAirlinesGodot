@@ -25,7 +25,7 @@ const SILENT_TIMEOUT := 25.0 # seconds without ALIVE before the front desk stops
 
 # Declaring tracking variables
 var _api: SceneMultiplayer # our own connection, kept apart from the game connection
-var _peer: ENetMultiplayerPeer
+var _peer: MultiplayerPeer # front desk: our listening connection; player: our link to the desk (see NetTransport)
 var _status_udp: PacketPeerUDP # front desk: listens for room reports
 var _rooms: Dictionary = {} # front desk: code -> {port, pid, players, ready, last_seen, waiting, tries}
 var _bad_ports: Dictionary = {} # front desk: port -> msec when a room failed to bind it
@@ -90,12 +90,12 @@ func status_port() -> int:
 func start_desk() -> void:
 	## This function turns this game into the front desk that hands out lobby codes
 	var port = desk_port()
-	_peer = ENetMultiplayerPeer.new()
-	var err = _peer.create_server(port)
-	if err != OK:
-		push_error("Front desk failed to open port %d: %s" % [port, error_string(err)])
+	var opened: Array = NetTransport.listen(port)
+	if opened[1] != OK:
+		push_error("Front desk failed to open port %d: %s" % [port, error_string(opened[1])])
 		get_tree().quit(1)
 		return
+	_peer = opened[0]
 	_api.multiplayer_peer = _peer
 
 	# listening for room reports from this computer only
@@ -103,7 +103,8 @@ func start_desk() -> void:
 	_status_udp.bind(status_port(), "127.0.0.1")
 
 	_is_desk = true
-	print("[desk] front desk listening on UDP port %d (rooms on %d-%d)" % [port, FIRST_ROOM_PORT, FIRST_ROOM_PORT + ROOM_COUNT - 1])
+	print("[desk] front desk listening on %s port %d (rooms on %d-%d)" % [NetTransport.kind_name(), port, FIRST_ROOM_PORT,
+		FIRST_ROOM_PORT + ROOM_COUNT - 1])
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -156,6 +157,7 @@ func _start_room(waiting: Array, tries: int) -> void:
 		args += ["--path", ProjectSettings.globalize_path("res://")]
 	args += ["--headless", "--log-file", log_path]
 	args += ["--room", "--port=%d" % port, "--code=%s" % code, "--status-port=%d" % status_port()]
+	args += Array(NetTransport.room_args()) # rooms listen the same way the desk does (transport, certificate)
 	var pid = OS.create_process(OS.get_executable_path(), args)
 
 	# if the room process didn't start at all
@@ -325,12 +327,9 @@ func _free_port() -> int:
 
 
 static func can_bind(port: int) -> bool:
-	## This function checks if a UDP port is free on this computer by binding it for a moment (ENet rooms use UDP)
+	## This function checks if a room port is free on this computer (TCP for WebSocket rooms, UDP for ENet ones)
 	# port: the port to check
-	var probe = PacketPeerUDP.new()
-	var err = probe.bind(port)
-	probe.close()
-	return err == OK
+	return NetTransport.can_bind(port)
 
 
 func _new_code() -> String:
@@ -384,10 +383,11 @@ func _ask_desk(action: String, code: String) -> void:
 
 	# connecting to the front desk with our own connection
 	var host = HighLevelNetworkHandler.get_host()
-	_peer = ENetMultiplayerPeer.new()
-	if _peer.create_client(host, desk_port()) != OK:
+	var dialed: Array = NetTransport.dial(host, desk_port())
+	if dialed[1] != OK:
 		_finish_fail("Can't reach the server.")
 		return
+	_peer = dialed[0]
 	_api.multiplayer_peer = _peer
 
 	# giving up soon if the front desk isn't there at all (the longer answer wait starts once we are connected)
@@ -406,7 +406,7 @@ func _on_desk_unreachable() -> void:
 	_finish_fail("Can't reach the server.")
 
 
-func _on_connect_timeout(old_peer: ENetMultiplayerPeer) -> void:
+func _on_connect_timeout(old_peer: MultiplayerPeer) -> void:
 	## This function gives up when the front desk doesn't take our connection in time
 	# old_peer: the connection that started the timer
 
@@ -416,7 +416,7 @@ func _on_connect_timeout(old_peer: ENetMultiplayerPeer) -> void:
 	_finish_fail("Can't reach the server.")
 
 
-func _on_ask_timeout(old_peer: ENetMultiplayerPeer) -> void:
+func _on_ask_timeout(old_peer: MultiplayerPeer) -> void:
 	## This function gives up when the front desk takes too long
 	# old_peer: the connection that started the timer
 

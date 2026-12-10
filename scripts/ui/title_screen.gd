@@ -60,6 +60,7 @@ func _ready() -> void:
 	_create_button.pressed.connect(_on_create)
 	_join_button.pressed.connect(_on_join)
 	_quit_button.pressed.connect(get_tree().quit)
+	_quit_button.visible = Platform.can_quit() # a browser tab can't close itself
 
 	# connecting the text boxes
 	_name_input.text_submitted.connect(func(_text): _code_input.grab_focus()) # enter moves on to the code box

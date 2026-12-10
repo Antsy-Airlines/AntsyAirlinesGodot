@@ -69,7 +69,7 @@ Launch two clients in separate windows:
 godot --path .
 ```
 
-Create a room in one client, join with its code in the other, and start from the host. If `godot` is not available on the command line, use the full path to the Godot executable. The local front desk uses UDP port `42069` and allocates room ports. A remote or browser-based multiplayer build requires compatible hosting and networking; the repository's current export presets do not establish a working Web build by themselves.
+Create a room in one client, join with its code in the other, and start from the host. If `godot` is not available on the command line, use the full path to the Godot executable. The local front desk uses TCP port `42069` (WebSocket) and allocates room ports. Every build, including the browser one, connects with WebSocket; see `docs/production-notes/WEB_EXPORT.md` for exporting and hosting the Web build.
 
 # External Code, Ideas, and Structure
 
