@@ -10,8 +10,8 @@ signal game_ended
 const PORT: int = 42069
 ## Fallback used when no --host arg and no ANTSY_HOST env var is present.
 ## Point this at your EC2 Elastic IP (or a domain pointing at it) before shipping builds.
-const DEFAULT_HOST: String = "3.19.141.20" # change to "localhost" for local testing w/ multiple run instances
-# !EC2 instance changes public api when you stop/start it
+const DEFAULT_HOST: String = "play.rdor.net" # the EC2 server (Elastic IP, A record at Porkbun); "localhost" for local testing
+# a domain, not an IP: wss:// needs one, and an IP change only needs a DNS update, not a new build
 
 # Declaring title screen variables
 const TITLE_SCENE: String = "res://scenes/ui/title_screen.tscn" # where players go back to when the connection breaks
@@ -22,14 +22,11 @@ const KICK_DELAY: float = 2.0 # seconds before kicking a refused player, so the 
 const MAX_PLAYERS: int = 4 # most players allowed in one lobby (the game is for 2-4 friends)
 const MIN_PLAYERS: int = 1 # players needed before the host can start (1 so the host can also play alone)
 const EMPTY_TIMEOUT: float = 60.0 # seconds a room can stay empty before it shuts down
-const GAME_VERSION: int = 1 # raise this when servers and players must update together
+const GAME_VERSION: int = 2 # raise this when servers and players must update together (2: WebSocket connections)
 const STATUS_TIME: float = 2.0 # seconds between a room's ALIVE reports to the front desk
-const DROP_AFTER_MIN: int = 20000 # ms a quiet connection is always kept (ENet's default 5 s drops players whose game froze
-										# for a moment: a window being dragged on Windows, a slow first load, a laptop hitch)
-const DROP_AFTER_MAX: int = 40000 # ms after which a quiet connection is dropped for sure
 const FREEZE_NOTE: float = 3.0 # seconds: a room logs any frame this long (the front desk stops rooms silent for 25 s)
 
-var peer: ENetMultiplayerPeer
+var peer: MultiplayerPeer # our game connection (WebSocket or ENet, see NetTransport)
 var username: String = "" # name typed on the title screen
 var last_error: String = "" # message the title screen shows after we get sent back
 var room_code: String = "" # code of this lobby (server: from --code, client: sent on join)
@@ -98,8 +95,8 @@ func start_server() -> void:
 		_status_udp = PacketPeerUDP.new()
 		_status_udp.set_dest_address("127.0.0.1", LobbyDirectory.status_port())
 
-	peer = ENetMultiplayerPeer.new()
-	var err: Error = peer.create_server(port)
+	var opened: Array = NetTransport.listen(port)
+	var err: Error = opened[1]
 	if err != OK:
 		push_error("Failed to create server on port %d: %s" % [port, error_string(err)])
 		# telling the front desk why, so it can try another port and show the player the reason
@@ -107,8 +104,9 @@ func start_server() -> void:
 			_status_udp.put_packet(("FAIL %s %d %s" % [room_code, port, error_string(err)]).to_utf8_buffer())
 		get_tree().quit(1) # a room that can't listen is useless, so closing it
 		return
+	peer = opened[0]
 	multiplayer.multiplayer_peer = peer
-	print("Server listening on UDP port %d" % port)
+	print("Server listening on %s port %d" % [NetTransport.kind_name(), port])
 	if _is_room:
 		print("[room %s] waiting for players (max %d)" % [room_code, MAX_PLAYERS])
 
@@ -143,14 +141,15 @@ func start_singleplayer() -> void:
 func start_client() -> void:
 	var host: String = get_host()
 	var port: int = get_port()
-	peer = ENetMultiplayerPeer.new()
-	var err: Error = peer.create_client(host, port)
+	var dialed: Array = NetTransport.dial(host, port)
+	var err: Error = dialed[1]
 	if err != OK:
 		push_error("Failed to create client for %s:%d: %s" % [host, port, error_string(err)])
 		_back_to_title.call_deferred("Can't reach the server.")
 		return
+	peer = dialed[0]
 	multiplayer.multiplayer_peer = peer
-	print("Client connecting to %s:%d" % [host, port])
+	print("Client connecting to %s:%d over %s" % [host, port, NetTransport.kind_name()])
 
 	# giving up if the server doesn't answer in time
 	var time_left = get_tree().create_timer(CONNECT_TIMEOUT)
@@ -159,13 +158,18 @@ func start_client() -> void:
 
 ## Resolve which server to connect to, in priority order:
 ##   1. --host=<address> on the command line
-##   2. ANTSY_HOST environment variable
-##   3. DEFAULT_HOST const
+##   2. ?host=<address> in the page address (web build)
+##   3. ANTSY_HOST environment variable
+##   4. DEFAULT_HOST const
 func get_host() -> String:
 	var args: PackedStringArray = OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	for arg: String in args:
 		if arg.begins_with("--host="):
 			return arg.trim_prefix("--host=")
+
+	var page_host: String = Platform.page_param("host")
+	if not page_host.is_empty():
+		return page_host
 
 	var env_host: String = OS.get_environment("ANTSY_HOST")
 	if not env_host.is_empty():
@@ -222,18 +226,12 @@ func _on_peer_connected(id: int) -> void:
 
 
 func _be_patient(id: int) -> void:
-	## This function keeps the connection to a peer through a freeze of up to DROP_AFTER_MIN, instead of 5 s
+	## This function keeps the connection to a peer open through freezes and idle times (see NetTransport.keep_alive)
 	# id: the peer (1 is the server)
-	var enet = multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	# Guard case for a test or tool that isn't on ENet
-	if enet == null:
-		return
 	# Guard case for a client hearing about another player: a client is only linked to the server (1)
 	if not multiplayer.is_server() and id != 1:
 		return
-	var link = enet.get_peer(id)
-	if link != null:
-		link.set_timeout(0, DROP_AFTER_MIN, DROP_AFTER_MAX)
+	NetTransport.keep_alive(multiplayer.multiplayer_peer, id)
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -434,7 +432,7 @@ func _on_server_disconnected() -> void:
 	_back_to_title.call_deferred("Lost connection to the server.")
 
 
-func _on_connect_timeout(old_peer: ENetMultiplayerPeer) -> void:
+func _on_connect_timeout(old_peer: MultiplayerPeer) -> void:
 	## This function gives up on a connection that is taking too long
 	# old_peer: the connection that started the timer
 

@@ -88,11 +88,11 @@ func test_free_port_gives_zero_when_all_are_used() -> void:
 
 func test_free_port_skips_a_port_another_process_holds() -> void:
 	# something else (a room left over from a crashed front desk) listening on the first room port
-	var holder = PacketPeerUDP.new()
-	assert_int(holder.bind(DeskScript.FIRST_ROOM_PORT)).is_equal(OK)
+	var holder = TCPServer.new() # rooms are WebSocket (TCP) servers
+	assert_int(holder.listen(DeskScript.FIRST_ROOM_PORT)).is_equal(OK)
 	assert_bool(DeskScript.can_bind(DeskScript.FIRST_ROOM_PORT)).is_false()
 	assert_int(LobbyDirectory._free_port()).is_equal(DeskScript.FIRST_ROOM_PORT + 1)
-	holder.close()
+	holder.stop()
 	assert_bool(DeskScript.can_bind(DeskScript.FIRST_ROOM_PORT)).is_true()
 
 
