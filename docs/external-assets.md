@@ -22,4 +22,4 @@ Creator names and licenses were taken from each model's Sketchfab listing on Dec
 
 ## Sounds
 
-Sound effects were downloaded from YouTube. Every source video is collected in the [antsy sfx playlist](https://www.youtube.com/playlist?list=PLFYyzBbto8ko), and the sounds live in `assets/sfx/`.
+Sound effects were downloaded from YouTube. Every source video is collected in the [antsy sfx playlist](https://youtube.com/playlist?list=PLGaPTjxeAgOs&si=i1r65ze1qci8a6DM), and the sounds live in `assets/sfx/`.
