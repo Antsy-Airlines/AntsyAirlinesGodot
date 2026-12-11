@@ -4,16 +4,20 @@ extends Node3D
 ## look at (closest to where they aim, then nearest), shows its prompt and a marker over it, and asks the server to run interact() on it.
 ## Extend this and override get_prompt() and interact(); override get_distance() if "where it is" isn't this node,
 ## and get_marker_position() if the marker over it (InteractMarker) would float in the wrong spot.
-## Everything uses E. Things you hold E on (hold_to_use, like leading a passenger) run interact() on the press and
-## release() when E is let go.
+## Almost everything uses E. A few things use the left mouse button instead (use_action = CLICK, like carrying a
+## passenger), so they never fight with E over the same spot. Things you hold the button on (hold_to_use) run
+## interact() on the press and release() when it is let go.
 
 # Declaring Default/Const variables
 const GROUP := &"interactable" # every Interactable joins this group so Interactors can find it
 const NO_MARKER := Vector3.INF # get_marker_position(): show no marker (e.g. for what is already in our hands)
 const MARKER_GAP := 0.3 # metres between the top of a thing and the marker over it
+const PRESS := &"interact" # use_action: E
+const CLICK := &"carry" # use_action: the left mouse button
 
 @export var interact_range: float = 2.5 # metres a player can use it from
-@export var hold_to_use: bool = false # true: E is held while using it (interact() on press, release() on let go)
+@export var hold_to_use: bool = false # true: the button is held while using it (interact() on press, release() on let go)
+@export var use_action: StringName = PRESS # the input action that uses it: PRESS (E) or CLICK (left mouse button)
 
 
 # Called when the node enters the scene tree.
@@ -22,7 +26,7 @@ func _enter_tree() -> void:
 
 
 func get_prompt(_player: Node3D) -> String:
-	## This function says what pressing E would do for a player right now ("" if they can't use it)
+	## This function says what pressing its button would do for a player right now ("" if they can't use it)
 	# _player: the player asking
 	return ""
 
@@ -77,12 +81,12 @@ func can_interact(player: Node3D) -> bool:
 
 
 func interact(_id: int) -> void:
-	## This function does what pressing E means (runs on the server only)
-	# _id: the player who pressed E
+	## This function does what pressing its button means (runs on the server only)
+	# _id: the player who pressed it
 	pass
 
 
 func release(_id: int) -> void:
-	## This function does what letting go of E means, for things you hold E on (runs on the server only)
+	## This function does what letting go of the button means, for things you hold it on (runs on the server only)
 	# _id: the player who let go
 	pass
