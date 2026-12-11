@@ -284,13 +284,14 @@ func test_the_shop_refuses_a_player_who_walked_off() -> void:
 	assert_bool(Wallet.has_upgrade(me, Upgrade.PILOT)).is_false()
 
 
-func test_the_lobby_shop_is_built_in_the_scene() -> void:
+func test_the_lobby_shop_and_room_are_built_in_the_scene() -> void:
 	var lobby: Node = auto_free(load("res://scenes/levels/lobby.tscn").instantiate())
 	var shop: UpgradeShop = lobby.get_node("LobbyRoom/UpgradeShop")
 	assert_object(shop.picker).is_not_null()
 	assert_float(shop.interact_range).is_equal(2.0)
 	assert_object(shop.get_node("Counter/Collision").shape).is_not_null()
 	assert_str(shop.get_node("Sign").text).is_equal("UPGRADES")
+	assert_object(lobby.get_node_or_null("LobbyRoom/LobbyEnvironment/Room/TerminalFloor/Collision")).is_not_null()
 
 
 # ---------------- the upgrades list ----------------
