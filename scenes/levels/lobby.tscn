@@ -9,12 +9,24 @@
 [ext_resource type="Script" path="res://scripts/gameplay/upgrades/upgrade_shop.gd" id="7_shop"]
 [ext_resource type="PackedScene" path="res://scenes/ui/item_picker.tscn" id="8_picker"]
 [ext_resource type="PackedScene" path="res://scenes/polish/lobby_environment.tscn" id="9_lounge"]
+[ext_resource type="Script" path="res://scripts/ui/world_label.gd" id="10_label"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_dkdl3"]
 size = Vector3(18, 0.2, 18)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_dkdl3"]
 size = Vector3(18, 0.2, 18)
+
+[sub_resource type="StandardMaterial3D" id="Mat_counter"]
+resource_name = "Wood"
+albedo_color = Color(0.55, 0.4, 0.22, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_counter"]
+material = SubResource("Mat_counter")
+size = Vector3(1.6, 1, 0.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_counter"]
+size = Vector3(1.6, 1, 0.6)
 
 [node name="lobby" type="Node3D" unique_id=1416941139]
 script = ExtResource("1_nqcc7")
@@ -39,6 +51,24 @@ spot_range = 19.98497
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6.4, -3.795, -4.5)
 script = ExtResource("7_shop")
 picker = NodePath("ShopPicker")
+interact_range = 2.0
+
+[node name="Counter" type="StaticBody3D" parent="LobbyRoom/UpgradeShop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/UpgradeShop/Counter"]
+mesh = SubResource("BoxMesh_counter")
+
+[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/UpgradeShop/Counter"]
+shape = SubResource("BoxShape3D_counter")
+
+[node name="Sign" type="Label3D" parent="LobbyRoom/UpgradeShop"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, 0)
+pixel_size = 0.006
+text = "UPGRADES"
+font_size = 48
+script = ExtResource("10_label")
+kind = 1
 
 [node name="ShopPicker" parent="LobbyRoom/UpgradeShop" instance=ExtResource("8_picker")]
 
