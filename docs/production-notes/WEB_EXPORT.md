@@ -63,7 +63,7 @@ certificate. That rules out a bare IP address and self-signed certificates. The 
 - **Mouse lock:** browsers only lock the mouse from a click or key press, so after a scene change the player
   clicks the game once to look around (the camera already locks the mouse on click). Esc is taken by the browser to unlock the mouse, so the first Esc frees the mouse and a second
   one opens the menu.
-- **Background tabs:** the browser pauses a hidden tab. See Known issues.
+- **Background tabs:** the browser pauses a hidden tab's game. See "Hidden tabs and rejoining" below.
 - **Audio** starts after the first click or key press (browser autoplay rule). Web audio uses "Sample" playback,
   which doesn't support audio effects; positional sounds may sound slightly different.
 - **Saves** (`user://player.cfg`, the username) live in the browser's IndexedDB. Private windows forget them.
@@ -75,24 +75,50 @@ certificate. That rules out a bare IP address and self-signed certificates. The 
 Rooms and the front desk now listen on **TCP**: open TCP 42069-42089 in the EC2 security group (UDP is no longer
 needed unless you run with `--transport=enet`). See server_export.md.
 
+## Hidden tabs and rejoining
+
+A hidden browser tab (another tab, minimised) pauses the game, but the browser keeps its WebSocket open, so
+without help the player would come back out of sync: cutscenes and timers behind everyone else's, and reliable
+messages lost if the backlog overflowed `NetTransport.BUFFER_SIZE` / `MAX_QUEUED`. This is how it's handled:
+
+- **Rejoin on return.** `Platform.take_hidden_seconds()` reads how long the page was hidden (a `visibilitychange`
+  listener). If it was `HighLevelNetworkHandler.REJOIN_AFTER` (3 s) or more, the player leaves and the title
+  screen joins the same lobby again through the front desk ("Catching up: rejoining ABCDE..."). They come back
+  as a late joiner, which snaps every system to the server's current state. A lost connection
+  (`server_disconnected`) rejoins the same way, once; if that fails, the title screen says why.
+- **Nothing is lost.** On joining, the server gives each player a secret rejoin key (`_join_accepted`). Joining
+  again with it gets back the same name and spawn slot, drops the old connection if the server hadn't noticed
+  it was gone, and restores what systems saved with `HighLevelNetworkHandler.remember()` on `player_left`:
+  money and upgrades (`Wallet`), a death in the same flight (`Life`: no reviving by reconnecting) and the flight's
+  stats (`FlightResults`: survival time, crates loaded, requests served, fixes). The room remembers the last
+  `AWAY_KEEP` players who left.
+- **The plane waits.** A living player leaving no longer crashes the plane at once when everyone else is dead:
+  `GameLoopManager.crew_grace_seconds` (20 s) gives them time to rejoin.
+- **Silent players are dropped.** Every player sends a heartbeat every `HEARTBEAT_SEND` (2 s). The server drops
+  anyone it hasn't heard from in `SILENT_DROP` (30 s, `--silent-drop=<s>` for tests), so a tab hidden for a long
+  time doesn't block the crew (skip votes, the results screen) or sit frozen in the plane. When the tab comes back
+  it rejoins as above.
+- Late joins work in every phase: waiting room, loading, takeoff and flight (placed in the cockpit through
+  `Airport.respawn_spot`), the landing/crash cinematic (dark transition, counted in the skip vote) and the results.
+  `test/net/test_rejoin_net.gd` checks each of these.
+
+Limits: a player who is away at the exact moment the flight ends isn't paid for it (the payout goes to the players
+in the room). Hiding the tab for under 3 s isn't resynced: their cutscenes run up to 3 s behind until the next phase.
+Singleplayer never rejoins (there is no server to fall behind).
+
 ## Known issues
 
-### Tabbing out of the browser desyncs that player (new since the move from UDP to TCP)
+### Network tests flake under load (also on main)
 
-**What happens:** a browser player who switches tab (or minimises the browser) freezes, because the browser pauses
-a hidden tab's game loop. When they come back, their game state and cutscenes no longer match everyone else's
-(e.g. still in a cutscene the others finished, or a phase behind).
+When the machine is busy (editor and browser open alongside the 5-6 headless processes a network test starts),
+some `test/net` tests fail without a code cause. Two symptoms, seen while testing the rejoin work (Dec 2026):
 
-**Why it's new:** with ENet (UDP), a client that went quiet was dropped after 20-40 s (`DROP_AFTER_MIN/MAX`) and
-sent back to the title screen; rejoining with the code made them a late joiner, which snaps to the server's current
-state (`_request_state` / `_apply_state`). They lost their place, but never ran out of sync.
-Over WebSocket (TCP) the connection never times out: the browser keeps the socket open while the tab is hidden,
-so the player is never dropped and never resynced. When the tab comes back, the game resumes from where it
-froze and works through whatever arrived meanwhile in one go: cutscenes and timers that are animated locally
-start late, and if the backlog overflowed the WebSocket buffers (`NetTransport.BUFFER_SIZE`, `MAX_QUEUED`),
-some reliable messages are lost entirely. Desktop builds aren't affected: they keep running in the background.
+- **A bot never loads the lobby:** its state keeps an empty scene and its log never prints "Client mode".
+- **The host's start never takes:** bot `a` is the host and sends start, but the room stays in the waiting room
+  (phase 0). Seen in detail on `fix/web-tab-resync`. On `main` the cargo tests failed the same way ("did not get
+  into the airport"), but the cause there wasn't confirmed.
 
-**Likely fix:** detect the return from a long pause on the web (a big frame delta or the page's
-`visibilitychange` event) and resync: either rerun the late-joiner path (every system's `_request_state`, and
-cutscenes jump to the current phase), or, as a quick stopgap, have the server drop players that stay silent
-too long, like ENet did, so they rejoin fresh.
+The cause is unknown, probably timing under load. Killed test processes lose the end of their logs, and each net
+run deletes the previous run's folder in `net_tests/`, so read the bots' `.out` files right after a failing run.
+Next step: rerun the suite on an idle machine. If it still fails, make the test room log more so the cut-off logs
+keep the reason.

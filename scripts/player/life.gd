@@ -11,6 +11,9 @@ extends Node
 ## plane has left). When the last living player dies in flight, the server crashes the plane (finish_flight with CREW_DEAD).
 ## Like Carry, the server owns this node (authority 1) and late joiners ask for the dead state with _request_state.
 ## Every computer brings everyone back to life when the airport unloads at the end of a round (reset).
+## A player who dies and rejoins in the same flight (a hidden browser tab) stays dead: the server remembers it by
+## rejoin key. A living player leaving doesn't crash the plane at once: the game loop waits for them to come back
+## (GameLoopManager.check_crew_soon).
 
 signal dead_changed(dead: bool) # every computer: this player just died, or came back to life
 
@@ -45,6 +48,11 @@ func _enter_tree() -> void:
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
+	# the server keeps a death for a player who rejoins during the same flight
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_restore.call_deferred() # after the player's own _ready
+		HighLevelNetworkHandler.player_left.connect(_on_player_left)
+
 	# a computer that just got this player asks the server whether they are dead
 	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 		_request_state.rpc_id(1)
@@ -52,14 +60,41 @@ func _ready() -> void:
 
 # Called when the node leaves the scene tree.
 func _exit_tree() -> void:
-	# a living player leaving can leave only the dead behind (server only)
+	# a living player leaving can leave only the dead behind (server only); the game loop gives them a moment to
+	# rejoin before it crashes the plane
 	# Guard case for clients, the dead, or the whole scene going away (not just this player)
 	if not multiplayer.is_server() or dead or not _player.is_queued_for_deletion():
 		return
 	var scene := get_tree().current_scene
 	if scene == null or scene.is_queued_for_deletion():
 		return
-	_crash_if_everyone_dead(_player)
+	var loop = get_tree().get_first_node_in_group(GAME_LOOP_GROUP)
+	if loop != null:
+		loop.check_crew_soon()
+
+
+func _restore() -> void:
+	## This function kills a player who rejoined during the flight they died in, without the death sound (server only;
+	## every computer then asks for the dead state as usual)
+	var saved = HighLevelNetworkHandler.recall(_player.name.to_int(), "life") # [cause, round] of their death, or null
+	var loop = get_tree().get_first_node_in_group(GAME_LOOP_GROUP)
+	# Guard case for a new player, a living one, or a death in an earlier round (everyone lives again between rounds)
+	if saved == null or loop == null or not loop.is_flying() or saved[1] != loop.round_number:
+		return
+	print("[life] %s rejoined, still dead" % _player.name)
+	cause = saved[0]
+	_show_dead(true)
+
+
+func _on_player_left(id: int) -> void:
+	## This function remembers this player's death when they leave, in case they rejoin the same flight (server only)
+	# id: the player who left
+	# Guard case for someone else, or a living player
+	if str(id) != _player.name or not dead:
+		return
+	var loop = get_tree().get_first_node_in_group(GAME_LOOP_GROUP)
+	if loop != null:
+		HighLevelNetworkHandler.remember(id, "life", [cause, loop.round_number])
 
 
 static func of(player: Node) -> Life:
@@ -174,15 +209,9 @@ func _deaths_count() -> bool:
 func _crash_if_everyone_dead(leaving: Node = null) -> void:
 	## This function crashes the plane once nobody is left alive in flight (server only; finish_flight runs once)
 	# leaving: a player on their way out, who doesn't count
-	var scene := get_tree().current_scene
-	# Guard case for no scene to look in
-	if scene == null:
+	# Guard case for anyone still alive
+	if anyone_alive(get_tree().current_scene, leaving):
 		return
-
-	for node in scene.get_children():
-		var life := of(node)
-		if life != null and node != leaving and not life.dead:
-			return
 
 	var loop = get_tree().get_first_node_in_group(GAME_LOOP_GROUP)
 	# Guard case for no game loop (or one that isn't flying: finish_flight checks)
@@ -190,6 +219,20 @@ func _crash_if_everyone_dead(leaving: Node = null) -> void:
 		return
 	print("[life] everyone is dead: the plane goes down")
 	loop.finish_flight(loop.EndReason.CREW_DEAD)
+
+
+static func anyone_alive(scene: Node, leaving: Node = null) -> bool:
+	## This function says if any player in the scene is alive (true with no scene: nothing to judge)
+	# scene: the scene the players are in
+	# leaving: a player on their way out, who doesn't count
+	# Guard case for no scene to look in
+	if scene == null:
+		return true
+	for node in scene.get_children():
+		var life := of(node)
+		if life != null and node != leaving and not life.dead:
+			return true
+	return false
 
 
 func _any_propeller_spinning() -> bool:

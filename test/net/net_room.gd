@@ -78,6 +78,8 @@ func _run(parts: PackedStringArray) -> bool:
 		"slowend": # slowend: long cinematics (30 s), so a skip vote has time to happen
 			_loop().landing_seconds = 30.0
 			_loop().game_over_seconds = 30.0
+		"grace": # grace <seconds>: how long the plane waits for a living player who left to rejoin
+			_loop().crew_grace_seconds = parts[1].to_float()
 		"land": # land: the flight lands now (like the debug panel's Land now)
 			_loop().finish_flight(_loop().EndReason.LANDED)
 		"crash": # crash: Integrity drops to 0, which crashes the plane

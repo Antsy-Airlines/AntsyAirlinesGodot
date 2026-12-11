@@ -120,11 +120,12 @@ func _start_room(port: int = ROOM_PORT, extra: Array = []) -> int:
 	return pid
 
 
-func _start_test_room(port: int = ROOM_PORT) -> int:
+func _start_test_room(port: int = ROOM_PORT, extra: Array = []) -> int:
 	## This function starts a room server that also takes commands from the test as "room" (see net_room.gd),
 	## for what only the server can do, and waits until it listens
 	# port: the room port
-	var pid = _launch(["-s", ROOM_SCRIPT, "--io=" + _io, "--bot=room", "--room", "--port=%d" % port, "--code=TESTS", "--status-port=%d" % STATUS_PORT], "room")
+	# extra: more launch options, like --silent-drop=3
+	var pid = _launch(["-s", ROOM_SCRIPT, "--io=" + _io, "--bot=room", "--room", "--port=%d" % port, "--code=TESTS", "--status-port=%d" % STATUS_PORT] + extra, "room")
 	var up = await _wait_log("room", "waiting for players")
 	assert_bool(up).override_failure_message("test room on port %d did not start" % port).is_true()
 	return pid
