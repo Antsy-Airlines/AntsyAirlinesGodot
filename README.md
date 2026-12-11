@@ -20,8 +20,6 @@ Antsy Airlines is a cooperative multiplayer game in which a small flight crew wo
 | Gameplay trailer | **[TO BE FILLED BY TEAM: trailer link and confirmation that the source video file was submitted to the course `Trailers` location]** |
 | Press kit | **[TO BE FILLED BY TEAM: public press-kit URL]** |
 | Project proposal / initial plan | [Initial plan](docs/initial-plan.pdf) |
-| Progress reports | **[TO BE FILLED BY TEAM: links to submitted progress reports]** |
-| Festival slides | [FestivalSlideshow2026](https://docs.google.com/presentation/d/18DdqWpRDYOYHGNDdb1UIt9uS6s0xNsXP4nWcZs8rlfA/edit) — **[TO BE FILLED BY TEAM: link to Antsy Airlines' 1–2 slides]** |
 | Course project-group listing | **[TO BE FILLED BY TEAM: verify that the repository, initial plan, and progress reports are linked]** |
 
 ## Gameplay Explanation
