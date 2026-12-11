@@ -66,6 +66,7 @@ layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "Click to take   Tab to close"
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="Corner" type="Control" parent="Center/Card"]
 layout_mode = 2

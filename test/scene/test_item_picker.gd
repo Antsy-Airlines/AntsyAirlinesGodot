@@ -147,6 +147,16 @@ func test_it_and_its_cells_stay_while_the_ui_is_hidden() -> void:
 		assert_int(cell.visibility_layer).is_equal(kept)
 
 
+func test_a_long_hint_wraps_instead_of_widening_the_card() -> void:
+	_picker.open("Upgrades", _shop(), "Click to buy", true)
+	await await_idle_frame()
+	var card: Control = _picker.get_node("Center/Card")
+	var width := card.size.x
+	_picker.refresh("Upgrades", _shop(), "Not enough money for a very long upgrade name that would not fit on one line")
+	await await_idle_frame()
+	assert_float(card.size.x).is_equal_approx(width, 0.5)
+
+
 func _press(action: String) -> void:
 	## This function presses and lets go of a key through the normal input path
 	# action: like "interact" for E

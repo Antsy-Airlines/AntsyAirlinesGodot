@@ -7,7 +7,8 @@ extends CanvasLayer
 ## feature (a shop) instances scenes/ui/item_picker.tscn in its own level or HUD and does the same.
 ## Tab (the menu key), the X in the card's top right corner, or a click outside the card closes it without choosing
 ## anything. Esc is left alone: in a browser it frees the mouse and leaves full screen.
-## While open it stops our player (PlayerLock) and frees the mouse. It is mouse only: hovering a cell turns its border
+## While open it frees the mouse; our player can still walk (the opener's server re-checks range on every pick), and
+## walking more than WALK_AWAY_DISTANCE from where it opened closes it. It is mouse only: hovering a cell turns its border
 ## white and click chooses it (no keyboard focus; E and the movement keys do nothing while it is open). The grid
 ## scrolls once there are more rows than fit (MAX_ROWS_SHOWN). Entries with a description show it under the grid
 ## while the mouse is on their cell.
@@ -25,6 +26,7 @@ const CLOSE_ACTION := &"toggle_menu" # the input action that closes it (Tab, the
 const DEFAULT_HINT := "Click to take" # the line under the grid unless open() says otherwise (close_hint() is added)
 const MAX_COLUMNS := 4 # cells per row at most
 const MAX_ROWS_SHOWN := 2 # rows shown before the grid scrolls
+const WALK_AWAY_DISTANCE := 3.0 # metres our player may walk from where it opened before it closes itself
 
 # Getting References for everyone in the scene
 @onready var _dim: ColorRect = %Dim # darkens the game behind; clicking it closes the picker
@@ -36,7 +38,7 @@ const MAX_ROWS_SHOWN := 2 # rows shown before the grid scrolls
 @onready var _close_button: Button = %CloseButton # the X in the card's top right corner
 
 # Declaring tracking variables
-var _lock := PlayerLock.new() # keeps our player still while the picker is open
+var _opened_at: Vector3 = Vector3.ZERO # where our player stood when it opened (metres, world space)
 var _previous_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_CAPTURED # mouse mode to give back on close
 var _keep_open: bool = false # true: choosing leaves the picker open (the opener answers with flash and refresh)
 
@@ -58,14 +60,15 @@ func _ready() -> void:
 # Called when the node leaves the scene tree (the level unloads, or the lobby's waiting room is put away).
 func _exit_tree() -> void:
 	close() # gives the mouse back too
-	_lock.unlock()
 
 
 # Called every frame while open. 'delta' is the elapsed time since the previous frame.
 func _process(_delta: float) -> void:
-	# a cutscene taking the screen, or our player dying or leaving, closes it
+	# a cutscene taking the screen, our player dying or leaving, or walking away from the counter closes it
 	var me = _my_player()
 	if CutsceneDirector.is_playing() or me == null or Life.is_dead(me):
+		close()
+	elif me.global_position.distance_to(_opened_at) > WALK_AWAY_DISTANCE:
 		close()
 
 
@@ -132,14 +135,15 @@ func open(title: String, entries: Array[PickerEntry], hint: String = DEFAULT_HIN
 	visible = true
 	set_process(true)
 	set_process_input(true)
-	_lock.lock(_my_player())
+	var me = _my_player()
+	_opened_at = me.global_position if me != null else Vector3.ZERO
 	_previous_mouse_mode = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_scroll.scroll_vertical = 0
 
 
 func close() -> void:
-	## This function hides the picker without taking anything and gives our player back
+	## This function hides the picker without taking anything and locks the mouse again
 	# Guard case for already closed
 	if not is_open():
 		return
@@ -148,7 +152,6 @@ func close() -> void:
 	set_process(false)
 	set_process_input(false)
 	_clear() # frees the cells and their little worlds
-	_lock.unlock()
 	if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
 		Input.mouse_mode = _previous_mouse_mode # something else may have taken the mouse meanwhile
 	closed.emit()

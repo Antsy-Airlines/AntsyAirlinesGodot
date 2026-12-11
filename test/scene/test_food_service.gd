@@ -136,11 +136,11 @@ func test_take_and_put_back_food() -> void:
 	var counter = _counter("food")
 	assert_str(counter.get_prompt(me)).is_equal("Press E to choose a snack")
 
-	# E opens the picker with every snack and stops us; the hands stay empty until we choose
+	# E opens the picker with every snack without stopping us; the hands stay empty until we choose
 	counter.interact(1)
 	assert_bool(_service.picker.is_open()).is_true()
 	assert_int(_service.picker.cells().size()).is_equal(5)
-	assert_bool(PlayerLock.is_player_locked(me)).is_true()
+	assert_bool(PlayerLock.is_player_locked(me)).is_false()
 	assert_bool(_service.held.has(1)).is_false()
 
 	_cell("blue_chips").pressed.emit()
@@ -259,6 +259,19 @@ func test_a_cutscene_closes_the_picker_and_keeps_its_own_lock() -> void:
 	assert_bool(me.is_physics_processing()).is_false()
 	cutscene_lock.unlock()
 	assert_bool(me.is_physics_processing()).is_true()
+
+
+func test_we_can_walk_with_the_picker_open_and_walking_away_closes_it() -> void:
+	var me = _at_counter("food")
+	_counter("food").interact(1)
+	await await_millis(50)
+	assert_bool(me.is_physics_processing()).is_true()
+	_world.place(me, me.global_position + Vector3(0, 0, 1.0)) # a step back: still open
+	await await_millis(50)
+	assert_bool(_service.picker.is_open()).is_true()
+	_world.place(me, me.global_position + Vector3(0, 0, ItemPicker.WALK_AWAY_DISTANCE + 1.0))
+	await await_millis(50)
+	assert_bool(_service.picker.is_open()).is_false()
 
 
 func test_the_grid_scrolls_past_two_rows() -> void:
