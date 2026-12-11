@@ -16,11 +16,10 @@ Antsy Airlines is a cooperative multiplayer game in which a small flight crew wo
 | Resource | Location |
 | --- | --- |
 | Source repository | [Antsy-Airlines/AntsyAirlinesGodot](https://github.com/Antsy-Airlines/AntsyAirlinesGodot) |
-| Web-playable version (itch.io) | [rdor.itch.io/antsy-airlines](https://rdor.itch.io/antsy-airlines) |
-| Gameplay trailer | **[TO BE FILLED BY TEAM: trailer link and confirmation that the source video file was submitted to the course `Trailers` location]** |
-| Press kit | **[TO BE FILLED BY TEAM: public press-kit URL]** |
+| Browser-playable game (itch.io) | [Play Antsy Airlines](https://rdor.itch.io/antsy-airlines) |
+| Gameplay trailer | [Watch the gameplay trailer on YouTube](https://www.youtube.com/watch?v=lGXAphr3euA) |
+| Press kit / public media page | [Antsy Airlines on itch.io](https://rdor.itch.io/antsy-airlines) — game description, visuals, and trailer |
 | Project proposal / initial plan | [Initial plan](docs/initial-plan.pdf) |
-| Course project-group listing | **[TO BE FILLED BY TEAM: verify that the repository, initial plan, and progress reports are linked]** |
 
 ## Gameplay Explanation
 
@@ -76,12 +75,11 @@ This section identifies software, assets, outside guidance, and assisted work us
 | External source or tool | How it was used | Source / license information |
 | --- | --- | --- |
 | **Godot Engine 4.7.2** | Game engine, 3D scenes, scripting, animation, input, networking, camera and UI systems | [Godot](https://godotengine.org/) — MIT license |
-| **GdUnit4** | Automated Godot unit, scene and network test suites in `test/` | [GdUnit4](https://github.com/MikeSchulze/gdUnit4) — check the dependency's included license and version |
+| **GdUnit4 6.2.0** | Automated Godot unit, scene and network test suites in `test/` | [GdUnit4](https://github.com/MikeSchulze/gdUnit4) — [MIT license](addons/gdUnit4/LICENSE) (bundled version in `addons/gdUnit4/plugin.cfg`) |
 | **Airport and airplane/environment assets** | External airport, environment and aircraft resources used in gameplay scenes; the repo's [airport PR #5](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/5) refers to an *Airport Pack Total* asset | Airport Pack Total by assetfactory (Sketchfab Standard license), credited in [docs/external-assets.md](docs/external-assets.md). The airplane model was made by Ralph Doria for this project, so it has no external license. |
-| **External asset credits** | Creator, source link and license for every downloaded model (and later sounds) | [docs/external-assets.md](docs/external-assets.md) |
-| **Additional models, textures, audio, fonts and effects** | External media where applicable | **[TO BE FILLED BY TEAM: per-asset author, source URL, license/permission and location in repository; list 'none' if a category was not used]** |
-| **Tutorials, reference implementations and technical guidance** | External conceptual or implementation references used by any team member | [Godot Multiplayer Tutorial: The Quick and Easy High-Level API](https://www.youtube.com/watch?v=YnfsyZJRsL8&t=2s): used to get started with ENet networking; our first `high_level_network_handler.gd` ([dd8c4e0](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/commit/dd8c4e0)) followed it. [Character modeling for beginners - Blender](https://www.youtube.com/watch?v=O6HQhs-gk50&t=543s): Ralph learned to model the low-poly player character from it. **[TO BE FILLED BY TEAM: other references]** |
-| **Generative AI assistance** | Assisted portions of scene/script generation, installation helpers, test scaffolding and documentation drafts  | Disclosed specifically under each of  competency claims. **-** |
+| **External asset credits** | Sources for downloaded 3D models and the recorded sound sources | [docs/external-assets.md](docs/external-assets.md) (model creators and licenses; sound-source playlist) |
+| **Tutorials, reference implementations and technical guidance** | References used during development | [Godot Multiplayer Tutorial: The Quick and Easy High-Level API](https://www.youtube.com/watch?v=YnfsyZJRsL8&t=2s) informed the first `high_level_network_handler.gd` ([initial commit](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/commit/dd8c4e0)); [Character modeling for beginners - Blender](https://www.youtube.com/watch?v=O6HQhs-gk50&t=543s) was used by Ralph for the low-poly character. |
+| **Generative AI assistance** | Assistance with some scene/script generation, installation helpers, test scaffolding and documentation drafts | See the [individual contribution and competency records](#team-member-contributions) for member-specific disclosure and scope. |
 
 Game-specific design ideas, architecture, and existing team code must not be represented as independently implemented by a member who only integrated, reviewed, or tested them. The individual sections below distinguish those contributions.
 
