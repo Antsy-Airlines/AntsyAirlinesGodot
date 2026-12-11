@@ -6,16 +6,15 @@ extends Interactable
 ## money (Wallet); the server checks the range and the money and answers our computer: a bought upgrade's border turns
 ## green with the flight-success sound, a refused click (not enough money) flashes it red with the task-failed sound.
 ## The waiting room leaves the tree while the game is on, so the shop only works between flights.
-## The counter's front faces its +z.
+## What it looks like is up to the scene: any meshes, colliders and signs under this node (in the lobby, a placeholder
+## counter and an UPGRADES sign). To make a model the shop, put it under this node, or attach this script to it and set
+## `picker`. Players use it from within interact_range of this node's origin; its front faces +z.
 
 enum Result { IGNORED, BOUGHT, OWNED, TOO_POOR } # how a purchase went (IGNORED: unknown upgrade, or not at the counter)
 
 # Declaring Default/Const variables
-const COUNTER_SIZE := Vector3(1.6, 1.0, 0.6) # width, height, depth (metres)
-const COUNTER_COLOR := Color(0.55, 0.4, 0.22) # wood (the placeholder until assets/props/upgrade_shop.glb exists)
-const SIGN_HEIGHT := 1.9 # metres above the floor the UPGRADES sign floats
 const TITLE := "Upgrade shop" # the picker's heading, before the money
-const HINT := "Click to buy   Esc to close" # the line under the grid until something happens
+const HINT := "Click to buy" # the line under the grid until something happens (the picker adds how to close it)
 const BOUGHT_SOUND := &"flight_success" # a purchase went through (the landing's stinger)
 const REFUSED_SOUND := &"request_failed" # a purchase was refused (the task-failed sound)
 
@@ -24,8 +23,6 @@ const REFUSED_SOUND := &"request_failed" # a purchase was refused (the task-fail
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	interact_range = 2.0
-	_make_counter()
 	if picker != null:
 		picker.chosen.connect(_on_picked)
 
@@ -142,36 +139,6 @@ func _title_for(wallet: Wallet) -> String:
 func _my_wallet() -> Wallet:
 	## This function finds our own player's wallet (null if our player isn't here)
 	return Wallet.of(_player(multiplayer.get_unique_id()))
-
-
-func _make_counter() -> void:
-	## This function builds the counter (solid on every computer) and the UPGRADES sign over it
-	var top = MeshInstance3D.new()
-	var box = BoxMesh.new()
-	box.size = COUNTER_SIZE
-	top.mesh = box
-	top.position.y = COUNTER_SIZE.y / 2.0
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = COUNTER_COLOR
-	top.material_override = mat
-	add_child(PropVisual.wrap("upgrade_shop", top))
-
-	var body = StaticBody3D.new()
-	var shape = CollisionShape3D.new()
-	var solid = BoxShape3D.new()
-	solid.size = COUNTER_SIZE
-	shape.shape = solid
-	shape.position.y = COUNTER_SIZE.y / 2.0
-	body.add_child(shape)
-	add_child(body)
-
-	var sign_label = WorldLabel.new()
-	sign_label.kind = WorldLabel.Kind.SIGN
-	sign_label.text = "UPGRADES"
-	sign_label.font_size = 48
-	sign_label.pixel_size = 0.006
-	sign_label.position = Vector3(0, SIGN_HEIGHT, 0)
-	add_child(sign_label)
 
 
 func _player(id: int) -> Node3D:

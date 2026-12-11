@@ -1,17 +1,24 @@
 extends CanvasLayer
-## Lobby overlay for players: the lobby code to share in the corner, and an Esc menu to copy it or leave.
+## Lobby overlay for players: the lobby code to share in the corner, and a menu (Tab) to copy it or leave.
+## Tab opens and closes the menu. Esc is left alone: in a browser it frees the mouse and leaves full screen.
 ## Before the game starts it also shows who the host is, and gives the host a Start button.
 ## In the waiting room (between flights) it shows our money (Wallet), what the last flight paid, and where to spend it.
 ## In the bottom left corner it lists the upgrades we own, all the time (lobby and flight; hidden in cutscenes).
 
 # Declaring Default/Const variables
-const COPIED_TIME := 1.5 # seconds the copy button says "Copied!"
+const COPIED_TIME := 1.5 # seconds the copy button says "Copied!" (or that copying failed)
+const COPY_TEXT := "Copy code" # the copy button's usual text
+const COPIED_TEXT := "Copied!" # the copy button after the code reached the clipboard
+const COPY_FAILED_TEXT := "Copy failed, type it in" # the copy button when the browser refused the clipboard
+const MENU_ACTION := &"toggle_menu" # the input action that opens and closes the menu (Tab)
 const HIDDEN_NOTE := "UI hidden. Press %s to show it" # under the menu while the UI is hidden, %s is the key
+const BROWSER_NOTE := "Esc frees the mouse and exits full screen" # under the menu in a browser build
+const CODE_HINT := "%s to copy or leave" # under the code in the corner, %s is the menu key
 
 # Getting References for everyone in the scene
 @onready var _code_panel: PanelContainer = %CodePanel # corner box with the code
 @onready var _code_label: Label = %CodeLabel # the code in the corner
-@onready var _menu: Control = %Menu # Esc menu, hidden while playing
+@onready var _menu: Control = %Menu # the menu (Tab), hidden while playing
 @onready var _menu_code: Label = %MenuCode # the code inside the menu
 @onready var _copy_button: Button = %CopyButton # copies the code
 @onready var _back_button: Button = %BackButton # closes the menu
@@ -25,7 +32,9 @@ const HIDDEN_NOTE := "UI hidden. Press %s to show it" # under the menu while the
 @onready var _earned_label: Label = %EarnedLabel # "Last flight +$120" (hidden before the first flight)
 @onready var _upgrades_panel: PanelContainer = %UpgradesPanel # bottom left: the upgrades we own (hidden if none)
 @onready var _upgrades_list: VBoxContainer = %UpgradesList # one label per owned upgrade
+@onready var _code_hint: Label = %CodeHint # under the code: how to open the menu
 @onready var _hidden_note: Label = %HiddenNote # under the menu: the UI is hidden and how to show it
+@onready var _browser_note: Label = %BrowserNote # under the menu (below the hidden note): what Esc does in a browser
 
 # Declaring tracking variables
 var _shown_upgrades: Array[String] = [] # the upgrade ids the list shows now, so it is only rebuilt when they change
@@ -46,6 +55,9 @@ func _ready() -> void:
 	_hidden_note.text = HIDDEN_NOTE % KeyNames.of(UiHider.ACTION, "H")
 	_show_hidden_note(HideUi.ui_hidden)
 	HideUi.ui_hidden_changed.connect(_show_hidden_note)
+	_browser_note.text = BROWSER_NOTE
+	_browser_note.visible = Platform.is_web()
+	_code_hint.text = CODE_HINT % _menu_key()
 	_show_code(HighLevelNetworkHandler.room_code)
 
 	# connecting the buttons and the join signal
@@ -103,17 +115,25 @@ func _show_upgrades(wallet: Wallet) -> void:
 		_upgrades_list.add_child(label)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	# if it isn't Esc, the player and camera handle it
-	if not event.is_action_pressed("ui_cancel"):
+# Called for every input event, before the GUI sees it.
+func _input(event: InputEvent) -> void:
+	# Guard case for anything but Tab while the menu is open (opening waits for _unhandled_input)
+	if not _menu.visible or not event.is_action_pressed(MENU_ACTION):
 		return
 
-	# Esc opens the menu, or closes it if it is open
-	if _menu.visible:
-		_close_menu()
-	else:
-		_open_menu()
-	get_viewport().set_input_as_handled() # the camera doesn't need to see this Esc
+	# Tab closes the menu; handled here, or a focused button would take Tab to move the focus on
+	_close_menu()
+	get_viewport().set_input_as_handled()
+
+
+# Called for input nothing else used (an open item picker takes Tab first and closes itself).
+func _unhandled_input(event: InputEvent) -> void:
+	# Guard case for anything but Tab: the player and camera handle it
+	if not event.is_action_pressed(MENU_ACTION):
+		return
+
+	_open_menu()
+	get_viewport().set_input_as_handled() # the camera doesn't need to see this Tab
 
 
 func _open_menu() -> void:
@@ -126,6 +146,11 @@ func _close_menu() -> void:
 	## This function hides the menu and locks the mouse again for looking around
 	_menu.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _menu_key() -> String:
+	## This function gives the name of the key that opens the menu, like "TAB"
+	return KeyNames.of(MENU_ACTION, "Tab")
 
 
 func _show_hidden_note(ui_hidden: bool) -> void:
@@ -164,13 +189,13 @@ func _show_room(host: int, count: int, started: bool) -> void:
 	_status_panel.visible = true
 	if HighLevelNetworkHandler.is_singleplayer and HighLevelNetworkHandler.is_admin:
 		_status_label.text = "Singleplayer admin"
-		_status_hint.text = "Esc to start · %s debug panel" % KeyNames.of(DebugPanel.ACTION, "F9")
+		_status_hint.text = "%s to start · %s debug panel" % [_menu_key(), KeyNames.of(DebugPanel.ACTION, "F9")]
 	elif HighLevelNetworkHandler.is_singleplayer:
 		_status_label.text = "Singleplayer"
-		_status_hint.text = "Esc to start"
+		_status_hint.text = "%s to start" % _menu_key()
 	elif is_host:
 		_status_label.text = "You're the host"
-		_status_hint.text = players + (" · Esc to start" if enough else " · need %d to start" % HighLevelNetworkHandler.MIN_PLAYERS)
+		_status_hint.text = players + (" · %s to start" % _menu_key() if enough else " · need %d to start" % HighLevelNetworkHandler.MIN_PLAYERS)
 	else:
 		_status_label.text = "Waiting for the host to start"
 		_status_hint.text = players
@@ -196,9 +221,9 @@ func _on_game_started() -> void:
 
 func _on_copy() -> void:
 	## This function copies the lobby code so it can be pasted to friends
-	DisplayServer.clipboard_set(HighLevelNetworkHandler.room_code)
+	var copied = Platform.copy_text(HighLevelNetworkHandler.room_code)
 
-	# showing "Copied!" for a moment (the tween stops if the overlay is gone)
-	_copy_button.text = "Copied!"
+	# saying how it went for a moment (the tween stops if the overlay is gone)
+	_copy_button.text = COPIED_TEXT if copied else COPY_FAILED_TEXT
 	var tween = create_tween()
-	tween.tween_callback(func(): _copy_button.text = "Copy code").set_delay(COPIED_TIME)
+	tween.tween_callback(func(): _copy_button.text = COPY_TEXT).set_delay(COPIED_TIME)

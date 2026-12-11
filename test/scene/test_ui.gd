@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## The title screen and the lobby overlay, without a network: messages, the code box,
-## the saved username, the host box and the Esc menu.
+## the saved username, the host box and the Tab menu.
 ## The saved username file is backed up first and put back after, so a local run never changes it.
 
 # Getting References for the scenes under test
@@ -193,7 +193,7 @@ func test_the_host_sees_the_start_button() -> void:
 	var hud = _hud()
 	hud._show_room(1, 1, false)
 	assert_str(hud.get_node("%StatusLabel").text).starts_with("You")
-	assert_str(hud.get_node("%StatusHint").text).is_equal("1/4 players · Esc to start")
+	assert_str(hud.get_node("%StatusHint").text).is_equal("1/4 players · TAB to start")
 	assert_bool(hud.get_node("%StartButton").visible).is_true()
 	assert_bool(hud.get_node("%StartButton").disabled).is_false()
 	assert_str(hud.get_node("%StartButton").text).is_equal("Start game")
@@ -205,7 +205,7 @@ func test_singleplayer_says_so_instead_of_a_player_count() -> void:
 	hud._show_room(1, 1, false)
 	HighLevelNetworkHandler.is_singleplayer = false
 	assert_str(hud.get_node("%StatusLabel").text).is_equal("Singleplayer")
-	assert_str(hud.get_node("%StatusHint").text).is_equal("Esc to start")
+	assert_str(hud.get_node("%StatusHint").text).is_equal("TAB to start")
 	assert_bool(hud.get_node("%StartButton").visible).is_true()
 	assert_str(hud.get_node("%LeaveButton").text).is_equal("Quit to title")
 
@@ -218,7 +218,7 @@ func test_singleplayer_admin_says_so_and_names_the_debug_key() -> void:
 	HighLevelNetworkHandler.is_singleplayer = false
 	HighLevelNetworkHandler.is_admin = false
 	assert_str(hud.get_node("%StatusLabel").text).is_equal("Singleplayer admin")
-	assert_str(hud.get_node("%StatusHint").text).is_equal("Esc to start · F9 debug panel")
+	assert_str(hud.get_node("%StatusHint").text).is_equal("TAB to start · F9 debug panel")
 
 
 func test_everyone_else_waits_for_the_host() -> void:
@@ -244,13 +244,49 @@ func test_the_lobby_boxes_hide_once_the_game_starts() -> void:
 	assert_bool(hud.get_node("%StartButton").visible).is_false()
 
 
-func test_esc_opens_and_closes_the_menu() -> void:
+func test_tab_opens_and_closes_the_menu() -> void:
+	var hud = _hud()
+	var tab = InputEventAction.new()
+	tab.action = "toggle_menu"
+	tab.pressed = true
+
+	hud._unhandled_input(tab)
+	assert_bool(hud.get_node("%Menu").visible).is_true()
+	hud._input(tab) # closing comes first, before a focused button could take Tab
+	assert_bool(hud.get_node("%Menu").visible).is_false()
+
+
+func test_esc_leaves_the_menu_alone() -> void:
 	var hud = _hud()
 	var esc = InputEventAction.new()
 	esc.action = "ui_cancel"
 	esc.pressed = true
 
 	hud._unhandled_input(esc)
-	assert_bool(hud.get_node("%Menu").visible).is_true()
-	hud._unhandled_input(esc)
 	assert_bool(hud.get_node("%Menu").visible).is_false()
+	hud._open_menu()
+	hud._input(esc)
+	hud._unhandled_input(esc)
+	assert_bool(hud.get_node("%Menu").visible).is_true()
+	hud._close_menu()
+
+
+func test_copying_the_code_says_copied_outside_a_browser() -> void:
+	var hud = _hud()
+	hud._show_code("K7QXM")
+	hud._on_copy()
+	assert_str(hud.get_node("%CopyButton").text).is_equal(hud.COPIED_TEXT)
+
+
+func test_the_corner_names_the_menu_key() -> void:
+	var hud = _hud()
+	assert_str(hud.get_node("%CodeHint").text).is_equal("TAB to copy or leave")
+
+
+func test_the_browser_note_shows_only_in_a_browser_below_the_hidden_note() -> void:
+	var hud = _hud()
+	var hidden_note: Label = hud.get_node("%HiddenNote")
+	var browser_note: Label = hud.get_node("%BrowserNote")
+	assert_bool(browser_note.visible).is_equal(Platform.is_web())
+	assert_object(browser_note.get_parent()).is_same(hidden_note.get_parent())
+	assert_int(browser_note.get_index()).is_greater(hidden_note.get_index())

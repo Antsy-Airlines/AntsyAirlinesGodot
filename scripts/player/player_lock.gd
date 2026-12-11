@@ -1,8 +1,8 @@
 class_name PlayerLock
 extends RefCounted
 ## Player lock: stops one player moving, looking around and interacting while a cinematic, a full-screen
-## transition or a menu (the item picker) is up, and remembers how they were so the last unlock() puts exactly that back.
-## Locks stack: several systems may lock the same player at once (the picker is open when a cutscene starts), and the
+## transition is up, and remembers how they were so the last unlock() puts exactly that back.
+## Locks stack: several systems may lock the same player at once (a transition during a cutscene), and the
 ## player only comes back when every one of them has unlocked, in any order.
 ## Local to this computer: it only pauses our own player's processing, nothing is sent over the network.
 

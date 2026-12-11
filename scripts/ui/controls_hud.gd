@@ -14,6 +14,7 @@ const ROWS: Array[Dictionary] = [
 	{"actions": [&"drop"], "text": "Drop"},
 	{"actions": [&"switch_camera"], "text": "Camera"},
 	{"actions": [&"hide_ui"], "text": "Hide UI"},
+	{"actions": [&"toggle_menu"], "text": "Menu"},
 	{"actions": [&"toggle_debug"], "text": "Debug panel", "debug": true},
 ] # one row per control: the actions whose keys it shows (run together), what it does, and "debug" for rows only
 # shown while the debug panel is available (DebugPanel.is_enabled)

@@ -64,5 +64,25 @@ autowrap_mode = 3
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-text = "E or click to take   Esc to close"
+text = "Click to take   Tab to close"
 horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Corner" type="Control" parent="Center/Card"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="CloseButton" type="Button" parent="Center/Card/Corner"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -32.0
+offset_right = 0.0
+offset_bottom = 32.0
+grow_horizontal = 0
+tooltip_text = "Close"
+focus_mode = 0
+theme_type_variation = &"GhostButton"
+text = "X"
