@@ -1,18 +1,20 @@
 extends GdUnitTestSuite
 ## Passenger escort in the real airport without a network: who gets up, the "!" warning, wandering the aisle,
-## Integrity draining only while nobody leads them, taking them by the hand (hold E), full hands,
-## following the leader, sitting back down at their row, letting go, the director's side of it, and passengers
-## knocked out by turbulence (they land in the aisle, stay put and lower the rating instead).
+## Integrity draining only while nobody carries them, picking them up (hold left click), full hands, being lifted
+## and held in the carrier's arms, the big red marker over their seat, letting go at their seat to put them back,
+## letting go anywhere else to set them down, the director's side of it, and passengers knocked out by turbulence
+## (they land in the aisle, stay put and lower the rating instead).
 ## Offline we are the server, so escort.interact(id) / escort.release(id) are what the server runs when player <id>
-## presses or lets go of E.
+## presses or lets go of the left mouse button.
 
 # Getting References for the helpers
 const TestWorld := preload("res://test/helpers/test_world.gd") # current scene with the airport
-const EscortScript := preload("res://scripts/gameplay/challenges/passenger_escort.gd") # the constants and lead_spot
+const EscortScript := preload("res://scripts/gameplay/challenges/passenger_escort.gd") # the constants and the static rules
 
 # Declaring Default/Const variables
 const UP_TIME := 800 # milliseconds for a passenger to finish getting up (SIT_TIME is 0.6 s)
-const BESIDE := 0.8 # metres along the aisle from a passenger to stand when taking their hand
+const LIFT_WAIT := 600 # milliseconds for a passenger to finish being lifted or set down (LIFT_TIME is 0.35 s)
+const BESIDE := 0.8 # metres along the aisle from a passenger to stand when picking them up
 
 # Declaring tracking variables
 var _world # fresh airport for each test
@@ -74,7 +76,7 @@ func _in_aisle(p: Passenger, z: float) -> void:
 
 
 func _beside(p: Passenger) -> CharacterBody3D:
-	## This function adds our player in the aisle just in front of a passenger, looking at them (E uses what we look at)
+	## This function adds our player in the aisle just in front of a passenger, looking at them (a click uses what we look at)
 	# p: the passenger
 	var spot = Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, p.position.z + BESIDE)
 	var me = _world.add_player(1, _plane.to_global(spot))
@@ -82,6 +84,21 @@ func _beside(p: Passenger) -> CharacterBody3D:
 	if not level.is_equal_approx(me.global_position):
 		me.look_at(level, Vector3.UP, true) # the rig faces +Z
 	return me
+
+
+func _walk_to(me: Node3D, z: float) -> void:
+	## This function moves our player to a spot along the aisle, keeping which way they face
+	# me: our player
+	# z: how far along the aisle, in plane space
+	var facing = me.global_basis
+	_world.place(me, _plane.to_global(Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, z)))
+	me.global_basis = facing
+
+
+func _held_pose(me: Node3D) -> Transform3D:
+	## This function gives where a passenger carried by a player should be held, in the passengers' space
+	# me: the carrier
+	return EscortScript.carry_pose(_boarding.global_transform.affine_inverse() * me.global_transform)
 
 
 func _away_from_row(p: Passenger) -> float:
@@ -94,8 +111,9 @@ func _away_from_row(p: Passenger) -> float:
 
 # ---------------- getting up ----------------
 
-func test_the_escort_is_a_drag_thing_under_the_plane() -> void:
+func test_the_escort_is_a_held_click_under_the_plane() -> void:
 	assert_bool(_escort.hold_to_use).is_true()
+	assert_str(_escort.use_action).is_equal(Interactable.CLICK) # the left mouse button, not E
 	assert_float(_escort.interact_range).is_equal(EscortScript.GRAB_RANGE)
 	assert_vector(_escort.position).is_equal(Vector3.ZERO) # no offset, so spots are plane space
 
@@ -184,38 +202,79 @@ func test_integrity_drains_while_they_wander() -> void:
 	assert_float(lost).is_between(_escort.drain_per_sec * 0.7, _escort.drain_per_sec * 1.5)
 
 
-# ---------------- taking them by the hand ----------------
+# ---------------- picking them up ----------------
 
-func test_hold_left_click_to_lead_them_back() -> void:
+func test_hold_left_click_to_pick_them_up() -> void:
 	var p = await _up()
-	_in_aisle(p, _away_from_row(p))
 	var me = _beside(p)
 	await await_idle_frame()
-	assert_str(_escort.get_prompt(me)).is_equal("Hold E to lead them back")
+	assert_str(_escort.get_prompt(me)).is_equal("Hold left click to pick them up")
 	assert_bool(_escort.can_interact(me)).is_true()
 
 	_escort.interact(1)
 	await await_idle_frame()
-	assert_int(_escort.out[p.seat.name].leader).is_equal(1)
+	assert_int(_escort.out[p.seat.name].carrier).is_equal(1)
 	assert_str(me.carry.item).is_equal(EscortScript.HELD_ITEM)
-	assert_str(_escort.get_prompt(me)).is_equal("Leading them back to their seat")
-	assert_bool(p.is_led()).is_true()
+	assert_bool(me.carry.can_sprint).is_false() # no sprinting with someone in your arms
+	assert_bool(p.is_carried()).is_true()
 	assert_bool(p.warning.visible).is_false()
 
 
-func test_the_leader_sees_a_red_marker_over_the_seat() -> void:
+func test_they_are_lifted_into_the_carriers_arms() -> void:
+	var p = await _up()
+	var me = _beside(p)
+	var on_floor = p.position.y
+	_escort.interact(1)
+
+	# halfway through the lift they are on their way up, not there yet
+	await await_millis(100)
+	assert_bool(p.is_lifted()).is_false()
+
+	# held in front of the carrier, off the floor, across their arms: head to the carrier's left, face up
+	await await_millis(LIFT_WAIT)
+	assert_bool(p.is_lifted()).is_true()
+	var held = _held_pose(me)
+	assert_float(p.position.distance_to(held.origin)).is_less(0.01)
+	assert_float(p.position.y - on_floor).is_greater(0.5)
+	var head = p.global_basis.y.normalized()
+	var face = p.global_basis.z.normalized()
+	assert_float(head.dot(me.global_basis.x.normalized())).is_greater(0.5) # the rig faces +Z, so +X is the carrier's left
+	assert_float(face.dot(Vector3.UP)).is_greater(0.5)
+	var ahead = me.global_basis.z.normalized()
+	assert_float((p.global_position - me.global_position).dot(ahead)).is_greater(0.5) # in front of them
+
+
+func test_the_carried_passenger_moves_with_the_carrier() -> void:
+	var p = await _up()
+	var me = _beside(p)
+	_escort.interact(1)
+	await await_millis(LIFT_WAIT)
+	var before = p.transform
+
+	# walking somewhere else and turning: they stay right where the carrier holds them
+	var spot = _plane.to_global(Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, _away_from_row(p) + 0.5))
+	_world.place(me, spot, rad_to_deg(me.global_rotation.y) + 90.0)
+	await await_millis(200)
+	var held = _held_pose(me)
+	assert_float(p.position.distance_to(held.origin)).is_less(0.02)
+	assert_float(p.transform.basis.y.normalized().dot(held.basis.y.normalized())).is_greater(0.99)
+	assert_float(p.transform.basis.x.normalized().dot(before.basis.x.normalized())).is_less(0.1) # turned with them (their side faces the carrier's front)
+
+
+func test_the_carrier_sees_a_big_red_marker_over_the_seat() -> void:
 	var p = await _up()
 	var me = _beside(p)
 	await await_idle_frame()
 	var marker: WorldMarker = _escort.seat_marker
 	assert_bool(marker.visible).is_false()
 
-	# leading them: a red marker, seen through the seats, over their own seat with its name
+	# carrying them: a red marker, seen through the seats, bigger than the others, over their own seat with its name
 	_escort.interact(1)
 	await await_idle_frame()
 	assert_bool(marker.visible).is_true()
 	assert_int(marker.kind).is_equal(WorldLabel.Kind.DANGER)
 	assert_bool(marker.see_through).is_true()
+	assert_int(marker.font_size).is_greater(WorldMarker.SIZE)
 	assert_str(marker.text).contains(EscortScript.seat_label(p.seat.name))
 	var gap = marker.global_position - p.seat.global_position
 	assert_float(Vector2(gap.x, gap.z).length()).is_less(0.01)
@@ -228,12 +287,12 @@ func test_the_leader_sees_a_red_marker_over_the_seat() -> void:
 	assert_object(me).is_not_null()
 
 
-func test_only_the_leader_sees_the_seat_marker() -> void:
+func test_only_the_carrier_sees_the_seat_marker() -> void:
 	var p = await _up()
 	_world.add_marker(2, _plane.to_global(Vector3(_boarding.aisle_x, _boarding.floor_y, p.position.z + BESIDE)))
 
-	# someone else leads them: nothing on our screen
-	_escort._set_leader(p.seat.name, 2, p.position)
+	# someone else carries them: nothing on our screen
+	_escort._set_carrier(p.seat.name, 2, p.position)
 	await await_idle_frame()
 	assert_bool(_escort.seat_marker.visible).is_false()
 
@@ -243,12 +302,12 @@ func test_seat_labels_read_like_seats() -> void:
 	assert_str(EscortScript.seat_label("Row12R")).is_equal("SEAT 12R")
 
 
-func test_nobody_to_lead_while_they_are_still_getting_up() -> void:
+func test_nobody_to_pick_up_while_they_are_still_getting_up() -> void:
 	var seat_name = _escort.send_out()
 	var me = _beside(_passenger(seat_name))
 	assert_str(_escort.get_prompt(me)).is_equal("")
 	_escort.interact(1)
-	assert_int(_escort.out[seat_name].leader).is_equal(0)
+	assert_int(_escort.out[seat_name].carrier).is_equal(0)
 
 
 func test_out_of_reach_means_no_prompt() -> void:
@@ -257,10 +316,10 @@ func test_out_of_reach_means_no_prompt() -> void:
 	var me = _world.add_player(1, _plane.to_global(spot))
 	assert_str(_escort.get_prompt(me)).is_equal("")
 	_escort.interact(1)
-	assert_int(_escort.out[p.seat.name].leader).is_equal(0)
+	assert_int(_escort.out[p.seat.name].carrier).is_equal(0)
 
 
-func test_full_hands_cannot_lead() -> void:
+func test_full_hands_cannot_pick_them_up() -> void:
 	var p = await _up()
 	var me = _beside(p)
 	for item in ["food", "water", "toolkit"]:
@@ -268,10 +327,10 @@ func test_full_hands_cannot_lead() -> void:
 		me.carry.pick_up(item, null)
 		assert_str(_escort.get_prompt(me)).is_equal("")
 		_escort.interact(1)
-		assert_int(_escort.out[p.seat.name].leader).is_equal(0)
+		assert_int(_escort.out[p.seat.name].carrier).is_equal(0)
 
 
-func test_leading_fills_the_hands() -> void:
+func test_carrying_fills_the_hands() -> void:
 	var p = await _up()
 	var me = _beside(p)
 	_escort.interact(1)
@@ -281,18 +340,18 @@ func test_leading_fills_the_hands() -> void:
 	assert_str(_plane.get_node("Toolkit").get_prompt(me)).is_equal("")
 
 
-func test_one_passenger_per_leader() -> void:
+func test_one_passenger_per_carrier() -> void:
 	var first = await _up()
 	var second = await _up()
 	_in_aisle(second, first.position.z + 0.3)
-	var me = _beside(first)
+	_beside(first)
 	_escort.interact(1)
 	await await_idle_frame()
 	_escort.interact(1)
-	assert_int(_escort.out[first.seat.name].leader + _escort.out[second.seat.name].leader).is_equal(1)
+	assert_int(_escort.out[first.seat.name].carrier + _escort.out[second.seat.name].carrier).is_equal(1)
 
 
-func test_two_players_cannot_lead_the_same_passenger() -> void:
+func test_two_players_cannot_carry_the_same_passenger() -> void:
 	var p = await _up()
 	_beside(p)
 	var spot = Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, p.position.z - BESIDE)
@@ -301,12 +360,11 @@ func test_two_players_cannot_lead_the_same_passenger() -> void:
 	await await_idle_frame()
 	assert_str(_escort.get_prompt(other)).is_equal("")
 	_escort.interact(2)
-	assert_int(_escort.out[p.seat.name].leader).is_equal(1)
+	assert_int(_escort.out[p.seat.name].carrier).is_equal(1)
 
 
-func test_no_drain_while_led() -> void:
+func test_no_drain_while_carried() -> void:
 	var p = await _up()
-	_in_aisle(p, _away_from_row(p))
 	_beside(p)
 	_escort.interact(1)
 	await await_idle_frame()
@@ -315,77 +373,54 @@ func test_no_drain_while_led() -> void:
 	assert_float(_integrity._exact).is_equal(before)
 
 
-# ---------------- following and sitting back ----------------
+# ---------------- putting them back ----------------
 
-func test_follows_behind_the_leader_along_the_aisle() -> void:
+func test_the_prompt_says_where_to_take_them_and_when_to_let_go() -> void:
 	var p = await _up()
-	var start = _away_from_row(p)
-	_in_aisle(p, start)
+	var me = _beside(p)
+	_escort.interact(1)
+	await await_idle_frame()
+	assert_str(_escort.get_prompt(me)).is_equal("Carry them to %s, then let go" % EscortScript.seat_label(p.seat.name))
+
+	_walk_to(me, p.row_spot().z)
+	await await_idle_frame()
+	assert_str(_escort.get_prompt(me)).is_equal("Let go to put them back in their seat")
+
+
+func test_reaching_their_row_is_not_enough_without_letting_go() -> void:
+	var p = await _up()
 	var me = _beside(p)
 	_escort.interact(1)
 
-	# the leader walks a little further from the row: the passenger keeps LEAD_GAP away, on the side away from the row
-	var away = signf(start - p.row_spot().z)
-	var leader_z = start + away * 2.0
-	_world.place(me, _plane.to_global(Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, leader_z)))
-	await await_millis(600)
-	assert_float(p.position.x).is_equal_approx(_boarding.aisle_x, 0.01)
-	var me_z = _plane.to_local(me.global_position).z
-	assert_float(absf(me_z - p.position.z)).is_equal_approx(EscortScript.LEAD_GAP, 0.15)
-	assert_float((p.position.z - me_z) * away).is_greater(0.0)
-	assert_bool(_escort.out.has(p.seat.name)).is_true() # not at their row yet
-
-	# walking toward the row: now the leader goes first and the passenger comes behind
-	_world.place(me, _plane.to_global(Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, start - away * 1.0)))
-	await await_millis(600)
-	me_z = _plane.to_local(me.global_position).z
-	assert_float(p.position.z - me_z).is_equal_approx(away * EscortScript.LEAD_GAP, 0.15)
-
-
-func test_keeps_up_with_a_running_leader() -> void:
-	var p = await _up()
-	var start = _away_from_row(p)
-	_in_aisle(p, start)
-	var me = _beside(p)
-	_escort.interact(1)
-	var away = signf(start - p.row_spot().z)
-
-	# moving the leader at full player speed (5 m/s) for a while: the gap stays small
-	for i in 10:
-		var z = start + BESIDE * away + away * 5.0 * 0.05 * (i + 1)
-		_world.place(me, _plane.to_global(Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, z)))
-		await await_millis(50)
-	var gap = absf(_plane.to_local(me.global_position).z - p.position.z)
-	assert_float(gap).is_less(EscortScript.LEAD_GAP + 1.0)
-
-
-func test_reaching_their_row_sits_them_back_down() -> void:
-	var p = await _up()
-	var start = _away_from_row(p)
-	_in_aisle(p, start)
-	var me = _beside(p)
-	_escort.interact(1)
-
-	# almost there is not enough
-	var row = p.row_spot().z
-	var toward = signf(row - start)
-	var close = row - toward * (EscortScript.ROW_REACH + 0.3)
-	_world.place(me, _plane.to_global(Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, close)))
-	await await_millis(300)
+	# standing at the row still holding them: nothing happens until the button comes up
+	_walk_to(me, p.row_spot().z)
+	await await_millis(1000)
 	assert_bool(_escort.out.has(p.seat.name)).is_true()
+	assert_bool(p.is_carried()).is_true()
+	assert_int(_fixed.size()).is_equal(0)
 
-	# the leader walks to the row, with the passenger behind them
-	_world.place(me, _plane.to_global(Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, row)))
-	await await_millis(1500)
+
+func test_letting_go_at_their_row_puts_them_back_in_their_seat() -> void:
+	var p = await _up()
+	var me = _beside(p)
+	_escort.interact(1)
+	await await_millis(LIFT_WAIT)
+
+	# carrying them to the row and letting go
+	_walk_to(me, p.row_spot().z)
+	await await_idle_frame()
+	_escort.release(1)
+	await await_idle_frame()
 	assert_bool(_escort.out.has(p.seat.name)).is_false()
 	assert_str(me.carry.item).is_equal("")
 	assert_array(DialogueBank.lines("escort_thanks", p.mood)).contains([p.line])
 	assert_int(_fixed.size()).is_equal(1)
 	assert_array(_fixed[0][0]).contains_exactly([1])
 	assert_float(_fixed[0][1]).is_greater(0.5)
+	assert_bool(p.is_carried()).is_false()
 
-	# walking into the row and easing into the seat, then the clock poses them again
-	await await_millis(2500)
+	# set down by the row, then into the row and easing into the seat, then the clock poses them again
+	await await_millis(3500)
 	assert_bool(p.is_out()).is_false()
 	assert_int(p.state).is_equal(Passenger.State.SEATED)
 	assert_bool(p.warning.visible).is_false()
@@ -396,6 +431,36 @@ func test_reaching_their_row_sits_them_back_down() -> void:
 	assert_str(_service.counter_prompt(me, "food")).is_equal("Press E to choose a snack")
 
 
+func test_they_are_set_down_beside_the_row_before_walking_in() -> void:
+	var p = await _up()
+	var me = _beside(p)
+	_escort.interact(1)
+	await await_millis(LIFT_WAIT)
+	_walk_to(me, p.row_spot().z)
+	await await_idle_frame()
+	_escort.release(1)
+
+	# once set down they stand upright on the floor (no floating into the seat from the carrier's arms)
+	await await_millis(LIFT_WAIT)
+	assert_float(p.position.y).is_equal_approx(p.row_spot().y, 0.01)
+	assert_float(p.transform.basis.y.normalized().y).is_greater(0.99)
+
+
+func test_letting_go_just_short_of_the_row_does_not_count() -> void:
+	var p = await _up()
+	var start = p.position.z
+	var me = _beside(p)
+	_escort.interact(1)
+	var row = p.row_spot().z
+	var toward = signf(row - start)
+	_walk_to(me, row - toward * (EscortScript.ROW_REACH + 0.3))
+	await await_idle_frame()
+	_escort.release(1)
+	await await_idle_frame()
+	assert_bool(_escort.out.has(p.seat.name)).is_true()
+	assert_int(_fixed.size()).is_equal(0)
+
+
 func test_a_seated_passenger_can_get_up_again_later() -> void:
 	var p = await _up()
 	_escort._put_back(p.seat.name)
@@ -404,53 +469,62 @@ func test_a_seated_passenger_can_get_up_again_later() -> void:
 	assert_array(_escort._free_seats()).contains([p.seat.name])
 
 
-# ---------------- letting go ----------------
+# ---------------- setting them down anywhere else ----------------
 
-func test_letting_go_leaves_them_wandering() -> void:
+func test_letting_go_away_from_their_row_sets_them_down_there() -> void:
 	var p = await _up()
-	_in_aisle(p, _away_from_row(p))
 	var me = _beside(p)
 	_escort.interact(1)
-	await await_idle_frame()
+	await await_millis(LIFT_WAIT)
+	var carrier_z = _plane.to_local(me.global_position).z
 
 	_escort.release(1)
 	await await_idle_frame()
-	assert_int(_escort.out[p.seat.name].leader).is_equal(0)
+	assert_int(_escort.out[p.seat.name].carrier).is_equal(0)
 	assert_str(me.carry.item).is_equal("")
+	assert_bool(p.is_carried()).is_false()
+
+	# eased down onto their feet in the aisle beside the carrier, then wandering on with the warning back
+	await await_millis(LIFT_WAIT)
+	assert_float(p.position.x).is_equal_approx(_boarding.aisle_x, 0.01)
+	assert_float(p.position.y).is_equal_approx(_boarding.floor_y, 0.01)
+	assert_float(p.position.z).is_equal_approx(carrier_z, 0.01)
+	assert_float(p.transform.basis.y.normalized().y).is_greater(0.99)
 	assert_bool(p.is_wandering()).is_true()
 	assert_bool(p.warning.visible).is_true()
-	assert_str(_escort.get_prompt(me)).is_equal("Hold E to lead them back")
+	assert_str(_escort.get_prompt(me)).is_equal("Hold left click to pick them up")
 
 
-func test_dropping_with_g_lets_go_of_the_passenger() -> void:
+func test_dropping_with_g_sets_the_passenger_down() -> void:
 	var p = await _up()
 	var me = _beside(p)
 	_escort.interact(1)
 	await await_idle_frame()
 
 	me.get_node("Interactor")._request_drop() # what the server runs when we press G
-	await await_idle_frame()
-	assert_int(_escort.out[p.seat.name].leader).is_equal(0)
+	await await_millis(LIFT_WAIT)
+	assert_int(_escort.out[p.seat.name].carrier).is_equal(0)
 	assert_bool(me.carry.is_empty()).is_true()
 	assert_bool(p.is_wandering()).is_true()
 
 
-func test_letting_go_without_leading_does_nothing() -> void:
+func test_letting_go_without_carrying_does_nothing() -> void:
 	var p = await _up()
 	_beside(p)
 	_escort.release(1)
-	assert_int(_escort.out[p.seat.name].leader).is_equal(0)
+	assert_int(_escort.out[p.seat.name].carrier).is_equal(0)
 
 
-func test_a_leader_who_leaves_lets_go() -> void:
+func test_a_carrier_who_leaves_sets_them_down() -> void:
 	var p = await _up()
 	var me = _beside(p)
 	_escort.interact(1)
 	await await_idle_frame()
 	me.free()
-	await await_millis(100)
-	assert_int(_escort.out[p.seat.name].leader).is_equal(0)
+	await await_millis(LIFT_WAIT)
+	assert_int(_escort.out[p.seat.name].carrier).is_equal(0)
 	assert_bool(p.is_wandering()).is_true()
+	assert_float(p.position.y).is_equal_approx(_boarding.floor_y, 0.01)
 
 
 # ---------------- knocked out by turbulence ----------------
@@ -526,12 +600,12 @@ func test_knocked_out_lowers_the_rating_not_integrity() -> void:
 	assert_float(rating_before - _rating.rating).is_between(EscortScript.RATING_STEP - 0.001, 2.0 * EscortScript.RATING_STEP + 0.001)
 
 
-func test_rating_stays_while_a_knocked_passenger_is_led() -> void:
+func test_rating_stays_while_a_knocked_passenger_is_carried() -> void:
 	var p = await _knocked()
 	_beside(p)
 	_escort.interact(1)
 	await await_idle_frame()
-	assert_int(_escort.out[p.seat.name].leader).is_equal(1)
+	assert_int(_escort.out[p.seat.name].carrier).is_equal(1)
 	var before = _rating.rating
 	_escort._rating_owed = 0.0
 	await await_millis(1500)
@@ -544,83 +618,128 @@ func test_a_knocked_passenger_let_go_stays_put() -> void:
 	_escort.interact(1)
 	await await_idle_frame()
 	_escort.release(1)
-	await await_idle_frame()
+	await await_millis(LIFT_WAIT)
 	assert_bool(_escort._walk_in.has(p.seat.name)).is_false()
 	var spot = p.position
 	await await_millis(1500)
 	assert_vector(p.position).is_equal(spot)
 
 
-func test_a_knocked_passenger_is_led_back_the_same_way() -> void:
+func test_a_knocked_passenger_is_carried_back_the_same_way() -> void:
 	var p = await _knocked()
 	var me = _beside(p)
 	_escort.interact(1)
-	_world.place(me, _plane.to_global(Vector3(_boarding.aisle_x, _boarding.floor_y + 0.05, p.row_spot().z)))
-	await await_millis(1000)
+	_walk_to(me, p.row_spot().z)
+	await await_millis(LIFT_WAIT)
+	_escort.release(1)
+	await await_idle_frame()
 	assert_bool(_escort.out.has(p.seat.name)).is_false()
 	assert_int(_fixed.size()).is_equal(1)
 	await await_millis(3500)
 	assert_int(p.state).is_equal(Passenger.State.SEATED)
 
 
-# ---------------- holding E, through the Interactor ----------------
+# ---------------- holding the left mouse button, through the Interactor ----------------
 
-func test_holding_and_letting_go_of_e() -> void:
+func test_the_click_picks_them_up_not_e() -> void:
 	var p = await _up()
-	_in_aisle(p, _away_from_row(p))
 	var me = _beside(p)
 	await await_millis(100)
 	var hands = me.get_node("Interactor")
-	assert_object(hands.target).is_same(_escort)
-	assert_str(hands.prompt).contains("Hold E to lead them back")
+	assert_object(hands.click_target).is_same(_escort)
+	assert_object(hands.target).is_not_same(_escort) # E never picks a passenger up
+	assert_str(hands.prompt).contains("Hold left click to pick them up")
+
+
+func test_holding_and_letting_go_of_the_click() -> void:
+	var p = await _up()
+	var me = _beside(p)
+	await await_millis(100)
+	var hands = me.get_node("Interactor")
 
 	_click(true)
 	await await_millis(50)
-	assert_int(_escort.out[p.seat.name].leader).is_equal(1)
+	assert_int(_escort.out[p.seat.name].carrier).is_equal(1)
 	assert_object(hands.dragging).is_same(_escort)
+	assert_str(hands.prompt).contains("then let go")
 
 	_click(false)
 	await await_millis(50)
-	assert_int(_escort.out[p.seat.name].leader).is_equal(0)
+	assert_int(_escort.out[p.seat.name].carrier).is_equal(0)
 	assert_object(hands.dragging).is_null()
+
+
+func test_letting_go_of_the_click_at_their_row_puts_them_back() -> void:
+	var p = await _up()
+	var me = _beside(p)
+	await await_millis(100)
+	_click(true)
+	await await_millis(50)
+	_walk_to(me, p.row_spot().z)
+	await await_millis(50)
+	_click(false)
+	await await_millis(50)
+	assert_bool(_escort.out.has(p.seat.name)).is_false()
+	assert_int(_fixed.size()).is_equal(1)
 
 
 func test_a_release_we_never_got_still_lets_go() -> void:
 	var p = await _up()
-	_in_aisle(p, _away_from_row(p))
 	_beside(p)
 	await await_millis(100)
 	_click(true)
 	await await_millis(50)
-	assert_int(_escort.out[p.seat.name].leader).is_equal(1)
+	assert_int(_escort.out[p.seat.name].carrier).is_equal(1)
 
 	# the button comes up without an event reaching the game (like the window losing focus)
-	Input.action_release("interact")
+	Input.action_release(Interactable.CLICK)
 	await await_millis(50)
-	assert_int(_escort.out[p.seat.name].leader).is_equal(0)
+	assert_int(_escort.out[p.seat.name].carrier).is_equal(0)
 
 
 func _click(down: bool) -> void:
-	## This function presses or lets go of E (held) through the normal input path
+	## This function presses or lets go of the left mouse button (held) through the normal input path
 	# down: true to press, false to let go
 	var ev = InputEventAction.new()
-	ev.action = "interact"
+	ev.action = Interactable.CLICK
 	ev.pressed = down
 	Input.parse_input_event(ev)
 
 
 # ---------------- the rules ----------------
 
-func test_lead_spot_keeps_the_gap_on_the_side_away_from_the_row() -> void:
-	var ends = Vector2(-10.0, 10.0)
-	# the row ahead (+z): the passenger is LEAD_GAP behind the leader, in the aisle
-	var spot = EscortScript.lead_spot(Vector3(0, 0, 5.0), Vector3(0, 0, 1.0), -1.3, -0.6, ends)
-	assert_vector(spot).is_equal_approx(Vector3(-1.3, -0.6, 1.0 - EscortScript.LEAD_GAP), Vector3.ONE * 0.001)
+func test_carry_pose_holds_them_across_the_arms_in_front() -> void:
+	# a carrier at the origin facing +Z (the rig's front), so +X is their left
+	var pose = EscortScript.carry_pose(Transform3D())
+	assert_vector(pose.origin).is_equal_approx(
+		Vector3(EscortScript.CARRY_SIDE, EscortScript.CARRY_HEIGHT, EscortScript.CARRY_AHEAD), Vector3.ONE * 0.001)
+	var tilt = deg_to_rad(EscortScript.CARRY_TILT)
+	assert_vector(pose.basis.y).is_equal_approx(Vector3(cos(tilt), sin(tilt), 0), Vector3.ONE * 0.001) # head left and up
+	assert_vector(pose.basis.z).is_equal_approx(Vector3(-sin(tilt), cos(tilt), 0), Vector3.ONE * 0.001) # face up
+	assert_vector(pose.basis.x).is_equal_approx(Vector3(0, 0, 1), Vector3.ONE * 0.001) # their side to the carrier's front
+	assert_float(pose.basis.determinant()).is_equal_approx(1.0, 0.001) # a real rotation, no mirroring
 
-	# the row the other way: the other side
-	spot = EscortScript.lead_spot(Vector3(0, 0, -5.0), Vector3(0, 0, 1.0), -1.3, -0.6, ends)
-	assert_float(spot.z).is_equal_approx(1.0 + EscortScript.LEAD_GAP, 0.001)
 
-	# never past the ends of the aisle
-	spot = EscortScript.lead_spot(Vector3(0, 0, 20.0), Vector3(0, 0, -9.5), -1.3, -0.6, ends)
-	assert_float(spot.z).is_equal(-10.0)
+func test_carry_pose_turns_and_moves_with_the_carrier() -> void:
+	var carrier = Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(2.0, -0.6, 5.0))
+	var pose = EscortScript.carry_pose(carrier)
+	var still = EscortScript.carry_pose(Transform3D())
+	assert_vector(pose.origin).is_equal_approx(carrier * still.origin, Vector3.ONE * 0.001)
+	assert_vector(pose.basis.y).is_equal_approx(carrier.basis * still.basis.y, Vector3.ONE * 0.001)
+
+
+func test_at_row_only_counts_along_the_aisle() -> void:
+	var row = Vector3(-1.3, -0.6, 4.0)
+	assert_bool(EscortScript.at_row(row, Vector3(-1.3, -0.6, 4.0))).is_true()
+	assert_bool(EscortScript.at_row(row, Vector3(0.5, -0.6, 4.0 + EscortScript.ROW_REACH))).is_true() # in the row itself
+	assert_bool(EscortScript.at_row(row, Vector3(-1.3, -0.6, 4.0 - EscortScript.ROW_REACH - 0.01))).is_false()
+
+
+func test_set_down_spot_is_in_the_aisle_inside_the_cabin() -> void:
+	var ends = _escort._aisle_ends()
+	var spot = _escort.set_down_spot(Vector3(0.4, 0.3, (ends.x + ends.y) / 2.0))
+	assert_float(spot.x).is_equal_approx(_boarding.aisle_x, 0.001)
+	assert_float(spot.y).is_equal_approx(_boarding.floor_y, 0.001)
+	assert_float(spot.z).is_equal_approx((ends.x + ends.y) / 2.0, 0.001)
+	assert_float(_escort.set_down_spot(Vector3(0, 0, ends.y + 5.0)).z).is_equal_approx(ends.y, 0.001)
+	assert_float(_escort.set_down_spot(Vector3(0, 0, ends.x - 5.0)).z).is_equal_approx(ends.x, 0.001)

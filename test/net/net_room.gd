@@ -163,5 +163,5 @@ func _state() -> Dictionary:
 		return s
 	var escort = _escort()
 	for seat_name in escort.out:
-		s["out"][seat_name] = {"leader": escort.out[seat_name].leader}
+		s["out"][seat_name] = {"carrier": escort.out[seat_name].carrier}
 	return s
