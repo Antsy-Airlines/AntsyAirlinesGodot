@@ -2,27 +2,31 @@ class_name PassengerEscort
 extends Challenge
 ## Passenger escort: now and then in flight (when the challenge director says) a seated passenger gets up and
 ## wanders up and down the aisle, and the plane takes damage while they do (Integrity drains).
-## A player holds E on them to lead them: they follow close behind at the player's pace (always on the
-## side away from their row, so they are pulled toward it), and once the player reaches the row they sit back down
-## by themselves. Letting go of E lets go of them, and they wander on.
+## A player holds the left mouse button on them to pick them up: the passenger is lifted off the floor and carried
+## across the player's arms, in front of them (carry_pose), so the carrier sees them held up on screen. A big red
+## marker over the passenger's seat, seen through everything, shows the carrier where to take them (only on the
+## carrier's own computer). Letting go of the button at their row puts them back: they are set down by the row and
+## sit down by themselves. Letting go anywhere else sets them down in the aisle there, and they wander on.
 ## Turbulence can also throw passengers out of their seats (knock_out). They land a few rows away in the aisle and
 ## stay there dazed instead of wandering, and while nobody helps them the scared passengers lower the rating
-## instead of the plane taking damage. Putting them back is the same: lead them to their row.
-## While leading, the player's hands are full (their Carry holds the passenger: no crates, food or toolkit), and a
-## red marker over the passenger's seat, seen through everything, shows the leader where to take them (only on the
-## leader's own computer).
+## instead of the plane taking damage. Putting them back is the same: carry them to their seat and let go.
+## While carrying, the player's hands are full (their Carry holds the passenger: no crates, food or toolkit) and
+## they can't sprint.
 ## What passengers say when they get up, are thrown out or sit back down fits their mood (DialogueBank).
-## The server decides who gets up, where they walk, who leads them and when they are back; every computer moves
+## The server decides who gets up, where they walk, who carries them and when they are back; every computer moves
 ## the passenger itself from what the server said (passengers aren't networked, see passenger.gd), and the
-## leaders are players, who are synced already.
+## carriers are players, who are synced already.
 ## This node sits under the plane with no offset, like the passengers, so every spot is in the plane's own space.
 
 
 # Declaring Default/Const variables
-const HELD_ITEM := "passenger" # what a leader's hands hold (see Carry)
-const GRAB_RANGE := 1.8 # metres from a passenger a player can take them by the hand from
-const LEAD_GAP := 0.9 # metres a led passenger keeps behind their leader, along the aisle
-const ROW_REACH := 0.6 # metres along the aisle from the passenger's row the leader must get to, to sit them back down
+const HELD_ITEM := "passenger" # what a carrier's hands hold (see Carry)
+const GRAB_RANGE := 1.8 # metres from a passenger a player can pick them up from
+const ROW_REACH := 0.6 # metres along the aisle from the passenger's row the carrier must be within when letting go, to sit them back down
+const CARRY_AHEAD := 0.75 # metres in front of the carrier a carried passenger is held
+const CARRY_HEIGHT := 0.8 # metres over the carrier's feet for the carried passenger's own origin (their seat, in the sit pose)
+const CARRY_SIDE := -0.15 # metres to the carrier's left (negative: right) for the carried passenger's own origin
+const CARRY_TILT := 45.0 # degrees a carried passenger's back is raised from lying flat (head up to the carrier's left)
 const IN_AISLE := 0.05 # metres off the middle of the aisle that still counts as in it
 const PAUSE_MIN := 1.0 # shortest stop (seconds) between two walks while wandering
 const PAUSE_MAX := 3.0 # longest stop
@@ -32,6 +36,7 @@ const THROW_MIN := 1.5 # shortest distance (metres) along the aisle from their r
 const THROW_MAX := 3.0 # longest
 const RATING_STEP := 0.05 # the rating is lowered in steps this big, since it only keeps two decimals
 const SEAT_MARKER_HEIGHT := 1.3 # metres over a seat's floor marker that the seat marker's arrow points (over the backrest)
+const SEAT_MARKER_SIZE := 96 # px: the seat marker's font size, twice the usual marker so it stands out down the aisle
 
 @export var passengers: Boarding # the boarding manager: who is on the plane, and where the aisle is
 @export var integrity: Integrity # the integrity it drains while someone wanders
@@ -41,24 +46,26 @@ const SEAT_MARKER_HEIGHT := 1.3 # metres over a seat's floor marker that the sea
 @export var scare_per_sec: float = 0.05 # rating lost every second for each passenger knocked out (not while led)
 
 # Declaring tracking variables
-var out: Dictionary = {} # seat name -> {"leader": peer id (0 = nobody), "target": where they walk to, "time": seconds out, "knocked": thrown out by turbulence}, on every computer
+var out: Dictionary = {} # seat name -> {"carrier": peer id (0 = nobody), "target": where they walk to, "time": seconds out, "knocked": thrown out by turbulence}, on every computer
 var _walk_in: Dictionary = {} # server: seat name -> seconds until they walk somewhere new (knocked-out passengers walk once, to where they land)
 var _rating_owed: float = 0.0 # server: rating lost so far that is still under one RATING_STEP
 var _ends: Vector2 = Vector2.ZERO # the back and front rows' z along the aisle (worked out once)
-var seat_marker: WorldMarker = null # over the seat of the passenger we lead (our own computer only; null on a dedicated server)
+var seat_marker: WorldMarker = null # over the seat of the passenger we carry (our own computer only; null on a dedicated server)
 
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	interact_range = GRAB_RANGE
-	hold_to_use = true # held E leads them, letting go lets go
+	use_action = CLICK # the left mouse button, so it never fights with E (food and water) next to seated passengers
+	hold_to_use = true # a held click carries them, letting go sets them down
 
-	# the marker over the seat to take a led passenger to (nobody watches a dedicated server)
+	# the marker over the seat to take a carried passenger to (nobody watches a dedicated server)
 	if not HighLevelNetworkHandler.is_server_launch():
 		seat_marker = WorldMarker.new()
 		seat_marker.name = "SeatMarker"
 		seat_marker.kind = WorldLabel.Kind.DANGER # red, apart from the yellow E marker and the amber task marker
 		seat_marker.see_through = true # seats hide behind each other
+		seat_marker.font_size = SEAT_MARKER_SIZE # bigger than the other markers: where to go
 		add_child(seat_marker)
 
 	# everyone but the server asks who is already out of their seat
@@ -68,10 +75,10 @@ func _ready() -> void:
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta: float) -> void:
-	# leading on every computer: each led passenger follows their leader (the server's view is the one that matters)
+	# carrying on every computer: each carried passenger is held in front of their carrier
 	for seat_name in out:
 		out[seat_name].time += delta
-		_lead(seat_name)
+		_hold(seat_name)
 	_place_seat_marker()
 
 	# Guard case for clients: the server decides the rest
@@ -80,12 +87,12 @@ func _process(delta: float) -> void:
 	_while_out(delta)
 
 
-# ---------------- leading (hold E near a passenger out of their seat) ----------------
+# ---------------- carrying (hold the left mouse button near a passenger out of their seat) ----------------
 
 func get_distance(player: Node3D) -> float:
-	## This function measures to the passenger this player leads, or else the nearest one nobody leads (see Interactable)
+	## This function measures to the passenger this player carries, or else the nearest one nobody carries (see Interactable)
 	# player: the player asking
-	var p = _passenger_at(_led_by(player.name.to_int()))
+	var p = _passenger_at(_carried_by(player.name.to_int()))
 	if p == null:
 		p = _nearest_free(player)
 	if p == null:
@@ -94,36 +101,39 @@ func get_distance(player: Node3D) -> float:
 
 
 func get_marker_position(player: Node3D) -> Vector3:
-	## This function floats the marker over the passenger E would take, and shows none while we lead one
+	## This function floats the marker over the passenger a click would pick up, and shows none while we carry one
 	## (see Interactable)
 	# player: the player asking
-	# Guard case for leading someone already, or nobody in reach
-	var p = _nearest_free(player) if _led_by(player.name.to_int()) == "" else null
+	# Guard case for carrying someone already, or nobody in reach
+	var p = _nearest_free(player) if _carried_by(player.name.to_int()) == "" else null
 	if p == null:
 		return NO_MARKER
 	return p.marker_spot()
 
 
 func get_prompt(player: Node3D) -> String:
-	## This function says what holding E would do here (see Interactable)
+	## This function says what holding the left mouse button would do here, or letting go of it (see Interactable)
 	# player: the player asking
-	var id = player.name.to_int()
-	if _led_by(id) != "":
-		return "Leading them back to their seat"
+	var seat_name = _carried_by(player.name.to_int())
+	if seat_name != "":
+		var p = _passenger_at(seat_name)
+		if p != null and at_row(p.row_spot(), passengers.to_local(player.global_position)):
+			return "Let go to put them back in their seat"
+		return "Carry them to %s, then let go" % seat_label(seat_name)
 
-	# Guard case for nobody to lead, a seated player, or full hands
+	# Guard case for nobody to pick up, a seated player, or full hands
 	if _nearest_free(player) == null or not _can_take(player):
 		return ""
-	return "Hold E to lead them back"
+	return "Hold left click to pick them up"
 
 
 func interact(id: int) -> void:
-	## This function has a player take the nearest wandering passenger by the hand (server only)
-	# id: the player who pressed E
+	## This function has a player pick up the nearest passenger out of their seat (server only)
+	# id: the player who clicked
 	var player = _player(id)
 
-	# Guard case for a player who is gone, already leads someone, or can't take anyone
-	if player == null or _led_by(id) != "" or not _can_take(player):
+	# Guard case for a player who is gone, already carries someone, or can't take anyone
+	if player == null or _carried_by(id) != "" or not _can_take(player):
 		return
 	var p = _nearest_free(player)
 	if p == null:
@@ -132,62 +142,82 @@ func interact(id: int) -> void:
 	# a knocked-out passenger caught before they landed doesn't get thrown again after
 	if out[p.seat.name].knocked:
 		_walk_in.erase(p.seat.name)
-	_set_leader.rpc(p.seat.name, id, p.position)
-	Carry.of(player).pick_up(HELD_ITEM, self)
+	_set_carrier.rpc(p.seat.name, id, p.position)
+	Carry.of(player).pick_up(HELD_ITEM, self, 1.0, false) # no sprinting with someone in your arms
 
 
 func release(id: int) -> void:
-	## This function has a player let go of the passenger they lead, who wanders on from there (server only)
-	# id: the player who let go of E
-	var seat_name = _led_by(id)
+	## This function has a player let go of the passenger they carry: back in their seat if they are at its row,
+	## else set down in the aisle where they are (server only)
+	# id: the player who let go of the button
+	var seat_name = _carried_by(id)
 
-	# Guard case for nobody led by them
+	# Guard case for nobody carried by them
 	if seat_name == "":
 		return
-	_let_go(seat_name)
+	var p = _passenger_at(seat_name)
+	var player = _player(id)
+	if p != null and player != null and at_row(p.row_spot(), passengers.to_local(player.global_position)):
+		_put_back(seat_name)
+	else:
+		_let_go(seat_name)
 
 
 func drop_held(id: int) -> void:
-	## This function makes a player let go of the passenger they lead (server only, for Carry.drop)
+	## This function makes a player set down the passenger they carry, where they are (server only, for Carry.drop)
 	# id: the player
-	# Guard case for nobody led by them: just emptying the hands
-	if _led_by(id) == "":
+	var seat_name = _carried_by(id)
+	# Guard case for nobody carried by them: just emptying the hands
+	if seat_name == "":
 		var hands = Carry.of(_player(id))
 		if hands != null:
 			hands.release(self)
 		return
-	release(id)
+	_let_go(seat_name)
 
 
-static func lead_spot(row: Vector3, leader: Vector3, aisle_x: float, floor_y: float, ends: Vector2) -> Vector3:
-	## This function gives where a led passenger should be: in the aisle, LEAD_GAP from the leader on the side away
-	## from their row (pulled toward it). It only depends on the leader and the row, so every computer agrees.
+static func carry_pose(carrier: Transform3D) -> Transform3D:
+	## This function gives where a carried passenger is held: across the carrier's arms in front of them like a
+	## bride, in their sit pose tipped back (back raised CARRY_TILT from flat, head to the carrier's left, knees
+	## over the right arm, face up). It only depends on the carrier, so every computer agrees.
+	# carrier: the carrier's transform (plane space; the rig faces +Z, so +X is the carrier's left)
+	# returns: the passenger's transform, in plane space
+	var tilt = deg_to_rad(CARRY_TILT)
+	var up = Vector3(cos(tilt), sin(tilt), 0.0) # the passenger's head: to the carrier's left, raised
+	var face = Vector3(-sin(tilt), cos(tilt), 0.0) # the passenger's front: up, a little to the carrier's right
+	var held = Basis(up.cross(face), up, face) # their side faces the carrier's front
+	return Transform3D(carrier.basis.orthonormalized() * held, carrier * Vector3(CARRY_SIDE, CARRY_HEIGHT, CARRY_AHEAD))
+
+
+static func at_row(row: Vector3, carrier: Vector3) -> bool:
+	## This function says if a carrier is close enough to a passenger's row (along the aisle) to put them back
 	# row: the passenger's spot in the aisle by their row (plane space)
-	# leader: where the leader is (plane space)
-	# aisle_x: the middle of the aisle
-	# floor_y: the cabin floor
-	# ends: the lowest and highest z the passenger may go to
+	# carrier: where the carrier is (plane space)
+	return absf(carrier.z - row.z) <= ROW_REACH
+
+
+func set_down_spot(carrier: Vector3) -> Vector3:
+	## This function gives where a passenger let go of away from their row is set down: in the aisle beside the
+	## carrier, inside the cabin
+	# carrier: where the carrier is (plane space)
 	# returns: the spot, in plane space
-	var z = leader.z - signf(row.z - leader.z) * LEAD_GAP
-	return Vector3(aisle_x, floor_y, clampf(z, ends.x, ends.y))
+	var ends = _aisle_ends()
+	return Vector3(passengers.aisle_x, passengers.floor_y, clampf(carrier.z, ends.x, ends.y))
 
 
-func _lead(seat_name: String) -> void:
-	## This function moves a led passenger after their leader (every computer)
+func _hold(seat_name: String) -> void:
+	## This function keeps a carried passenger in their carrier's arms (every computer)
 	# seat_name: whose seat
-	var leader_id = out[seat_name].leader
+	var carrier_id = out[seat_name].carrier
 
-	# Guard case for nobody leading, or someone this computer doesn't have yet
-	if leader_id == 0:
+	# Guard case for nobody carrying, or someone this computer doesn't have yet
+	if carrier_id == 0:
 		return
 	var p = _passenger_at(seat_name)
-	var leader = _player(leader_id)
-	if p == null or leader == null:
+	var carrier = _player(carrier_id)
+	if p == null or carrier == null:
 		return
-
-	var at = passengers.to_local(leader.global_position)
-	var ends = _aisle_ends()
-	p.follow(lead_spot(p.row_spot(), at, passengers.aisle_x, passengers.floor_y, Vector2(ends.x - 0.5, passengers.door_spot.z)), at)
+	p.carry(carry_pose(passengers.global_transform.affine_inverse() * carrier.global_transform))
 
 
 # ---------------- sending them out (server, for the director) ----------------
@@ -256,7 +286,7 @@ func _free_seats() -> Array:
 
 func _while_out(delta: float) -> void:
 	## This function drains integrity for everyone wandering and the rating for everyone knocked out, walks them
-	## about, lets go when a leader is gone, and sits a led passenger down once their leader reaches their row (server only)
+	## about, and sets a carried passenger down when their carrier is gone (server only)
 	# delta: seconds since the last frame
 	var scared = 0 # knocked-out passengers nobody helps yet
 	for seat_name in out.keys():
@@ -265,17 +295,12 @@ func _while_out(delta: float) -> void:
 		if p == null:
 			continue
 
-		var leader_id = out[seat_name].leader
-		if leader_id != 0:
-			# a leader who left, or sat down, lets go
-			var leader = _player(leader_id)
-			if leader == null or leader.get("seat") != null:
+		var carrier_id = out[seat_name].carrier
+		if carrier_id != 0:
+			# a carrier who left, or sat down, lets go
+			var carrier = _player(carrier_id)
+			if carrier == null or carrier.get("seat") != null:
 				_let_go(seat_name)
-				continue
-			# the leader got them to their row: sitting down by themselves
-			var at = passengers.to_local(leader.global_position)
-			if p.is_led() and absf(at.z - p.row_spot().z) <= ROW_REACH:
-				_put_back(seat_name)
 			continue
 
 		# knocked out: the scared passengers lower the rating; wandering: the plane takes damage
@@ -345,30 +370,38 @@ func _wander_spot(p: Passenger) -> Vector3:
 
 
 func _let_go(seat_name: String) -> void:
-	## This function lets go of a led passenger where they stand; they wander on after a short stop, or stay
-	## there if they were knocked out (server only)
+	## This function sets a carried passenger down in the aisle beside their carrier; they wander on after a short
+	## stop, or stay there if they were knocked out (server only)
 	# seat_name: whose seat
 	var p = _passenger_at(seat_name)
-	var leader_id = out[seat_name].leader
+	var carrier_id = out[seat_name].carrier
+	var carrier = _player(carrier_id)
+
+	# set down beside the carrier, or where the passenger is if the carrier is gone
+	var spot = Vector3.ZERO
+	if carrier != null:
+		spot = set_down_spot(passengers.to_local(carrier.global_position))
+	elif p != null:
+		spot = set_down_spot(p.position)
 	if not out[seat_name].knocked:
-		_walk_in[seat_name] = randf_range(PAUSE_MIN, PAUSE_MAX)
-	_set_leader.rpc(seat_name, 0, p.position if p != null else Vector3.ZERO)
-	_free_hands(leader_id)
+		_walk_in[seat_name] = Passenger.LIFT_TIME + randf_range(PAUSE_MIN, PAUSE_MAX)
+	_set_carrier.rpc(seat_name, 0, spot)
+	_free_hands(carrier_id)
 
 
 func _put_back(seat_name: String) -> void:
 	## This function sits a passenger back down for everyone and counts it as fixed (server only)
 	# seat_name: whose seat
 	var info = out[seat_name]
-	fixed.emit([info.leader] if info.leader != 0 else [], info.time)
+	fixed.emit([info.carrier] if info.carrier != 0 else [], info.time)
 	_walk_in.erase(seat_name)
 	_sit_back.rpc(seat_name, _line_for(seat_name, "escort_thanks"))
-	_free_hands(info.leader)
+	_free_hands(info.carrier)
 
 
 func _free_hands(id: int) -> void:
-	## This function empties the hands of a player who no longer leads anyone (server only)
-	# id: the old leader (0 = nobody)
+	## This function empties the hands of a player who no longer carries anyone (server only)
+	# id: the old carrier (0 = nobody)
 	var hands = Carry.of(_player(id))
 	if hands != null:
 		hands.release(self)
@@ -382,7 +415,7 @@ func _get_up(seat_name: String, line: String, knocked: bool) -> void:
 	# seat_name: whose seat
 	# line: what they say about it ("" for nothing)
 	# knocked: true if turbulence threw them out (they stay where they land)
-	out[seat_name] = {"leader": 0, "target": Vector3.ZERO, "time": 0.0, "knocked": knocked}
+	out[seat_name] = {"carrier": 0, "target": Vector3.ZERO, "time": 0.0, "knocked": knocked}
 	var p = _passenger_at(seat_name)
 	# Guard case for a passenger this computer doesn't have yet
 	if p == null:
@@ -411,22 +444,22 @@ func _walk_to(seat_name: String, from: Vector3, to: Vector3) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _set_leader(seat_name: String, id: int, pos: Vector3) -> void:
-	## This function runs on everyone when someone takes a passenger by the hand or lets go
+func _set_carrier(seat_name: String, id: int, pos: Vector3) -> void:
+	## This function runs on everyone when someone picks a passenger up or sets them down
 	# seat_name: whose seat
-	# id: who leads them now (0 = nobody)
-	# pos: where the passenger is on the server
+	# id: who carries them now (0 = nobody)
+	# pos: where the passenger stands (picked up: where they were; set down: where they land), on the server
 	# Guard case for a passenger who is no longer out
 	if not out.has(seat_name):
 		return
 
-	out[seat_name].leader = id
+	out[seat_name].carrier = id
 	out[seat_name].target = pos
 	var p = _passenger_at(seat_name)
 	if p != null:
 		p.stand_at(pos)
-	# following right away, so the warning goes this frame
-	_lead(seat_name)
+	# lifting right away, so the warning goes this frame
+	_hold(seat_name)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -457,26 +490,26 @@ func _request_state() -> void:
 		var p = _passenger_at(seat_name)
 		var pos = p.position if p != null else Vector3.ZERO
 		var info = out[seat_name]
-		list.append([seat_name, info.leader, pos, info.target, info.time, info.knocked])
+		list.append([seat_name, info.carrier, pos, info.target, info.time, info.knocked])
 	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), list)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _apply_state(list: Array) -> void:
 	## This function runs on a client with everyone out of their seat as the server sees them
-	# list: [seat name, leader id, position, walk target, seconds out, knocked out] for each
+	# list: [seat name, carrier id, position, walk target, seconds out, knocked out] for each
 	for entry in list:
 		var seat_name = entry[0]
 		_get_up(seat_name, "", entry[5])
 		out[seat_name].time = entry[4]
-		_set_leader(seat_name, entry[1], entry[2])
+		_set_carrier(seat_name, entry[1], entry[2])
 
 		# still walking somewhere: carrying on from where the server has them
 		if entry[1] == 0 and entry[3] != entry[2]:
 			_walk_to(seat_name, entry[2], entry[3])
 
 
-# ---------------- showing the leader the way ----------------
+# ---------------- showing the carrier the way ----------------
 
 static func seat_label(seat_name: String) -> String:
 	## This function gives the text over a seat's marker, like "SEAT 3L" for the seat "Row3L"
@@ -485,11 +518,11 @@ static func seat_label(seat_name: String) -> String:
 
 
 func _place_seat_marker() -> void:
-	## This function floats the red marker over the seat of the passenger our player leads, or hides it
+	## This function floats the big red marker over the seat of the passenger our player carries, or hides it
 	# Guard case for no marker on this computer
 	if seat_marker == null:
 		return
-	var p = _passenger_at(_led_by(multiplayer.get_unique_id()))
+	var p = _passenger_at(_carried_by(multiplayer.get_unique_id()))
 	if p == null:
 		seat_marker.hide_marker()
 		return
@@ -506,27 +539,27 @@ func _line_for(seat_name: String, situation: String) -> String:
 	return DialogueBank.pick(situation, p.mood if p != null else DialogueBank.ANY)
 
 
-func _led_by(id: int) -> String:
-	## This function gives the seat of the passenger a player leads ("" if none)
+func _carried_by(id: int) -> String:
+	## This function gives the seat of the passenger a player carries ("" if none)
 	# id: the player
 	# Guard case for nobody (peer ids start at 1)
 	if id == 0:
 		return ""
 	for seat_name in out:
-		if out[seat_name].leader == id:
+		if out[seat_name].carrier == id:
 			return seat_name
 	return ""
 
 
 func _nearest_free(player: Node3D) -> Passenger:
-	## This function finds the closest wandering passenger nobody leads, in reach of a player (or null)
+	## This function finds the closest wandering passenger nobody carries, in reach of a player (or null)
 	# player: who is looking
 	var best = null
 	var best_dist = interact_range
 	for seat_name in out:
 		var p = _passenger_at(seat_name)
-		# Guard case for someone still getting up, already led, or not here yet
-		if p == null or out[seat_name].leader != 0 or not p.is_wandering():
+		# Guard case for someone still getting up, already carried, being set down, or not here yet
+		if p == null or out[seat_name].carrier != 0 or not p.is_wandering():
 			continue
 		var dist = _floor_distance(p.global_position, player.global_position)
 		if dist <= best_dist:
@@ -536,7 +569,7 @@ func _nearest_free(player: Node3D) -> Passenger:
 
 
 func _can_take(player: Node3D) -> bool:
-	## This function says if a player could take someone by the hand: standing, with nothing in their hands
+	## This function says if a player could pick someone up: standing, with nothing in their hands
 	# player: their node
 	var hands = Carry.of(player)
 	return hands != null and hands.can_pick_up()

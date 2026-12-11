@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Passengers looking at players in the real airport without a network: who they pick (the nearest player in
-## front of them and in range, kept while they stay near), the head turning toward them, a led passenger looking
-## at their leader, and the stare line once a player looks long enough.
+## front of them and in range, kept while they stay near), the head turning toward them, a carried passenger looking
+## at nobody, and the stare line once a player looks long enough.
 ## Offline we are the server, so the gaze picks targets itself. Players are light stand-ins (TestWorld.add_marker).
 
 # Getting References for the helpers
@@ -134,13 +134,13 @@ func test_the_borrowed_head_turner_follows_the_passenger() -> void:
 	assert_bool(head.only_when_seated).is_false() # standing passengers turn their head too
 
 
-func test_a_led_passenger_looks_at_their_leader() -> void:
+func test_a_carried_passenger_looks_at_nobody() -> void:
+	_p.look_target = _player_at(2, _spot(1.5))
 	_p.get_up()
-	var leader = Vector3(_boarding.aisle_x, _boarding.floor_y, _p.position.z + 1.0)
-	_p.follow(_p.position, leader)
-	assert_bool(_p.is_led()).is_true()
-	assert_vector(_p.look_point()).is_equal_approx(_boarding.to_global(leader) + Vector3.UP * Passenger.EYE_HEIGHT, Vector3.ONE * 0.01)
-	assert_int(_gaze.pick_target(_p, 0)).is_equal(0) # the gaze leaves them to it
+	_p.carry(Transform3D(Basis(), _p.position + Vector3.UP))
+	assert_bool(_p.is_carried()).is_true()
+	assert_bool(_p.look_point().is_finite()).is_false() # straight ahead, even with a player in front
+	assert_int(_gaze.pick_target(_p, 0)).is_equal(0) # the gaze leaves them alone
 
 
 # ---------------- staring ----------------

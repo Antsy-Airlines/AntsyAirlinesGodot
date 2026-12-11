@@ -5,7 +5,7 @@ extends Node
 ## looking at?", "I love this eye contact.").
 ## The server picks who each passenger looks at and tells everyone when it changes (one peer id each), and says
 ## the stare lines through the boarding manager. Every computer turns the heads itself from the players' synced
-## positions, so the look itself costs no network traffic. A passenger being led looks at their leader instead
+## positions, so the look itself costs no network traffic. A passenger being carried looks at nobody instead
 ## (Passenger does that by itself).
 ## The boarding manager makes this node as its child, so it has the same path on every computer.
 
@@ -53,8 +53,8 @@ func pick_target(p: Passenger, current: int) -> int:
 	## else the nearest player in range in front of them (0 = nobody)
 	# p: the passenger
 	# current: the peer id they look at now (0 = nobody)
-	# Guard case for someone not on the plane yet, or led (they look at their leader)
-	if not p.visible or p.is_led():
+	# Guard case for someone not on the plane yet, or carried (they look at nobody)
+	if not p.visible or p.is_carried():
 		return 0
 
 	# keeping the same player while they stay near, so the head doesn't flick between two players
@@ -99,7 +99,7 @@ func _count_stares(delta: float) -> void:
 		_stare[i] = _stare.get(i, 0.0) + delta
 		var p: Passenger = passengers[i]
 		# waiting out the stare, a recent stare line, or a line or request already up
-		if _stare[i] < STARE_TIME or _quiet.has(i) or p.is_talking() or p.has_request() or p.is_led():
+		if _stare[i] < STARE_TIME or _quiet.has(i) or p.is_talking() or p.has_request() or p.is_carried():
 			continue
 		var line = DialogueBank.pick("stare", p.mood)
 		_stare[i] = -1.0

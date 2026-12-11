@@ -7,18 +7,18 @@ extends Node3D
 ## The body is the player's own character (mesh, skeleton and animations), borrowed from the player scene so
 ## passengers always look and sit exactly like players do.
 ## In flight a passenger can be out of their seat (see passenger_escort.gd). Then the clock no longer poses them:
-## they get up, walk where they are told, follow whoever leads them, and walk back and sit down by themselves,
-## each computer moving them from what the server told it.
+## they get up, walk where they are told, are lifted up and carried by a player, set down again, and walk back
+## and sit down by themselves, each computer moving them from what the server told it.
 ## Speech types itself out a letter at a time with a short blip in the passenger's own voice (a pitch picked
 ## from their name, so every computer hears the same voice). That runs locally on each computer from the same
 ## say() call; a dedicated server shows the whole line at once and stays quiet. Lines are BBCode (SpeechBubble),
 ## so a request can name its item in colour; a request's line stays up until the request closes (ask).
 ## Every passenger has a mood for the whole game (DialogueBank), which picks the lines they say.
-## Their head turns to whoever they look at (look_target, set by PassengerGaze on every computer, or their leader
-## while led), using the player's own head turner (HeadLook) on their borrowed body.
+## Their head turns to whoever they look at (look_target, set by PassengerGaze on every computer; nobody while
+## carried), using the player's own head turner (HeadLook) on their borrowed body.
 
 enum State { WAITING, WALKING, SITTING_DOWN, SEATED, OUT }
-enum OutStep { GETTING_UP, ROAMING, LED, GOING_BACK } # what a passenger out of their seat is doing
+enum OutStep { GETTING_UP, ROAMING, CARRIED, SETTING_DOWN, GOING_BACK } # what a passenger out of their seat is doing
 
 signal blipped(character: String) # a blip played for this letter of a line being typed out
 
@@ -34,7 +34,8 @@ const BUBBLE_HEIGHT := 2.05 # metres above the feet for the bottom of the bubble
 const SEATED_BUBBLE_HEIGHT := 1.4 # metres above the seated origin, low enough to stay under the overhead bins
 const OUT_BUBBLE_RAISE := 0.35 # extra metres for the speech bubble out of the seat, so it clears the "!" warning
 const REQUEST_RAISE := 0.2 # extra metres for the speech bubble while asking, to fit the countdown under it
-const LED_CATCH_UP := 6.0 # how fast a led passenger closes the gap (per second, times the gap), so they keep up with a player
+const LIFT_TIME := 0.35 # seconds to lift a passenger off the floor into someone's arms, or to set them back down
+const CARRY_ANIM := &"sit" # the animation a carried passenger plays: the sit pose, tipped back across the carrier's arms
 const ARRIVE_DIST := 0.02 # metres from a spot that counts as there
 const MAX_STEP := 0.25 # longest step (seconds) a passenger out of their seat moves at once, so a jump in the clock never teleports them
 
@@ -101,9 +102,10 @@ var _out: bool = false # true from getting up until they are back in the seat
 var _step: int = OutStep.GETTING_UP # what they are doing while out
 var _path: PackedVector3Array = [] # spots still to walk to, in the parent's space (the first one next)
 var _eased: float = 0.0 # 0 to 1 through getting up or sitting down
-var _ease_from: Transform3D # where sitting back down starts from
-var _lead_spot: Vector3 # while led: where they should be, in the parent's space
-var _lead_look: Vector3 # while led: who they face (the leader), in the parent's space
+var _ease_from: Transform3D # where an ease (lifting, setting down, sitting back down) starts from
+var _carry_pose: Transform3D # while carried: where they are held, in the parent's space
+var _down_to: Transform3D # while being set down: where they end up standing, in the parent's space
+var _after_down: int = OutStep.ROAMING # what they do once set down: stand there (ROAMING) or go back to their seat
 
 # tracking where they look
 var head_look: Vector2 = Vector2.ZERO # radians (yaw, pitch) the head is turned, read by HeadLook
@@ -461,11 +463,9 @@ func marker_spot() -> Vector3:
 
 func look_point() -> Vector3:
 	## This function gives the spot the passenger looks at, global (Vector3.INF for straight ahead):
-	## their leader while led, else whoever PassengerGaze picked
-	if is_led():
-		return get_parent().to_global(_lead_look) + Vector3.UP * EYE_HEIGHT
-	# Guard case for nobody to look at (or someone gone or hidden, like a dead player)
-	if not is_instance_valid(look_target) or not look_target.is_visible_in_tree():
+	## whoever PassengerGaze picked, or nobody while they are carried
+	# Guard case for being carried, or nobody to look at (or someone gone or hidden, like a dead player)
+	if is_carried() or not is_instance_valid(look_target) or not look_target.is_visible_in_tree():
 		return Vector3.INF
 	return look_target.global_position + Vector3.UP * EYE_HEIGHT
 
@@ -534,32 +534,52 @@ func walk_to(from: Vector3, to: Vector3) -> void:
 
 
 func stand_at(pos: Vector3) -> void:
-	## This function has a passenger out of their seat stop and stand at a spot (when they are let go)
+	## This function has a passenger out of their seat stop and stand at a spot; a carried one is set down there
 	# pos: where they stand, as the server sees it, in the parent's space
 	# Guard case for a passenger in their seat
 	if not _out:
 		return
-	position = pos
 	_path = PackedVector3Array()
+
+	# carried: easing back down onto the floor, facing their carrier (whose front is the held passenger's +X)
+	if _step == OutStep.CARRIED or _step == OutStep.SETTING_DOWN:
+		var face = -_carry_pose.basis.x
+		_set_down(Transform3D(Basis(Vector3.UP, atan2(face.x, face.z)), pos), OutStep.ROAMING)
+		return
+	position = pos
 	_step = OutStep.ROAMING
 
 
-func follow(spot: Vector3, look: Vector3) -> void:
-	## This function has a passenger out of their seat be led: they move to a spot and face their leader (call every frame)
-	# spot: where they should be, in the parent's space
-	# look: the leader, in the parent's space
+func carry(pose: Transform3D) -> void:
+	## This function has a passenger out of their seat be carried: lifted into a pose and held there (call every frame)
+	# pose: where they are held, in the parent's space (see PassengerEscort.carry_pose)
 	# Guard case for a passenger in their seat
 	if not _out:
 		return
-	_step = OutStep.LED
-	_lead_spot = spot
-	_lead_look = look
+	# just picked up: lifting them from where they are
+	if _step != OutStep.CARRIED:
+		_step = OutStep.CARRIED
+		_ease_from = transform
+		_eased = 0.0
+		_path = PackedVector3Array()
+	_carry_pose = pose
+	# fully lifted: held right there this frame, so they never trail the carrier's camera by a frame
+	if _eased >= 1.0:
+		transform = pose
 
 
 func sit_back() -> void:
-	## This function has a passenger out of their seat walk into their row and sit down again
+	## This function has a passenger out of their seat walk into their row and sit down again; a carried one is set
+	## down beside their row first
 	# Guard case for a passenger in their seat
 	if not _out:
+		return
+
+	# carried: set down in the aisle by the row, facing the seat, then into the row
+	if _step == OutStep.CARRIED or _step == OutStep.SETTING_DOWN:
+		_path = PackedVector3Array([standing_pose().origin])
+		var face = standing_pose().origin - row_spot()
+		_set_down(Transform3D(Basis(Vector3.UP, atan2(face.x, face.z)), row_spot()), OutStep.GOING_BACK)
 		return
 	_path = PackedVector3Array([row_spot(), standing_pose().origin])
 	_step = OutStep.GOING_BACK
@@ -571,14 +591,30 @@ func is_out() -> bool:
 	return _out
 
 
-func is_led() -> bool:
-	## This function says if someone is leading the passenger right now
-	return _out and _step == OutStep.LED
+func is_carried() -> bool:
+	## This function says if someone is carrying the passenger right now
+	return _out and _step == OutStep.CARRIED
+
+
+func is_lifted() -> bool:
+	## This function says if the passenger is fully up in someone's arms (done easing up into the carried pose)
+	return is_carried() and _eased >= 1.0
 
 
 func is_wandering() -> bool:
-	## This function says if the passenger is up and about on their own (not getting up, led or sitting back down)
+	## This function says if the passenger is up and about on their own (not getting up, carried or sitting back down)
 	return _out and _step == OutStep.ROAMING
+
+
+func _set_down(to: Transform3D, after: int) -> void:
+	## This function starts easing a carried passenger down from where they are onto the floor
+	# to: where they end up standing, in the parent's space
+	# after: what they do once down (OutStep.ROAMING: stand there, OutStep.GOING_BACK: walk on into their row)
+	_ease_from = transform
+	_down_to = to
+	_after_down = after
+	_eased = 0.0
+	_step = OutStep.SETTING_DOWN
 
 
 func _update_out(delta: float) -> void:
@@ -594,12 +630,19 @@ func _update_out(delta: float) -> void:
 				_step = OutStep.ROAMING
 		OutStep.ROAMING:
 			_walk_path(delta)
-		OutStep.LED:
-			# keeping up with the leader: the further behind, the faster they go
-			var gap = position.distance_to(_lead_spot)
-			position = position.move_toward(_lead_spot, maxf(WALK_SPEED, gap * LED_CATCH_UP) * delta)
-			_turn_toward(_lead_look, delta)
-			_play("Walk" if gap > ARRIVE_DIST else "Idle", 1.0)
+		OutStep.CARRIED:
+			# lifting up into the carrier's arms, then held right where they say (no lag, so nothing jitters on screen)
+			_eased = minf(_eased + delta / LIFT_TIME, 1.0)
+			transform = _ease_from.interpolate_with(_carry_pose, smoothstep(0.0, 1.0, _eased))
+			_play(CARRY_ANIM, 1.0)
+		OutStep.SETTING_DOWN:
+			# easing back down onto their feet, then standing there or walking on to their seat
+			_eased = minf(_eased + delta / LIFT_TIME, 1.0)
+			transform = _ease_from.interpolate_with(_down_to, smoothstep(0.0, 1.0, _eased))
+			_play("Idle", 1.0)
+			if _eased >= 1.0:
+				_step = _after_down
+				_eased = 0.0
 		OutStep.GOING_BACK:
 			_go_back(delta)
 

@@ -66,7 +66,7 @@ func alerts() -> Array:
 	if escort != null and not escort.out.is_empty():
 		var count = escort.out.size()
 		var who = "1 passenger" if count == 1 else "%d passengers" % count
-		lines.append(_line(PASSENGER_COLOR, "OUT OF SEAT", "%s: hold E to lead them back" % who))
+		lines.append(_line(PASSENGER_COLOR, "OUT OF SEAT", "%s: hold left click to carry them back" % who))
 	return lines
 
 

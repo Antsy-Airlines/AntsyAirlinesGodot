@@ -111,15 +111,15 @@ func _run(parts: PackedStringArray) -> bool:
 			_press_interact()
 		"pick": # click the first cell of the open item picker (it is mouse only)
 			_pick_first()
-		"drag": # press and keep holding E (leading a passenger)
+		"drag": # press and keep holding the left mouse button (carrying a passenger)
 			_hold_drag(true)
-		"release": # let go of E
+		"release": # let go of the left mouse button
 			_hold_drag(false)
 		"seat": # every passenger sits down at once on this computer (boarding done)
 			current_scene.get_node("Airport/Plane/Passengers").seat_everyone()
 		"nearout": # stand in the aisle just beside the first passenger out of their seat
 			_stand_near_out()
-		"torow": # stand in the aisle by the row of the passenger we lead, which sits them down
+		"torow": # stand in the aisle by the row of the passenger we carry (letting go there sits them down)
 			_stand_at_row()
 		"leave": # leave the lobby on purpose
 			_net.leave_lobby()
@@ -238,10 +238,10 @@ func _pick_first() -> void:
 
 
 func _hold_drag(down: bool) -> void:
-	## This function presses or lets go of E (held), through the normal input path
+	## This function presses or lets go of the left mouse button (held), through the normal input path
 	# down: true to press (and keep holding), false to let go
 	var ev = InputEventAction.new()
-	ev.action = "interact"
+	ev.action = &"carry" # Interactable.CLICK (named here so this script loads no game classes before the autoloads)
 	ev.pressed = down
 	Input.parse_input_event(ev)
 
@@ -260,10 +260,10 @@ func _stand_near_out() -> void:
 
 
 func _stand_at_row() -> void:
-	## This function moves our player into the aisle by the row of the passenger we lead
+	## This function moves our player into the aisle by the row of the passenger we carry
 	var escort = current_scene.get_node("Airport/Plane/PassengerEscort")
-	var p = escort._passenger_at(escort._led_by(root.multiplayer.get_unique_id()))
-	# Guard case for leading nobody
+	var p = escort._passenger_at(escort._carried_by(root.multiplayer.get_unique_id()))
+	# Guard case for carrying nobody
 	if p == null:
 		return
 	var row = p.row_spot()
@@ -366,14 +366,14 @@ func _state() -> Dictionary:
 	var kit = current_scene.get_node_or_null("Airport/Plane/Toolkit")
 	if kit != null:
 		s["toolkit"] = kit.holder_id
-	# who is out of their seat and who leads them, and who sits
+	# who is out of their seat and who carries them, and who sits
 	var escort = current_scene.get_node_or_null("Airport/Plane/PassengerEscort")
 	if escort != null:
 		s["out"] = {}
 		for seat_name in escort.out:
 			var p = escort._passenger_at(seat_name)
 			s["out"][str(seat_name)] = {
-				"leader": escort.out[seat_name].leader,
+				"carrier": escort.out[seat_name].carrier,
 				"pos": _vec(p.position) if p != null else [0, 0, 0],
 				"wandering": p != null and p.is_wandering(),
 				"knocked": escort.out[seat_name].knocked,
