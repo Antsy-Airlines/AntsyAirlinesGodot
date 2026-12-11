@@ -1,7 +1,7 @@
-[gd_resource type="Theme" format=3]
+[gd_resource type="Theme" format=3 uid="uid://dyn87jha1ghpe"]
 
-[ext_resource type="FontFile" path="res://assets/ui/fonts/Silkscreen-Bold.ttf" id="1_s88kx"]
-[ext_resource type="FontFile" path="res://assets/ui/fonts/Silkscreen-Regular.ttf" id="2_kynkn"]
+[ext_resource type="FontFile" uid="uid://bm5eubnwjvp6a" path="res://assets/ui/fonts/Silkscreen-Bold.ttf" id="1_s88kx"]
+[ext_resource type="FontFile" uid="uid://pum7ptktk8hd" path="res://assets/ui/fonts/Silkscreen-Regular.ttf" id="2_kynkn"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_s88kx"]
 content_margin_left = 6.0
