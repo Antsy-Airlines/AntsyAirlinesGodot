@@ -23,6 +23,9 @@ func _ready() -> void:
 	# our player can show up after the airport, so placing it when it arrives
 	child_entered_tree.connect(_on_child_entered)
 
+	# the waiting room's chairs are made before a client connects, so the server tells each joiner who sits where
+	multiplayer.peer_connected.connect(_on_peer_connected)
+
 	if HighLevelNetworkHandler.is_server_launch(): # checks if --server or --room was an argument when the program launched
 		HighLevelNetworkHandler.start_server()
 	elif HighLevelNetworkHandler.is_singleplayer: # the title screen's Singleplayer: no connection, we are the server
@@ -44,6 +47,9 @@ func _load_airport() -> void:
 	# Guard case for a second start message
 	if _airport != null:
 		return
+
+	# everyone gets up first: a chair out of the tree can't keep its player or send messages
+	_release_lobby_seats()
 
 	# swapping the waiting room for the airport (the server loads it too, for later cargo physics)
 	remove_child(_lobby_room) # kept, so it can come back after the flight
@@ -86,6 +92,31 @@ func _unload_airport() -> void:
 	# only we move our player, back to our own spot in the waiting room
 	me.global_transform = waiting_spot(HighLevelNetworkHandler.my_slot)
 	me.velocity = Vector3.ZERO
+
+
+func _release_lobby_seats() -> void:
+	## This function empties every seat in the waiting room on this computer (every computer does it as the game starts)
+	for seat in _lobby_seats():
+		seat.release_here()
+
+
+func _on_peer_connected(id: int) -> void:
+	## This function tells a computer that just joined who sits in the waiting room's chairs (server only)
+	# id: the computer that joined
+	# Guard case for clients, and a waiting room put away for a flight (its chairs are all free then)
+	if not multiplayer.is_server() or _airport != null:
+		return
+	for seat in _lobby_seats():
+		seat.send_state_to(id)
+
+
+func _lobby_seats() -> Array[Seat]:
+	## This function lists every seat in the waiting room (the airport chairs' seats)
+	var seats: Array[Seat] = []
+	for node in _lobby_room.find_children("*", "Node3D", true, false):
+		if node is Seat:
+			seats.append(node)
+	return seats
 
 
 func _on_child_entered(node: Node) -> void:

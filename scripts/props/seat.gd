@@ -4,6 +4,8 @@ extends Interactable
 ## of the seat, facing the way a seated player faces (+Z, like the player rig).
 ## The server decides who sits where; every computer poses the player itself, so only one peer id goes over
 ## the network. The seated player's own computer keeps them on the seat, so they follow the plane when it moves.
+## Not tied to the plane: any scene can place seats (the lobby's AirportChair has four). A seat that leaves the tree
+## while someone sits in it (the lobby's waiting room during a flight) is emptied first with release_here().
 
 # Declaring Default/Const variables
 @export var sit_prompt: String = "Press E to sit" # E hint while the seat is free
@@ -111,11 +113,23 @@ func _set_occupant(id: int) -> void:
 		sitting.take_seat(self)
 
 
+func release_here() -> void:
+	## This function empties the seat on this computer only, getting its player up without a message (every computer
+	## calls it at the same moment, e.g. when the lobby's waiting room is put away for a flight)
+	_pending_occupant = 0
+	set_process(false)
+	var old = occupant
+	occupant = 0
+	var leaving = _find_player(old)
+	if leaving != null:
+		leaving.leave_seat(self)
+
+
 func _on_peer_disconnected(id: int) -> void:
 	## This function frees the seat when the player in it leaves the game (server only)
 	# id: who left
-	# Guard case for someone sitting elsewhere
-	if id != occupant:
+	# Guard case for clients (they hear about other peers too) and someone sitting elsewhere
+	if not multiplayer.is_server() or id != occupant:
 		return
 	_set_occupant.rpc(0)
 
@@ -133,6 +147,16 @@ func _find_player(id: int) -> Node3D:
 func _request_state() -> void:
 	## This function runs on the server when a computer loads the plane and asks who sits here
 	_apply_state.rpc_id(multiplayer.get_remote_sender_id(), occupant)
+
+
+func send_state_to(id: int) -> void:
+	## This function tells one computer who sits here (server only), for seats that exist before that computer
+	## connects (the lobby's chairs), so their own late-join request never went out
+	# id: the computer that just joined
+	# Guard case for a free seat (the joiner's copy is free already)
+	if occupant == 0:
+		return
+	_apply_state.rpc_id(id, occupant)
 
 
 @rpc("authority", "call_remote", "reliable")

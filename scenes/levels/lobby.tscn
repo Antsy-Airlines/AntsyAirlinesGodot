@@ -3,39 +3,18 @@
 [ext_resource type="Script" uid="uid://ck4h6akr32dkx" path="res://scripts/levels/lobby.gd" id="1_nqcc7"]
 [ext_resource type="Script" uid="uid://bw5434bbp0smc" path="res://scripts/network/high_level_player_spawner.gd" id="1_o1atq"]
 [ext_resource type="PackedScene" uid="uid://dmrcysj3x53c7" path="res://scenes/player/player.tscn" id="2_5gu6x"]
+[ext_resource type="PackedScene" uid="uid://bwudwm8s2hb7p" path="res://assets/lobby/vending_machine_-_low_poly.glb" id="5_e4iki"]
 [ext_resource type="PackedScene" path="res://scenes/ui/lobby_hud.tscn" id="5_hud"]
+[ext_resource type="PackedScene" path="res://scenes/props/airport_chair.tscn" id="6_0g4rw"]
 [ext_resource type="PackedScene" path="res://scenes/gameplay/game_loop_manager.tscn" id="6_game_loop"]
-[ext_resource type="Script" path="res://scripts/gameplay/upgrades/upgrade_shop.gd" id="7_shop"]
+[ext_resource type="Script" uid="uid://ttf7ruffny3n" path="res://scripts/gameplay/upgrades/upgrade_shop.gd" id="7_shop"]
 [ext_resource type="PackedScene" path="res://scenes/ui/item_picker.tscn" id="8_picker"]
-[ext_resource type="Script" path="res://scripts/ui/world_label.gd" id="10_label"]
-
-[sub_resource type="StandardMaterial3D" id="Mat_counter"]
-resource_name = "Wood"
-albedo_color = Color(0.55, 0.4, 0.22, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_counter"]
-material = SubResource("Mat_counter")
-size = Vector3(1.6, 1, 0.6)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_counter"]
-size = Vector3(1.6, 1, 0.6)
-
-[sub_resource type="StandardMaterial3D" id="Mat_wall"]
-resource_name = "White"
-albedo_color = Color(0.93, 0.93, 0.92, 1)
-roughness = 0.9
+[ext_resource type="Script" uid="uid://b554bx44i3fs" path="res://scripts/ui/world_label.gd" id="10_label"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_floor"]
 resource_name = "LightGray"
 albedo_color = Color(0.68, 0.69, 0.7, 1)
 roughness = 0.85
-
-[sub_resource type="StandardMaterial3D" id="Mat_panel"]
-resource_name = "LightPanel"
-albedo_color = Color(1, 1, 1, 1)
-emission_enabled = true
-emission = Color(1, 0.98, 0.94, 1)
-emission_energy_multiplier = 1.5
 
 [sub_resource type="BoxMesh" id="BoxMesh_floor"]
 material = SubResource("Mat_floor")
@@ -43,6 +22,11 @@ size = Vector3(18.6, 0.2, 18.6)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
 size = Vector3(18.6, 0.2, 18.6)
+
+[sub_resource type="StandardMaterial3D" id="Mat_wall"]
+resource_name = "White"
+albedo_color = Color(0.93, 0.93, 0.92, 1)
+roughness = 0.9
 
 [sub_resource type="BoxMesh" id="BoxMesh_ceiling"]
 material = SubResource("Mat_wall")
@@ -62,6 +46,12 @@ size = Vector3(0.3, 6.4, 18.6)
 [sub_resource type="BoxShape3D" id="BoxShape3D_wall_z"]
 size = Vector3(0.3, 6.4, 18.6)
 
+[sub_resource type="StandardMaterial3D" id="Mat_panel"]
+resource_name = "LightPanel"
+emission_enabled = true
+emission = Color(1, 0.98, 0.94, 1)
+emission_energy_multiplier = 1.5
+
 [sub_resource type="BoxMesh" id="BoxMesh_panel"]
 material = SubResource("Mat_panel")
 size = Vector3(2.4, 0.04, 2.4)
@@ -73,159 +63,189 @@ ambient_light_source = 2
 ambient_light_color = Color(0.9, 0.92, 0.95, 1)
 ambient_light_energy = 0.45
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_vending"]
+size = Vector3(1.32, 2.2, 0.66)
+
 [node name="lobby" type="Node3D" unique_id=1416941139]
 script = ExtResource("1_nqcc7")
 
-[node name="LobbyRoom" type="Node3D" parent="."]
+[node name="LobbyRoom" type="Node3D" parent="." unique_id=605341672]
 
-[node name="Room" type="Node3D" parent="LobbyRoom"]
+[node name="Room" type="Node3D" parent="LobbyRoom" unique_id=1856715527]
 
-[node name="Floor" type="StaticBody3D" parent="LobbyRoom/Room"]
+[node name="Floor" type="StaticBody3D" parent="LobbyRoom/Room" unique_id=1880793371]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.895, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/Room/Floor"]
+[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/Room/Floor" unique_id=1454376199]
 mesh = SubResource("BoxMesh_floor")
 
-[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/Room/Floor"]
+[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/Room/Floor" unique_id=1914618282]
 shape = SubResource("BoxShape3D_floor")
 
-[node name="Ceiling" type="StaticBody3D" parent="LobbyRoom/Room"]
+[node name="Ceiling" type="StaticBody3D" parent="LobbyRoom/Room" unique_id=1080929259]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/Room/Ceiling"]
+[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/Room/Ceiling" unique_id=2080906433]
 mesh = SubResource("BoxMesh_ceiling")
 
-[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/Room/Ceiling"]
+[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/Room/Ceiling" unique_id=1192468121]
 shape = SubResource("BoxShape3D_floor")
 
-[node name="FrontWall" type="StaticBody3D" parent="LobbyRoom/Room"]
+[node name="FrontWall" type="StaticBody3D" parent="LobbyRoom/Room" unique_id=1957708786]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.8, -9.15)
 
-[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/Room/FrontWall"]
+[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/Room/FrontWall" unique_id=1911014675]
 mesh = SubResource("BoxMesh_wall_x")
 
-[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/Room/FrontWall"]
+[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/Room/FrontWall" unique_id=281319525]
 shape = SubResource("BoxShape3D_wall_x")
 
-[node name="BackWall" type="StaticBody3D" parent="LobbyRoom/Room"]
+[node name="BackWall" type="StaticBody3D" parent="LobbyRoom/Room" unique_id=563955589]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.8, 9.15)
 
-[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/Room/BackWall"]
+[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/Room/BackWall" unique_id=960247607]
 mesh = SubResource("BoxMesh_wall_x")
 
-[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/Room/BackWall"]
+[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/Room/BackWall" unique_id=434237370]
 shape = SubResource("BoxShape3D_wall_x")
 
-[node name="LeftWall" type="StaticBody3D" parent="LobbyRoom/Room"]
+[node name="LeftWall" type="StaticBody3D" parent="LobbyRoom/Room" unique_id=1224501841]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.15, -0.8, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/Room/LeftWall"]
+[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/Room/LeftWall" unique_id=802945102]
 mesh = SubResource("BoxMesh_wall_z")
 
-[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/Room/LeftWall"]
+[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/Room/LeftWall" unique_id=1800754221]
 shape = SubResource("BoxShape3D_wall_z")
 
-[node name="RightWall" type="StaticBody3D" parent="LobbyRoom/Room"]
+[node name="RightWall" type="StaticBody3D" parent="LobbyRoom/Room" unique_id=341129987]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.15, -0.8, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/Room/RightWall"]
+[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/Room/RightWall" unique_id=1799392487]
 mesh = SubResource("BoxMesh_wall_z")
 
-[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/Room/RightWall"]
+[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/Room/RightWall" unique_id=1454388652]
 shape = SubResource("BoxShape3D_wall_z")
 
-[node name="Lights" type="Node3D" parent="LobbyRoom"]
+[node name="Lights" type="Node3D" parent="LobbyRoom" unique_id=1319822643]
 
-[node name="Light1" type="Node3D" parent="LobbyRoom/Lights"]
+[node name="Light1" type="Node3D" parent="LobbyRoom/Lights" unique_id=1198689164]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 2.18, -4.5)
 
-[node name="Panel" type="MeshInstance3D" parent="LobbyRoom/Lights/Light1"]
-mesh = SubResource("BoxMesh_panel")
+[node name="Panel" type="MeshInstance3D" parent="LobbyRoom/Lights/Light1" unique_id=1774125861]
 cast_shadow = 0
+mesh = SubResource("BoxMesh_panel")
 
-[node name="Omni" type="OmniLight3D" parent="LobbyRoom/Lights/Light1"]
+[node name="Omni" type="OmniLight3D" parent="LobbyRoom/Lights/Light1" unique_id=687712151]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0)
 light_color = Color(1, 0.97, 0.92, 1)
 light_energy = 0.8
 shadow_enabled = true
 omni_range = 11.0
 
-[node name="Light2" type="Node3D" parent="LobbyRoom/Lights"]
+[node name="Light2" type="Node3D" parent="LobbyRoom/Lights" unique_id=2040590486]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 2.18, 4.5)
 
-[node name="Panel" type="MeshInstance3D" parent="LobbyRoom/Lights/Light2"]
-mesh = SubResource("BoxMesh_panel")
+[node name="Panel" type="MeshInstance3D" parent="LobbyRoom/Lights/Light2" unique_id=658996402]
 cast_shadow = 0
+mesh = SubResource("BoxMesh_panel")
 
-[node name="Omni" type="OmniLight3D" parent="LobbyRoom/Lights/Light2"]
+[node name="Omni" type="OmniLight3D" parent="LobbyRoom/Lights/Light2" unique_id=2083151153]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0)
 light_color = Color(1, 0.97, 0.92, 1)
 light_energy = 0.8
 shadow_enabled = true
 omni_range = 11.0
 
-[node name="Light3" type="Node3D" parent="LobbyRoom/Lights"]
+[node name="Light3" type="Node3D" parent="LobbyRoom/Lights" unique_id=778587004]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 2.18, -4.5)
 
-[node name="Panel" type="MeshInstance3D" parent="LobbyRoom/Lights/Light3"]
-mesh = SubResource("BoxMesh_panel")
+[node name="Panel" type="MeshInstance3D" parent="LobbyRoom/Lights/Light3" unique_id=1175427514]
 cast_shadow = 0
+mesh = SubResource("BoxMesh_panel")
 
-[node name="Omni" type="OmniLight3D" parent="LobbyRoom/Lights/Light3"]
+[node name="Omni" type="OmniLight3D" parent="LobbyRoom/Lights/Light3" unique_id=1280917020]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0)
 light_color = Color(1, 0.97, 0.92, 1)
 light_energy = 0.8
 shadow_enabled = true
 omni_range = 11.0
 
-[node name="Light4" type="Node3D" parent="LobbyRoom/Lights"]
+[node name="Light4" type="Node3D" parent="LobbyRoom/Lights" unique_id=1609072475]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 2.18, 4.5)
 
-[node name="Panel" type="MeshInstance3D" parent="LobbyRoom/Lights/Light4"]
-mesh = SubResource("BoxMesh_panel")
+[node name="Panel" type="MeshInstance3D" parent="LobbyRoom/Lights/Light4" unique_id=506045618]
 cast_shadow = 0
+mesh = SubResource("BoxMesh_panel")
 
-[node name="Omni" type="OmniLight3D" parent="LobbyRoom/Lights/Light4"]
+[node name="Omni" type="OmniLight3D" parent="LobbyRoom/Lights/Light4" unique_id=1818882422]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0)
 light_color = Color(1, 0.97, 0.92, 1)
 light_energy = 0.8
 shadow_enabled = true
 omni_range = 11.0
 
-[node name="ShopLight" type="SpotLight3D" parent="LobbyRoom/Lights"]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 6.4, 2.0, -4.5)
+[node name="ShopLight" type="SpotLight3D" parent="LobbyRoom/Lights" unique_id=1898307043]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 6.4, 2, -4.5)
 light_color = Color(1, 0.93, 0.8, 1)
 light_energy = 1.5
 spot_range = 7.0
 spot_angle = 30.0
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="LobbyRoom"]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="LobbyRoom" unique_id=918023790]
 environment = SubResource("Env_lobby")
 
-[node name="UpgradeShop" type="Node3D" parent="LobbyRoom" node_paths=PackedStringArray("picker")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6.4, -3.795, -4.5)
+[node name="UpgradeShop" type="Node3D" parent="LobbyRoom" unique_id=1312472274 node_paths=PackedStringArray("picker")]
+transform = Transform3D(-1, 0, -1.3113416e-07, 0, 1, 0, 1.3113416e-07, 0, -1, 0.20704246, -3.795, 8.658493)
 script = ExtResource("7_shop")
 picker = NodePath("ShopPicker")
 interact_range = 2.0
 
-[node name="Counter" type="StaticBody3D" parent="LobbyRoom/UpgradeShop"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
-
-[node name="Mesh" type="MeshInstance3D" parent="LobbyRoom/UpgradeShop/Counter"]
-mesh = SubResource("BoxMesh_counter")
-
-[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/UpgradeShop/Counter"]
-shape = SubResource("BoxShape3D_counter")
-
-[node name="Sign" type="Label3D" parent="LobbyRoom/UpgradeShop"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, 0)
+[node name="Sign" type="Label3D" parent="LobbyRoom/UpgradeShop" unique_id=2010116848]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4533157, 0)
 pixel_size = 0.006
 text = "UPGRADES"
 font_size = 48
 script = ExtResource("10_label")
 kind = 1
+sharp = true
 
-[node name="ShopPicker" parent="LobbyRoom/UpgradeShop" instance=ExtResource("8_picker")]
+[node name="ShopPicker" parent="LobbyRoom/UpgradeShop" unique_id=2062724968 instance=ExtResource("8_picker")]
+
+[node name="VendingMachine" parent="LobbyRoom/UpgradeShop" unique_id=1144769526 instance=ExtResource("5_e4iki")]
+transform = Transform3D(1.1, 0, -4.8082526e-08, 0, 1.1, 0, 4.8082526e-08, 0, 1.1, 0, 0, 0)
+
+[node name="Body" type="StaticBody3D" parent="LobbyRoom/UpgradeShop" unique_id=820655924]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="LobbyRoom/UpgradeShop/Body" unique_id=2139159517]
+shape = SubResource("BoxShape3D_vending")
+
+[node name="Chairs" type="Node3D" parent="LobbyRoom" unique_id=233296332]
+
+[node name="AirportChair1" parent="LobbyRoom/Chairs" unique_id=686820087 instance=ExtResource("6_0g4rw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.265683, -3.7949998, 6.419944)
+
+[node name="AirportChair2" parent="LobbyRoom/Chairs" unique_id=1826408575 instance=ExtResource("6_0g4rw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.265683, -3.7949998, 2.4199438)
+
+[node name="AirportChair3" parent="LobbyRoom/Chairs" unique_id=1205584949 instance=ExtResource("6_0g4rw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.265683, -3.7949998, -2.5800562)
+
+[node name="AirportChair4" parent="LobbyRoom/Chairs" unique_id=1734487851 instance=ExtResource("6_0g4rw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.265683, -3.7949998, -6.580056)
+
+[node name="AirportChair5" parent="LobbyRoom/Chairs" unique_id=57122140 instance=ExtResource("6_0g4rw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.734317, -3.7949998, 6.419944)
+
+[node name="AirportChair6" parent="LobbyRoom/Chairs" unique_id=1201191912 instance=ExtResource("6_0g4rw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.734317, -3.7949998, 2.4199438)
+
+[node name="AirportChair7" parent="LobbyRoom/Chairs" unique_id=395511088 instance=ExtResource("6_0g4rw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.734317, -3.7949998, -2.5800562)
+
+[node name="AirportChair8" parent="LobbyRoom/Chairs" unique_id=1518754078 instance=ExtResource("6_0g4rw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.734317, -3.7949998, -6.580056)
 
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=653458815]
 _spawnable_scenes = PackedStringArray("uid://dmrcysj3x53c7")
@@ -233,6 +253,6 @@ spawn_path = NodePath("..")
 script = ExtResource("1_o1atq")
 network_player = ExtResource("2_5gu6x")
 
-[node name="LobbyHud" parent="." instance=ExtResource("5_hud")]
+[node name="LobbyHud" parent="." unique_id=326125143 instance=ExtResource("5_hud")]
 
-[node name="GameLoop" parent="." instance=ExtResource("6_game_loop")]
+[node name="GameLoop" parent="." unique_id=1281477468 instance=ExtResource("6_game_loop")]
