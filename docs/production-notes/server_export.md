@@ -95,5 +95,5 @@ cd ~ && ./<server_name>.x86_64 --headless --server --tls-cert=$HOME/fullchain.pe
 7. **If the browser can't connect:** F12 > Console in the browser shows the WebSocket error (certificate, refused,
    timeout). Room logs on the server: `~/.local/share/godot/app_userdata/Antsy Airlines/logs/room_<CODE>.log`.
 
-Old builds (before the WebSocket change, `GAME_VERSION` 1) can't connect to this server. Re-export the Windows
-and macOS clients too.
+Builds and servers must share `GAME_VERSION` (3 since heartbeats and rejoin keys; 2 was the WebSocket change).
+After pulling a version bump, redeploy the server and re-export the Windows, macOS and web clients together.

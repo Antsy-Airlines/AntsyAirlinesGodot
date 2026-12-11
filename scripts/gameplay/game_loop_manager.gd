@@ -4,7 +4,7 @@ extends Node
 ## LOADING -> TAKEOFF -> FLYING, then the flight ends for one of these reasons (EndReason):
 ##   LANDED: the plane has flown flight_seconds (or the host pressed Land now on the debug panel)
 ##   INTEGRITY_FAILED: Integrity hit 0 (this listens for its `crashed` signal), or Crash now on the debug panel
-##   CREW_DEAD: the last living player died (Life)
+##   CREW_DEAD: the last living player died (Life), or left and didn't rejoin within crew_grace_seconds
 ## Every computer gets the reason (end_reason), so the crash cinematic and the dark transition say why.
 ## The moment it ends the server freezes the payout (FlightResults.end_flight), stops new challenges and stops
 ## Integrity draining. Everyone sees the landing or crash cinematic (LANDING / GAME_OVER), then the results
@@ -37,6 +37,7 @@ const MESSAGE_LOOK := &"HeadingLabel" # the transition text's theme look (size a
 @export_range(2.0, 60.0, 0.5) var landing_seconds: float = 10.0 # seconds the landing cinematic gets before the results show (it takes about 8 s)
 @export_range(2.0, 60.0, 0.5) var game_over_seconds: float = 10.0 # seconds the crash cinematic gets before the results show (it takes about 7.5 s)
 @export_range(0.0, 5.0, 0.1) var skip_results_seconds: float = 1.0 # seconds from a skip to the results (the cinematic's fade out)
+@export_range(0.0, 60.0, 1.0) var crew_grace_seconds: float = 20.0 # seconds the plane keeps flying with nobody alive aboard after a living player left, so they can rejoin (a hidden browser tab)
 
 # Declaring tracking variables
 var phase: int = Phase.LOBBY # where the round is, on every computer
@@ -53,6 +54,7 @@ var _integrity: Integrity # the airport's integrity: its crash ends the flight
 var _director: ChallengeDirector # the airport's challenge director: stopped when the flight ends
 var _binding := false # true while waiting for the airport to appear
 var _end_remaining := -1.0 # server: seconds left of the landing or crash cinematic before the results
+var _crew_check_in := INF # server: seconds until we check if anyone is alive aboard, after a living player left
 var _transition_layer: CanvasLayer # full-screen transition (screens only), shown when no cinematic plays
 var _shade: ColorRect # the transition's dark shade
 var _message: Label # the transition's title and detail
@@ -97,10 +99,12 @@ func _process(delta: float) -> void:
 	if not multiplayer.is_server():
 		return
 
-	# landing once the flight clock (synced for late joiners too) is up
-	if phase == Phase.FLYING and is_instance_valid(_flight_loop):
-		if _flight_loop.time_flying >= flight_seconds:
+	# landing once the flight clock (synced for late joiners too) is up, and crashing once a player who left
+	# didn't come back to a crew with nobody else alive
+	if phase == Phase.FLYING:
+		if is_instance_valid(_flight_loop) and _flight_loop.time_flying >= flight_seconds:
 			finish_flight(EndReason.LANDED)
+		_count_crew_grace(delta)
 
 	# showing the results once the cinematic had its time
 	elif phase == Phase.LANDING or phase == Phase.GAME_OVER:
@@ -108,6 +112,30 @@ func _process(delta: float) -> void:
 		if _end_remaining <= 0.0:
 			_end_remaining = INF
 			_show_results()
+
+
+func check_crew_soon() -> void:
+	## This function asks for a check, crew_grace_seconds from now, that someone aboard is still alive (server only;
+	## Life calls it when a living player leaves). The wait lets a player who left to resync rejoin the flight.
+	# Guard case for clients, a plane that isn't flying, or a check already on its way
+	if not multiplayer.is_server() or phase != Phase.FLYING or _crew_check_in != INF:
+		return
+	_crew_check_in = crew_grace_seconds
+
+
+func _count_crew_grace(delta: float) -> void:
+	## This function counts down to the crew check, then crashes the plane if nobody aboard is alive (server only)
+	# delta: seconds since the last frame
+	# Guard case for no check waiting
+	if _crew_check_in == INF:
+		return
+	_crew_check_in -= delta
+	if _crew_check_in > 0.0:
+		return
+	_crew_check_in = INF
+	if not Life.anyone_alive(get_tree().current_scene):
+		print("[game loop] nobody alive came back aboard: the plane goes down")
+		finish_flight(EndReason.CREW_DEAD)
 
 
 func _can_debug_finish() -> bool:
@@ -368,6 +396,7 @@ func _on_game_ended() -> void:
 	_director = null
 	_binding = false
 	_end_remaining = -1.0
+	_crew_check_in = INF
 	all_cargo_loaded = false
 	_lock.unlock()
 	if _shade_tween != null:

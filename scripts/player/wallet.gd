@@ -4,7 +4,8 @@ extends Node
 ## everyone the crew payout after a landing, and pity money for the minutes they survived after a crash) and goes
 ## on upgrades in the lobby's shop (UpgradeShop).
 ## It lives on the player node, which stays for as long as the player stays in the lobby (every round), so money
-## and upgrades last the whole session; leaving the lobby loses them (there is no database).
+## and upgrades last the whole session. A player who leaves and rejoins the same lobby (a hidden browser tab, a
+## dropped connection) gets them back: the server remembers them by rejoin key (HighLevelNetworkHandler.remember).
 ## Like Carry, the server owns this node (authority 1): it earns and spends (earn, buy), every computer gets the
 ## result through _set_wallet, and late joiners ask for it with _request_state.
 
@@ -27,6 +28,11 @@ func _enter_tree() -> void:
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
+	# the server gives a returning player their wallet back, and keeps it for them if they leave
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		_restore()
+		HighLevelNetworkHandler.player_left.connect(_on_player_left)
+
 	# a computer that just got this player asks the server what is in their wallet
 	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 		_request_state.rpc_id(1)
@@ -34,6 +40,28 @@ func _ready() -> void:
 	# our own wallet gets a debug button for trying the shop without flying
 	if multiplayer.has_multiplayer_peer() and get_parent().name == str(multiplayer.get_unique_id()):
 		DebugPanel.add_action(self, "Give me $%d" % DEBUG_GIFT, func() -> void: _request_debug_gift.rpc_id(1))
+
+
+func _restore() -> void:
+	## This function gives a player who rejoined the lobby the money and upgrades they had (server only; every
+	## computer then asks for them as usual)
+	var saved = HighLevelNetworkHandler.recall(get_parent().name.to_int(), "wallet") # [money, upgrades, earned] or null
+	# Guard case for a new player
+	if saved == null:
+		return
+	money = saved[0]
+	upgrades.assign(saved[1])
+	last_earned = saved[2]
+	changed.emit()
+
+
+func _on_player_left(id: int) -> void:
+	## This function keeps this wallet for the player when they leave, in case they rejoin (server only)
+	# id: the player who left
+	# Guard case for someone else leaving
+	if str(id) != get_parent().name:
+		return
+	HighLevelNetworkHandler.remember(id, "wallet", [money, upgrades.duplicate(), last_earned])
 
 
 static func of(player: Node) -> Wallet:

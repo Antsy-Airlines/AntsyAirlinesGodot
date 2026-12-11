@@ -210,6 +210,68 @@ func test_the_last_death_crashes_the_plane_once() -> void:
 	assert_int(crashes[0]).is_equal(1)
 
 
+func test_the_last_living_player_leaving_crashes_only_after_the_grace() -> void:
+	var two = _other(2)
+	_loop.crew_grace_seconds = 0.4
+	_fly()
+	_life(_me).kill(Life.Cause.FALL)
+
+	# they may only be rejoining (a hidden browser tab), so the plane keeps flying for a moment
+	two.queue_free()
+	await await_millis(150)
+	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.FLYING)
+
+	await _wait_for(func(): return _loop.phase == GameLoopManager.Phase.GAME_OVER)
+	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.GAME_OVER)
+	assert_int(_loop.end_reason).is_equal(GameLoopManager.EndReason.CREW_DEAD)
+
+
+func test_a_player_back_within_the_grace_keeps_the_plane_flying() -> void:
+	var two = _other(2)
+	_loop.crew_grace_seconds = 0.4
+	_fly()
+	_life(_me).kill(Life.Cause.FALL)
+
+	# they come back alive under a new peer id before the grace runs out
+	two.queue_free()
+	await await_millis(100)
+	_other(3)
+	await await_millis(700)
+	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.FLYING)
+
+
+func test_a_dead_player_who_rejoins_the_flight_stays_dead() -> void:
+	var net = HighLevelNetworkHandler
+	var two = _other(2)
+	_fly()
+	_life(two).kill(Life.Cause.FALL)
+
+	# leaving: the server remembers the death (and the wallet) under their rejoin key
+	net._names[2] = "P2"
+	net._slots[2] = 1
+	net._keys[2] = "key2"
+	net._on_peer_disconnected(2)
+	var saved: Dictionary = net._away["key2"].data
+	assert_array(saved.life).is_equal([Life.Cause.FALL, _loop.round_number])
+	assert_bool(saved.has("wallet")).is_true()
+
+	# rejoining as peer 5 with that key: still dead, so the crew can't revive by reconnecting
+	net._returning[5] = saved
+	var five = _other(5)
+	await _wait_for(func(): return _life(five).dead)
+	assert_bool(_life(five).dead).is_true()
+
+	# a death from an earlier round doesn't follow them
+	net._returning[6] = {"life": [Life.Cause.FALL, _loop.round_number - 1]}
+	var six = _other(6)
+	await await_millis(100)
+	assert_bool(_life(six).dead).is_false()
+	net._away.clear()
+	net._returning.clear()
+	net._keys.clear()
+	net.host_id = 0
+
+
 func test_dying_outside_the_flight_never_ends_it() -> void:
 	_life(_me).kill(Life.Cause.FALL)
 	assert_bool(_life(_me).dead).is_false()
@@ -273,6 +335,7 @@ func test_a_right_click_goes_back_to_the_previous_player() -> void:
 func test_spectating_moves_on_when_the_watched_player_dies_or_leaves() -> void:
 	var two = _other(2)
 	var three = _other(3)
+	_loop.crew_grace_seconds = 0.0 # no wait for the last living player to rejoin
 	_fly()
 	_life(_me).kill(Life.Cause.FALL)
 	assert_str(_spectator().target_name()).is_equal("P2")
@@ -285,6 +348,7 @@ func test_spectating_moves_on_when_the_watched_player_dies_or_leaves() -> void:
 	await _wait_for(func(): return _spectator().target_name() == "")
 	assert_str(_spectator().target_name()).is_equal("")
 	assert_str(_me.get_node("SpectateHud").text()).is_equal("Nobody left to watch")
+	await _wait_for(func(): return _loop.phase == GameLoopManager.Phase.GAME_OVER)
 	assert_int(_loop.phase).is_equal(GameLoopManager.Phase.GAME_OVER) # the last living player left
 
 
