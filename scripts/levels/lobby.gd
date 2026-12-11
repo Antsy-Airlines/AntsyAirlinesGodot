@@ -1,7 +1,8 @@
 extends Node3D
 ## The lobby players wait in. When the host starts the game, the waiting room is swapped
 ## for the airport and every player moves to their own spawn point inside terminal 1.
-## When the flight is over the airport is swapped back for the waiting room.
+## When the flight is over the airport is swapped back for the waiting room. A late joiner (or a player rejoining)
+## lands where the round is: the terminal while loading, the cockpit once the plane has left.
 
 # Declaring Default/Const variables
 const AIRPORT_PATH := "res://scenes/levels/airport.tscn" # the map the game starts in
@@ -113,10 +114,11 @@ func _place_my_player() -> void:
 		me.velocity = Vector3.ZERO
 		return
 
-	# only we move our player, the synchronizer shows it to everyone else
-	me.global_transform = _airport.get_spawn(HighLevelNetworkHandler.my_slot)
+	# only we move our player, the synchronizer shows it to everyone else: our spawn point, or our cockpit spot once
+	# the plane has left (a late joiner whose player arrived after the takeoff caught up)
+	me.global_transform = _airport.respawn_spot(HighLevelNetworkHandler.my_slot)
 	me.velocity = Vector3.ZERO
-	print("[lobby] placed at spawn %d" % HighLevelNetworkHandler.my_slot)
+	print("[lobby] placed at slot %d" % HighLevelNetworkHandler.my_slot)
 
 
 static func waiting_spot(slot: int) -> Transform3D:

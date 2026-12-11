@@ -2,7 +2,8 @@ class_name Platform
 extends RefCounted
 ## What the computer running the game can do, so gameplay code never checks OS feature tags itself.
 ## The browser build ("web" feature) has no processes, no raw sockets and no quitting, and reads its settings
-## from the page address (?host=...) instead of the command line.
+## from the page address (?host=...) instead of the command line. A hidden browser tab pauses the game, so it says
+## how long the page was hidden (take_hidden_seconds) for the network to resync that player.
 
 
 static func is_web() -> bool:
@@ -32,3 +33,27 @@ static func page_is_secure() -> bool:
 	if not is_web():
 		return false
 	return str(JavaScriptBridge.eval("window.location.protocol", true)) == "https:"
+
+
+static func take_hidden_seconds() -> float:
+	## This function gives how long the browser page was hidden (another tab, minimised) since the last call, and
+	## starts counting again. A hidden tab's game is paused, so it missed that much time. Always 0 outside a browser.
+	# Guard case for desktop builds, which keep running in the background
+	if not is_web():
+		return 0.0
+	# the page counts the hidden time itself: the game loop doesn't run while hidden (installed once, on first call)
+	var js := """(function () {
+		var h = window.__antsyHidden;
+		if (!h) {
+			h = window.__antsyHidden = { since: document.hidden ? performance.now() : 0, total: 0 };
+			document.addEventListener('visibilitychange', function () {
+				if (document.hidden) { h.since = performance.now(); }
+				else if (h.since) { h.total += performance.now() - h.since; h.since = 0; }
+			});
+		}
+		var ms = h.total;
+		h.total = 0;
+		return ms;
+	})()"""
+	var ms = JavaScriptBridge.eval(js, true)
+	return float(ms) / 1000.0 if ms != null else 0.0

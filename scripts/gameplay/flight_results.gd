@@ -5,6 +5,8 @@ extends Node
 ## When the flight ends every player is paid into their own Wallet: the whole crew payout after a landing, or pity
 ## money after a crash (PITY_PER_MINUTE for each full minute they stayed alive since the plane left), so a crew that
 ## keeps losing can still save up for upgrades.
+## A player who leaves and rejoins during the flight (a hidden browser tab) gets a new peer id; the server carries
+## their stats over (survival time, crates loaded, requests served, fixes) through HighLevelNetworkHandler.remember.
 
 signal results_shown(results: Dictionary)
 signal ready_changed(ready_count: int)
@@ -41,6 +43,8 @@ func _ready() -> void:
 		food.request_served.connect(_on_request_served)
 		for node in fixables:
 			node.fixed.connect(_on_fixed)
+		HighLevelNetworkHandler.player_left.connect(_on_player_left)
+		HighLevelNetworkHandler.player_joined.connect(_on_player_joined)
 	else:
 		_request_state.rpc_id(1)
 
@@ -136,6 +140,41 @@ func _send_home() -> void:
 
 func _on_crate_loaded(crate_name: String, ids: Array) -> void:
 	loaders[crate_name] = ids
+
+
+func _on_player_left(id: int) -> void:
+	## This function keeps a leaving player's stats for this flight, in case they rejoin it (server only)
+	# id: the player who left
+	var loads: Array = [] # crates they helped load
+	for crate_name in loaders:
+		if loaders[crate_name].has(id):
+			loads.append(crate_name)
+	HighLevelNetworkHandler.remember(id, "flight", {
+		"flight": get_instance_id(), # stats only count for this airport's flight
+		"survived": survived.get(id, 0.0),
+		"served": served.get(id, 0),
+		"fixes": fixes.get(id, 0),
+		"loads": loads,
+	})
+
+
+func _on_player_joined(id: int, _user_name: String) -> void:
+	## This function gives a player who rejoined this flight the stats they had, under their new peer id (server only)
+	# id: the player who joined
+	# _user_name: their name (unused)
+	var saved = HighLevelNetworkHandler.recall(id, "flight") # the stats they left with, or null
+	# Guard case for a new player, or stats from another flight, or a flight already frozen
+	if saved == null or saved.flight != get_instance_id() or not final.is_empty():
+		return
+	if saved.survived > 0.0:
+		survived[id] = saved.survived
+	if saved.served > 0:
+		served[id] = saved.served
+	if saved.fixes > 0:
+		fixes[id] = saved.fixes
+	for crate_name in saved.loads:
+		if loaders.has(crate_name) and not loaders[crate_name].has(id):
+			loaders[crate_name] = loaders[crate_name] + [id] # a new list: the cargo may still hold the old one
 
 
 func _on_request_served(id: int) -> void:

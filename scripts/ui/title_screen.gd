@@ -36,6 +36,9 @@ const SCREEN_EDGE := 8 # px: closest the admin note gets to the window's edge
 @onready var _join_button: Button = %JoinButton # joins the lobby in the code box
 @onready var _quit_button: Button = %QuitButton # closes the game
 
+# Declaring tracking variables
+var _rejoining: String = "" # the lobby code we are joining again by ourselves ("" when the player asked)
+
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -84,6 +87,12 @@ func _ready() -> void:
 		_show_message(error)
 	else:
 		_show_modes()
+
+	# coming back to a lobby we just left to catch up (a hidden browser tab, a lost connection)
+	var code: String = HighLevelNetworkHandler.rejoin_code
+	HighLevelNetworkHandler.rejoin_code = ""
+	if code != "":
+		_rejoin(code)
 
 
 func _show_modes() -> void:
@@ -162,6 +171,17 @@ func _on_join() -> void:
 	LobbyDirectory.join_lobby(code)
 
 
+func _rejoin(code: String) -> void:
+	## This function joins a lobby again by itself, with the name we had there (HighLevelNetworkHandler.rejoin)
+	# code: the lobby code
+	_show_multiplayer()
+	_code_input.text = code
+	_rejoining = code
+	_set_busy(true)
+	_show_message("Catching up: rejoining %s..." % code, false)
+	LobbyDirectory.join_lobby(code)
+
+
 func _solo_name() -> String:
 	## This function gives the singleplayer name: the saved username if it is still a good one, else SOLO_NAME
 	var saved_name = _load_name()
@@ -190,6 +210,10 @@ func _on_lobby_failed(reason: String) -> void:
 	## This function shows why the front desk couldn't help, so the player can try again
 	# reason: message from the front desk
 	_set_busy(false)
+	# saying it was the automatic rejoin that failed, so the player knows why they are here
+	if _rejoining != "":
+		reason = "Couldn't rejoin %s: %s" % [_rejoining, reason]
+		_rejoining = ""
 	_show_message(reason)
 
 

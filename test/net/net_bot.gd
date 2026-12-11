@@ -123,6 +123,19 @@ func _run(parts: PackedStringArray) -> bool:
 			_stand_at_row()
 		"leave": # leave the lobby on purpose
 			_net.leave_lobby()
+		"rejoin": # leave to catch up like a hidden browser tab does, and join again through the title screen and front desk
+			_net.rejoin()
+		"drop": # drop: leave like rejoin does, but stay on the title screen (then "connect <port>" joins the room directly)
+			_net.rejoin()
+			_net.rejoin_code = ""
+		"mute": # stop sending heartbeats (a frozen game: the server should drop us)
+			_net.set_process(false)
+		"gift": # press the debug panel's money button
+			var me = _me()
+			if me != null:
+				me.get_node("Wallet")._request_debug_gift.rpc_id(1)
+		"fall": # fall: drop far below the map (dies in flight)
+			_tp(Vector3(0, -100, 0), 0.0)
 		"skip": # press Space to vote to skip the cinematic
 			_press_interact("skip_cutscene")
 		"ready": # press Back to Lobby on the results screen
@@ -139,6 +152,9 @@ func _on_lobby_found(code: String, port: int) -> void:
 	# code: the lobby code
 	# port: the room port
 	_found = code
+	# Guard case for the title screen asking (a rejoin): it goes to the lobby itself
+	if current_scene != null and current_scene.name == "TitleScreen":
+		return
 	_net.room_port = port
 	change_scene_to_file(LOBBY_SCENE)
 
@@ -311,6 +327,13 @@ func _state() -> Dictionary:
 					"dead": node.get_node_or_null("Life") != null and node.get_node("Life").dead, # read by node, not the Life class: naming it compiles it before the autoloads exist
 					"hidden": not node.get_node("CharacterMesh").visible,
 				}
+
+	# our own player's money, life and spot (the waiting room too)
+	var own = _me()
+	if own != null:
+		s["money"] = own.get_node("Wallet").money
+		s["dead"] = own.get_node("Life").dead
+		s["pos"] = _vec(own.global_position)
 
 	# Guard case for no airport yet
 	var cargo = _cargo()
