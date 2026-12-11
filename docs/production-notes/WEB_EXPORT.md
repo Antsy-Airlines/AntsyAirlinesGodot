@@ -105,3 +105,20 @@ messages lost if the backlog overflowed `NetTransport.BUFFER_SIZE` / `MAX_QUEUED
 Limits: a player who is away at the exact moment the flight ends isn't paid for it (the payout goes to the players
 in the room). Hiding the tab for under 3 s isn't resynced: their cutscenes run up to 3 s behind until the next phase.
 Singleplayer never rejoins (there is no server to fall behind).
+
+## Known issues
+
+### Network tests flake under load (also on main)
+
+When the machine is busy (editor and browser open alongside the 5-6 headless processes a network test starts),
+some `test/net` tests fail without a code cause. Two symptoms, seen while testing the rejoin work (Dec 2026):
+
+- **A bot never loads the lobby:** its state keeps an empty scene and its log never prints "Client mode".
+- **The host's start never takes:** bot `a` is the host and sends start, but the room stays in the waiting room
+  (phase 0). Seen in detail on `fix/web-tab-resync`. On `main` the cargo tests failed the same way ("did not get
+  into the airport"), but the cause there wasn't confirmed.
+
+The cause is unknown, probably timing under load. Killed test processes lose the end of their logs, and each net
+run deletes the previous run's folder in `net_tests/`, so read the bots' `.out` files right after a failing run.
+Next step: rerun the suite on an idle machine. If it still fails, make the test room log more so the cut-off logs
+keep the reason.
