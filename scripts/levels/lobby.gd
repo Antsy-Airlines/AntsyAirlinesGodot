@@ -8,7 +8,7 @@ const AIRPORT_PATH := "res://scenes/levels/airport.tscn" # the map the game star
 const WAITING_GAP := 1.6 # metres between players' spots in the waiting room, so nobody spawns inside someone else
 
 # Getting References for everyone in the scene
-@onready var _lobby_room: Node3D = $LobbyRoom # the waiting room: floor, light, shop, walls, benches and signs
+@onready var _lobby_room: Node3D = $LobbyRoom # the waiting room: a plain box with its lights, environment and the shop
 
 # Declaring tracking variables
 var _airport: Node3D # the loaded airport, null until the game starts
