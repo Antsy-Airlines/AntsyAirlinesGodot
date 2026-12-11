@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://scenes/gameplay/game_loop_manager.tscn" id="6_game_loop"]
 [ext_resource type="Script" path="res://scripts/gameplay/upgrades/upgrade_shop.gd" id="7_shop"]
 [ext_resource type="PackedScene" path="res://scenes/ui/item_picker.tscn" id="8_picker"]
+[ext_resource type="PackedScene" path="res://scenes/polish/lobby_environment.tscn" id="9_lounge"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_dkdl3"]
 size = Vector3(18, 0.2, 18)
@@ -40,6 +41,8 @@ script = ExtResource("7_shop")
 picker = NodePath("ShopPicker")
 
 [node name="ShopPicker" parent="LobbyRoom/UpgradeShop" instance=ExtResource("8_picker")]
+
+[node name="LobbyEnvironment" parent="LobbyRoom" instance=ExtResource("9_lounge")]
 
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=653458815]
 _spawnable_scenes = PackedStringArray("uid://dmrcysj3x53c7")
