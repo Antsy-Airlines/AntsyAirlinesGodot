@@ -37,7 +37,7 @@ Open the game and enter a username. One player selects **Create Lobby** and shar
 | Interact with crates, doors, seats, passengers, the galley, and the cockpit | E, according to the on-screen prompt (look at what you want: a marker floats over what E will use) |
 | Switch camera view | V |
 | Lobby / pause menu | Esc |
-| Escort an out-of-seat passenger | Hold E near the passenger, where the escort feature is available (see [PR #45](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/45)) |
+| Carry an out-of-seat passenger back | Hold left click near the passenger to pick them up, carry them to the big red marker over their seat and let go (see [PR #45](https://github.com/Antsy-Airlines/AntsyAirlinesGodot/pull/45)) |
 
 ### How a round works
 

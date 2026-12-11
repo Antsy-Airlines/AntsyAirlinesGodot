@@ -11,6 +11,7 @@ const ROWS: Array[Dictionary] = [
 	{"actions": [&"jump"], "text": "Jump"},
 	{"actions": [&"sprint"], "text": "Sprint"},
 	{"actions": [&"interact"], "text": "Interact"},
+	{"actions": [&"carry"], "text": "Carry passenger"},
 	{"actions": [&"drop"], "text": "Drop"},
 	{"actions": [&"switch_camera"], "text": "Camera"},
 	{"actions": [&"hide_ui"], "text": "Hide UI"},
