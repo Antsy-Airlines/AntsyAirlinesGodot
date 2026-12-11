@@ -5,16 +5,17 @@ extends CanvasLayer
 ## It works through the root window's canvas cull mask rather than each HUD's own visibility: HUDs draw on canvas
 ## visibility layer 1 (Godot's default), so switching that layer off hides them all while cutscenes and HUD scripts
 ## keep showing and hiding them as usual. Full-screen layers that belong to the picture rather than the UI (the
-## pixelated 3D view, fades, scene transitions, the debug panel) and menus players still need (the Esc menu, the
+## pixelated 3D view, fades, scene transitions, the debug panel) and menus players still need (the Tab menu, the
 ## results screen) call UiHider.keep(node) to move onto KEEP_LAYER, which stays on. In-world text (Label3D) is 3D,
-## so it is never hidden.
+## so it is never hidden. Screens with no HUD to hide (the title screen) join BLOCK_GROUP, and H does nothing there.
 
-signal ui_hidden_changed(ui_hidden: bool) # the UI was just hidden or shown again (the Esc menu's note follows it)
+signal ui_hidden_changed(ui_hidden: bool) # the UI was just hidden or shown again (the menu's note follows it)
 
 # Declaring Default/Const variables
 const ACTION := &"hide_ui" # the input action that toggles the UI
 const HUD_LAYER := 1 # canvas visibility layer every HUD draws on (Godot's default)
 const KEEP_LAYER := 2 # canvas visibility layer for layers that stay while the UI is hidden
+const BLOCK_GROUP := &"blocks_hide_ui" # while a node in this group is in the tree, H does nothing (the title screen)
 const LAYER := 240 # canvas layer of the hint, over every HUD, under the debug panel
 const HINT_TEXT := "Press %s to unhide UI" # the hint, %s is the key
 const HINT_HOLD := 2.0 # seconds the hint stays fully visible
@@ -45,8 +46,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Guard case for other input and key repeat
 	if event.is_echo() or not event.is_action_pressed(ACTION):
 		return
+	# Guard case for a screen with nothing to hide (the title screen)
+	if is_blocked():
+		return
 	set_ui_hidden(not ui_hidden)
 	get_viewport().set_input_as_handled()
+
+
+func is_blocked() -> bool:
+	## This function says if H does nothing right now, because a screen in BLOCK_GROUP is showing
+	return get_tree().get_first_node_in_group(BLOCK_GROUP) != null
 
 
 func set_ui_hidden(hide_ui: bool) -> void:

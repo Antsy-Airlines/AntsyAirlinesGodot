@@ -6,7 +6,7 @@ extends Node
 ## metres, AIM_WEIGHT), so a door and the galley counter beside it are told apart by looking at one. Something that
 ## says it is 0 m away (a crate in our hands, a broken box with the toolkit) always wins, wherever we look.
 ## Things you hold E on (hold_to_use: leading a passenger) are grabbed on the press and let go on the release.
-## Holding is checked every frame, so a release we never got (the window lost focus, the Esc menu opened) still
+## Holding is checked every frame, so a release we never got (the window lost focus, the menu opened) still
 ## lets go.
 ## G drops whatever our hands hold: it asks the server, which hands the item back to the system it came from (Carry.drop).
 ## A dead player (Life) uses nothing: no prompt, no keys, and the server ignores their requests.
@@ -57,7 +57,7 @@ func _process(_delta: float) -> void:
 
 	target = _pick_target()
 
-	# letting go when E isn't held any more, or the game lost the keyboard (Esc menu, focus lost)
+	# letting go when E isn't held any more, or the game lost the keyboard (menu open, focus lost)
 	if dragging != null and (not Input.is_action_pressed("interact") or not _mouse_in_game()):
 		_let_go()
 

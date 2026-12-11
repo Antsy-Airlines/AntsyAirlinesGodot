@@ -238,11 +238,11 @@ func test_clicking_a_cell_takes_that_one() -> void:
 	assert_str(me.carry.item).is_equal("water")
 
 
-func test_esc_closes_the_picker_without_taking_anything() -> void:
+func test_tab_closes_the_picker_without_taking_anything() -> void:
 	var me = _at_counter("water")
 	_counter("water").interact(1)
 	await await_millis(50)
-	_press("ui_cancel")
+	_press("toggle_menu")
 	await await_millis(50)
 	assert_bool(_service.picker.is_open()).is_false()
 	assert_bool(_service.held.has(1)).is_false()

@@ -49,6 +49,11 @@ func _ready() -> void:
 
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE # the lobby locks the mouse, so freeing it here
 
+	# the title must always be usable: H does nothing here, and quitting with the UI hidden shows it again
+	add_to_group(UiHider.BLOCK_GROUP)
+	UiHider.keep(self)
+	HideUi.set_ui_hidden(false)
+
 	# connecting the buttons
 	_multi_button.pressed.connect(_show_multiplayer)
 	_solo_button.pressed.connect(_on_singleplayer)

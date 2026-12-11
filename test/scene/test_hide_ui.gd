@@ -99,7 +99,35 @@ func test_rows_added_later_to_a_kept_menu_stay_too() -> void:
 	assert_int(row.visibility_layer).is_equal(1 << (UiHider.KEEP_LAYER - 1))
 
 
-func test_the_esc_menu_stays_and_notes_the_hidden_ui() -> void:
+func test_the_title_screen_shows_the_ui_again_and_is_never_hidden() -> void:
+	HideUi.set_ui_hidden(true) # quitting to the title with the UI hidden
+	var title = auto_free(load("res://scenes/ui/title_screen.tscn").instantiate())
+	_world.root.add_child(title)
+	await await_idle_frame()
+	assert_bool(HideUi.ui_hidden).is_false()
+	assert_bool(_hud_bit_on()).is_true()
+	var kept := 1 << (UiHider.KEEP_LAYER - 1) # the visibility layer Hide UI leaves on
+	assert_int(title.visibility_layer).is_equal(kept)
+	for item in title.find_children("*", "CanvasItem", true, false):
+		assert_int(item.visibility_layer).is_equal(kept)
+
+
+func test_h_does_nothing_on_the_title_screen() -> void:
+	var title = auto_free(load("res://scenes/ui/title_screen.tscn").instantiate())
+	_world.root.add_child(title)
+	await await_idle_frame()
+	assert_bool(HideUi.is_blocked()).is_true()
+	var h = InputEventAction.new()
+	h.action = UiHider.ACTION
+	h.pressed = true
+	HideUi._unhandled_input(h)
+	assert_bool(HideUi.ui_hidden).is_false()
+	assert_bool(HideUi.find_child("Hint", true, false).visible).is_false()
+	title.free()
+	assert_bool(HideUi.is_blocked()).is_false()
+
+
+func test_the_menu_stays_and_notes_the_hidden_ui() -> void:
 	var hud = auto_free(load("res://scenes/ui/lobby_hud.tscn").instantiate())
 	_world.root.add_child(hud)
 	await await_idle_frame()

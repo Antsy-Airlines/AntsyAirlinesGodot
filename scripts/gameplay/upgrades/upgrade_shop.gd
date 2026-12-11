@@ -15,7 +15,7 @@ const COUNTER_SIZE := Vector3(1.6, 1.0, 0.6) # width, height, depth (metres)
 const COUNTER_COLOR := Color(0.55, 0.4, 0.22) # wood (the placeholder until assets/props/upgrade_shop.glb exists)
 const SIGN_HEIGHT := 1.9 # metres above the floor the UPGRADES sign floats
 const TITLE := "Upgrade shop" # the picker's heading, before the money
-const HINT := "Click to buy   Esc to close" # the line under the grid until something happens
+const HINT := "Click to buy" # the line under the grid until something happens (the picker adds how to close it)
 const BOUGHT_SOUND := &"flight_success" # a purchase went through (the landing's stinger)
 const REFUSED_SOUND := &"request_failed" # a purchase was refused (the task-failed sound)
 

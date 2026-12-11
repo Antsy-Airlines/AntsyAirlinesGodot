@@ -51,7 +51,7 @@ func test_cells_show_the_name_the_detail_and_grey_out_disabled_ones() -> void:
 	assert_bool(cells[0].get_node("%Detail").visible).is_true()
 	assert_bool(cells[0].disabled).is_false()
 	assert_bool(cells[1].disabled).is_true()
-	assert_str(_picker.get_node("%Hint").text).is_equal("Click to buy")
+	assert_str(_picker.get_node("%Hint").text).is_equal(ItemPicker.with_close_hint("Click to buy"))
 
 
 func test_clicking_an_entry_sends_its_id_and_closes() -> void:
@@ -105,7 +105,46 @@ func test_keep_open_stays_open_and_answers_on_the_cell() -> void:
 	assert_str(cell.get_node("%Detail").text).is_equal("OWNED")
 	assert_bool(cell.disabled).is_true()
 	assert_str(_picker.get_node("%Title").text).is_equal("Upgrades  $0")
-	assert_str(_picker.get_node("%Hint").text).is_equal("Bought Wings!")
+	assert_str(_picker.get_node("%Hint").text).is_equal(ItemPicker.with_close_hint("Bought Wings!"))
+
+
+func test_tab_closes_it_and_esc_does_not() -> void:
+	_picker.open("Upgrades", _shop())
+	await await_millis(50)
+	_press("ui_cancel")
+	await await_millis(50)
+	assert_bool(_picker.is_open()).is_true()
+	_press(String(ItemPicker.CLOSE_ACTION))
+	await await_millis(50)
+	assert_bool(_picker.is_open()).is_false()
+	assert_array(_chosen).is_empty()
+
+
+func test_the_x_button_closes_it_without_choosing() -> void:
+	var closed := [false]
+	_picker.closed.connect(func(): closed[0] = true)
+	_picker.open("Upgrades", _shop())
+	var x: Button = _picker.get_node("%CloseButton")
+	assert_bool(x.is_visible_in_tree()).is_true()
+	assert_str(x.text).is_equal("X")
+	x.pressed.emit()
+	assert_bool(_picker.is_open()).is_false()
+	assert_bool(closed[0]).is_true()
+	assert_array(_chosen).is_empty()
+
+
+func test_the_hint_names_the_close_key() -> void:
+	_picker.open("Upgrades", _shop())
+	assert_str(_picker.get_node("%Hint").text).is_equal("Click to take   TAB to close")
+
+
+func test_it_and_its_cells_stay_while_the_ui_is_hidden() -> void:
+	var kept := 1 << (UiHider.KEEP_LAYER - 1) # the visibility layer Hide UI leaves on
+	_picker.open("Upgrades", _shop())
+	assert_int(_picker.get_node("%Hint").visibility_layer).is_equal(kept)
+	assert_int(_picker.get_node("%CloseButton").visibility_layer).is_equal(kept)
+	for cell in _picker.cells():
+		assert_int(cell.visibility_layer).is_equal(kept)
 
 
 func _press(action: String) -> void:

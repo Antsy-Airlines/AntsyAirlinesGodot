@@ -2,7 +2,7 @@
 
 The same project exports to Windows, macOS, Linux (server) and the Web. Platform differences live in two places:
 
-- `scripts/platform/platform.gd` (`Platform`): `is_web()`, `can_quit()`, page URL params, https or not.
+- `scripts/platform/platform.gd` (`Platform`): `is_web()`, `can_quit()`, page URL params, https or not, and `copy_text()` (in an itch.io iframe the clipboard API is blocked, so it copies through a hidden text box and `document.execCommand("copy")`).
 - `scripts/network/net_transport.gd` (`NetTransport`): makes every connection (front desk, rooms, players).
 
 Gameplay code never checks `OS.has_feature("web")` itself.
